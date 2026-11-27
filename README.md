@@ -7,14 +7,20 @@ feitos com [Phaser 3](https://phaser.io/) e [Vite](https://vite.dev/).
 
 Um jogo de futebol para duas pessoas no mesmo computador. Ganha quem montar o melhor time!
 
-1. **Escolha dos craques**: cada um escolhe um jogador por vez, até os dois terem 18
-   (11 titulares e 7 reservas). São 50 craques dos principais times da Europa,
-   separados em Goleiros, Defesa, Meio-campo e Ataque.
-2. **Escalação**: cada time escolhe a formação (4-3-3, 4-4-2, 4-2-3-1 ou 3-5-2) e coloca
-   os 11 titulares nas vagas. Quem fica de fora vai para o banco.
-3. **Partida**: o jogo é simulado minuto a minuto, com placar, chutes, defesas, faltas,
-   cartões amarelo e vermelho, pênaltis, intervalo e acréscimos.
-4. **Substituições**: aperte **ESPAÇO** para pausar. Clique num jogador do campo e depois
+1. **Esquema tático**: cada um escolhe o desenho do time (4-3-3, 4-4-2, 4-2-3-1 ou 3-5-2).
+2. **Escalação**: um de cada vez, cada um **arrasta** um craque da base para uma posição do
+   seu campo (ou clica no craque e depois na posição). São 50 craques dos principais times
+   da Europa, separados em Goleiros, Defesa, Meio-campo e Ataque. Quem pegou primeiro, levou.
+   Errou? Use o botão **Desfazer**.
+3. **Reservas automáticos**: quando os 22 titulares estão escolhidos, cada time recebe
+   7 reservas (1 goleiro, 2 de defesa, 2 de meio e 2 de ataque). O reserva sempre tem nota
+   **menor que a média dos titulares** daquele setor, e entra o melhor que respeita essa regra.
+   Assim ninguém tem a sorte de ganhar um reserva craque. Se não sobrar ninguém na base,
+   entra um "jogador da base" com nota um pouco menor.
+4. **Partida**: simulada minuto a minuto, com troca de passes, laterais subindo no ataque,
+   marcação na bola, chutes, defesas, faltas, cartões, pênaltis, intervalo e acréscimos.
+   No fim aparecem a posse de bola e os chutes de cada time.
+5. **Substituições**: aperte **ESPAÇO** para pausar. Clique num jogador do campo e depois
    num reserva para trocar. Cada time pode fazer até 5 trocas, como no futebol de verdade.
    No intervalo a tela de trocas abre sozinha.
 
@@ -105,11 +111,11 @@ jogos-do-leo/
 │   │   └── posicoes.js         posições, formações e quanto a nota cai fora da posição
 │   ├── logica/
 │   │   ├── partida.js          o "motor" que simula a partida
-│   │   └── escalacao.js        o botão "Escalar sozinho"
+│   │   ├── reservas.js         a regra dos reservas automáticos
+│   │   └── escalacao.js        prepara o time para a partida
 │   └── scenes/                 as telas do jogo
 │       ├── CenaTitulo.js       tela de início
-│       ├── CenaEscolha.js      escolha dos 18 craques
-│       ├── CenaEscalacao.js    escalação e formação
+│       ├── CenaMontagem.js     esquema tático, escolha dos titulares e reservas
 │       ├── CenaPartida.js      a partida
 │       ├── CenaPausa.js        pausa e substituições
 │       └── CenaFim.js          resultado final
@@ -122,6 +128,7 @@ jogos-do-leo/
 ## Mudanças fáceis para fazer com o Léo
 
 - **Nomes e cores dos times**: em `src/config.js`. O primeiro time escolhe primeiro.
+- **Regra dos reservas**: em `src/logica/reservas.js` (quantos de cada setor e quem pode ser escolhido).
 - **Mudar a nota de um jogador ou adicionar um craque**: em `src/dados/jogadores.js`.
   Para adicionar, copie uma linha, troque os dados e use um `id` novo (51, 52...).
 - **Velocidade da partida**: em `src/scenes/CenaPartida.js`, mude `MS_POR_MINUTO`

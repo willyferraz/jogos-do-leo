@@ -1,8 +1,7 @@
 // Ponto de entrada do jogo: aqui configuramos o Phaser e dizemos quais cenas existem.
 import Phaser from 'phaser';
 import CenaTitulo from './scenes/CenaTitulo.js';
-import CenaEscolha from './scenes/CenaEscolha.js';
-import CenaEscalacao from './scenes/CenaEscalacao.js';
+import CenaMontagem from './scenes/CenaMontagem.js';
 import CenaPartida from './scenes/CenaPartida.js';
 import CenaPausa from './scenes/CenaPausa.js';
 import CenaFim from './scenes/CenaFim.js';
@@ -19,7 +18,7 @@ const config = {
   },
   // A primeira cena da lista é a que abre primeiro.
   // A CenaPausa fica depois da CenaPartida para aparecer por cima dela.
-  scene: [CenaTitulo, CenaEscolha, CenaEscalacao, CenaPartida, CenaPausa, CenaFim],
+  scene: [CenaTitulo, CenaMontagem, CenaPartida, CenaPausa, CenaFim],
 };
 
 // "window.jogo" ajuda a investigar problemas pelo console do navegador (F12).

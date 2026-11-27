@@ -22,7 +22,16 @@ export default class CenaPausa extends Phaser.Scene {
     this.add.rectangle(640, 360, 1280, 720, 0x0d1b3e, 0.96);
     const [a, b] = partida.times;
     this.add.text(640, 26, motivo === 'intervalo' ? 'Intervalo' : 'Jogo pausado', estiloForte(34)).setOrigin(0.5);
-    this.add.text(640, 62, `${a.nome} ${partida.placar[0]} x ${partida.placar[1]} ${b.nome}   ·   ${partida.rotuloMinuto}`, estilo(22)).setOrigin(0.5);
+    const est = partida.estatisticas;
+    const [pa, pb] = partida.posseEmPorcento;
+    this.add
+      .text(
+        640,
+        62,
+        `${a.nome} ${partida.placar[0]} x ${partida.placar[1]} ${b.nome}  ·  ${partida.rotuloMinuto}  ·  Posse ${pa}% x ${pb}%  ·  Chutes ${est.chutes[0]} x ${est.chutes[1]}`,
+        estilo(20),
+      )
+      .setOrigin(0.5);
     this.add
       .text(640, 92, `Clique num jogador do campo e depois num reserva para trocar. Cada time pode fazer ${MAX_TROCAS} trocas.`, estilo(18, '#ffe082'))
       .setOrigin(0.5);

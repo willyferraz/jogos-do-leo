@@ -21,14 +21,27 @@ export default class CenaFim extends Phaser.Scene {
     this.add.text(640, 210, `${ga}  x  ${gb}`, estiloForte(64)).setOrigin(0.5);
     this.add.text(880, 210, b.nome, estiloForte(44, corHex(b.cor))).setOrigin(0.5);
 
-    [0, 1].forEach((ti) => {
-      const gols = partida.gols.filter((g) => g.time === ti);
-      const texto = gols.length ? gols.map((g) => `⚽ ${g.minuto} ${g.jogador.curto}${g.penalti ? ' (pênalti)' : ''}`).join('\n') : 'Nenhum gol';
-      this.add.text(ti === 0 ? 400 : 880, 280, texto, estilo(24, '#ffffff', { align: 'center', lineSpacing: 6 })).setOrigin(0.5, 0);
+    const est = partida.estatisticas;
+    const [pa, pb] = partida.posseEmPorcento;
+    [
+      ['Posse de bola', `${pa}%`, `${pb}%`],
+      ['Chutes', est.chutes[0], est.chutes[1]],
+      ['Chutes no gol', est.noGol[0], est.noGol[1]],
+    ].forEach(([rotulo, va, vb], k) => {
+      const y = 430 + k * 40;
+      this.add.text(640, y, rotulo, estilo(20, '#b0bec5')).setOrigin(0.5);
+      this.add.text(460, y, String(va), estiloForte(26)).setOrigin(0.5);
+      this.add.text(820, y, String(vb), estiloForte(26)).setOrigin(0.5);
     });
 
-    botao(this, 470, 640, 'Revanche', () => this.scene.start('CenaEscalacao', { estado, time: 0 }), { largura: 280, altura: 64 });
+    [0, 1].forEach((ti) => {
+      const gols = partida.gols.filter((g) => g.time === ti);
+      const texto = gols.length ? gols.slice(0, 4).map((g) => `⚽ ${g.minuto} ${g.jogador.curto}${g.penalti ? ' (pênalti)' : ''}`).join('\n') + (gols.length > 4 ? `\n+${gols.length - 4}` : '') : 'Nenhum gol';
+      this.add.text(ti === 0 ? 400 : 880, 255, texto, estilo(20, '#ffffff', { align: 'center', lineSpacing: 6 })).setOrigin(0.5, 0);
+    });
+
+    botao(this, 470, 640, 'Revanche', () => this.scene.start('CenaPartida', { estado }), { largura: 280, altura: 64 });
     botao(this, 810, 640, 'Escolher novos times', () => this.scene.start('CenaTitulo'), { largura: 320, altura: 64, cor: 0x80deea });
-    this.add.text(640, 590, 'Na revanche os times continuam os mesmos, mas dá para mudar a escalação.', estilo(18, '#cfd8dc')).setOrigin(0.5);
+    this.add.text(640, 590, 'Na revanche os dois times jogam de novo, com as mesmas escalações.', estilo(18, '#cfd8dc')).setOrigin(0.5);
   }
 }

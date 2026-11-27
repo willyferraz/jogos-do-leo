@@ -6,9 +6,9 @@ export function novoEstado() {
     times: TIMES.map((t) => ({
       nome: t.nome,
       cor: t.cor,
-      elenco: [], // ids dos 18 jogadores escolhidos
-      formacao: '4-3-3',
-      titulares: Array(11).fill(null), // id do jogador em cada vaga da formação
+      formacao: null, // esquema tático, ex.: '4-3-3'
+      titulares: Array(11).fill(null), // id do jogador em cada vaga do esquema
+      reservas: [], // escolhidos automaticamente no fim da montagem
     })),
   };
 }

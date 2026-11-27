@@ -1,4 +1,5 @@
-// A partida: o motor (logica/partida.js) decide o que acontece e esta cena mostra na tela.
+// A partida: o motor (logica/partida.js) decide o que acontece a cada minuto
+// e esta cena mostra na tela, com os jogadores sempre se mexendo.
 // ESPAÇO pausa o jogo e abre a tela de substituições.
 import Phaser from 'phaser';
 import { montarParaPartida } from '../logica/escalacao.js';
@@ -7,6 +8,11 @@ import { botao, corHex, desenharCampo, estilo, estiloForte } from '../ui.js';
 
 const CAMPO = { x: 50, y: 84, w: 1180, h: 500 };
 const MS_POR_MINUTO = 1000;
+const VELOCIDADE_JOGADOR = 150; // pixels por segundo
+const VELOCIDADE_COM_BOLA = 95;
+
+// Quanto cada posição avança quando o time está atacando.
+const AVANCO_NO_ATAQUE = { GOL: 0, ZAG: 0.03, LE: 0.22, LD: 0.22, VOL: 0.03, MC: 0.06, MEI: 0.07, PE: 0.09, PD: 0.09, ATA: 0.05 };
 
 export default class CenaPartida extends Phaser.Scene {
   constructor() {
@@ -21,6 +27,10 @@ export default class CenaPartida extends Phaser.Scene {
     this.encerrado = false;
     this.intervaloPendente = false;
     this.mensagens = [];
+    this.posse = null; // null = bola parada no meio (saída de bola)
+    this.portador = null; // ficha do jogador com a bola
+    this.voo = null; // bola viajando (passe ou chute)
+    this.marcador = null;
 
     desenharCampo(this, CAMPO.x, CAMPO.y, CAMPO.w, CAMPO.h);
     this.criarPlacar();
@@ -40,7 +50,6 @@ export default class CenaPartida extends Phaser.Scene {
     this.events.on('resume', this.aoVoltar, this);
     this.events.once('shutdown', () => this.events.off('resume', this.aoVoltar, this));
 
-    this.posicionar(null);
     this.mostrarAviso('Começou o jogo!', '#ffffff');
     this.adicionarMensagem('Apita o juiz! Começou o jogo.');
     this.iniciarRelogio();
@@ -59,8 +68,9 @@ export default class CenaPartida extends Phaser.Scene {
     this.iniciarRelogio();
   }
 
-  dur(ms) {
-    return ms / this.velocidade;
+  // Agenda algo para daqui a "ms" milissegundos de jogo (respeita a velocidade e a pausa).
+  depois(ms, fn) {
+    this.time.delayedCall(ms / this.velocidade, fn);
   }
 
   abrirPausa(motivo) {
@@ -76,88 +86,315 @@ export default class CenaPartida extends Phaser.Scene {
   aoVoltar() {
     this.relogio.paused = false;
     this.atualizarFichas();
-    this.posicionar(this.partida.posse);
   }
 
-  // ---------- a cada minuto ----------
+  // ---------- a cada minuto de jogo ----------
 
   tick() {
     if (this.espera > 0) {
       this.espera--;
       return;
     }
+    // Termina a jogada anterior antes de começar a nova.
+    this.terminarVoo();
+    this.fichas.flat().forEach((f) => (f.alvoForcado = null));
     const eventos = this.partida.passo();
-    for (const ev of eventos) this.mostrarEvento(ev);
     this.textoMinuto.setText(this.partida.rotuloMinuto);
+    const [pa, pb] = this.partida.posseEmPorcento;
+    this.textoPosse.setText(`Posse de bola  ${pa}%  x  ${pb}%`);
+
+    const posse = eventos.find((e) => e.tipo === 'posse');
+    const chute = eventos.find((e) => e.tipo === 'chute');
+    const falta = eventos.find((e) => e.tipo === 'falta');
+    const penalti = eventos.find((e) => e.tipo === 'penalti');
+
+    if (penalti) this.jogadaDePenalti(falta, chute);
+    else if (falta) this.jogadaDeFalta(posse.time, falta);
+    else if (posse) this.jogadaNormal(posse.time, chute);
+
+    for (const ev of eventos) {
+      if (ev.tipo === 'acrescimo') this.adicionarMensagem(`O juiz deu ${ev.minutos} minutos de acréscimo.`);
+      if (ev.tipo === 'intervalo') this.intervalo();
+      if (ev.tipo === 'fim') this.fimDeJogo();
+    }
   }
 
-  mostrarEvento(ev) {
-    const p = this.partida;
-    const nome = (ti) => p.times[ti].nome;
-    switch (ev.tipo) {
-      case 'posse':
-        this.posicionar(ev.time);
-        this.passarBola(ev.time);
-        break;
-      case 'chute':
-        this.animarChute(ev);
-        if (ev.resultado === 'gol') {
-          this.textoPlacar.setText(`${p.placar[0]}  x  ${p.placar[1]}`);
-          this.mostrarAviso('GOOOL!', corHex(p.times[ev.time].cor), `${ev.jogador.curto} (${nome(ev.time)})`);
-          this.adicionarMensagem(`⚽ GOL de ${nome(ev.time)}! ${ev.jogador.curto} marcou${ev.penalti ? ' de pênalti' : ''}!`);
-          this.espera = 2;
-        } else if (ev.resultado === 'defesa') {
-          this.adicionarMensagem(`🧤 ${ev.goleiro ? ev.goleiro.curto : 'O goleiro'} defendeu o chute de ${ev.jogador.curto}!`);
-        } else {
-          this.adicionarMensagem(`${ev.jogador.curto} chutou para fora.`);
-        }
-        break;
-      case 'falta':
-        if (ev.cartao === 'amarelo') {
-          this.adicionarMensagem(`🟨 Cartão amarelo para ${ev.jogador.curto} (${nome(ev.time)}).`);
-        } else if (ev.cartao === 'vermelho') {
-          this.adicionarMensagem(`🟥 ${ev.jogador.curto} (${nome(ev.time)}) foi expulso${ev.segundoAmarelo ? ' com o segundo amarelo' : ''}!`);
-          this.mostrarAviso('Cartão vermelho!', '#ff5252', ev.jogador.curto);
-          this.time.delayedCall(this.dur(600), () => this.atualizarFichas());
-        } else {
-          this.adicionarMensagem(`Falta de ${ev.jogador.curto}.`);
-        }
-        break;
-      case 'penalti':
-        this.mostrarAviso('Pênalti!', '#ffeb3b', `para ${nome(ev.time)}`);
-        this.adicionarMensagem(`Pênalti para ${nome(ev.time)}!`);
-        break;
-      case 'acrescimo':
-        this.adicionarMensagem(`O juiz deu ${ev.minutos} minutos de acréscimo.`);
-        break;
-      case 'intervalo':
-        this.textoMinuto.setText('Intervalo');
-        this.mostrarAviso('Intervalo', '#ffffff', 'Hora de pensar nas trocas!');
-        this.adicionarMensagem('Fim do primeiro tempo.');
-        this.relogio.paused = true;
-        this.intervaloPendente = true;
-        this.bolaNoMeio();
-        this.time.delayedCall(1800, () => this.intervaloPendente && this.abrirPausa('intervalo'));
-        break;
-      case 'fim':
-        this.encerrado = true;
-        this.relogio.remove();
-        this.textoMinuto.setText('Fim');
-        this.mostrarAviso('Fim de jogo!', '#ffffff');
-        this.adicionarMensagem('Fim de jogo!');
-        this.time.delayedCall(2500, () => this.scene.start('CenaFim', { estado: this.estado, partida: this.partida }));
-        break;
+  // Troca de passes do time com a bola, terminando ou não num chute.
+  jogadaNormal(ti, chute) {
+    const fichas = this.fichas[ti];
+    if (this.posse !== ti || !this.portador || this.portador.ti !== ti) {
+      // Roubou a bola: o jogador mais perto dela pega.
+      this.posse = ti;
+      const maisPerto = this.maisPerto(ti, this.bola.x, this.bola.y, false);
+      if (maisPerto) this.passar(maisPerto);
     }
+    this.posse = ti;
+    if (chute) {
+      const atirador = fichas[chute.idx];
+      atirador.alvoForcado = this.pontoDeChute(ti, false);
+      this.depois(380, () => this.portador !== atirador && this.passar(atirador));
+      this.depois(680, () => this.chutar(chute, atirador));
+    } else {
+      this.depois(350, () => this.passarParaFrente(ti));
+      if (Math.random() < 0.6) this.depois(720, () => this.passarParaFrente(ti));
+    }
+  }
+
+  jogadaDeFalta(tiComBola, falta) {
+    this.posse = tiComBola;
+    const p = this.partida;
+    const nomeTime = p.times[falta.time].nome;
+    if (falta.cartao === 'amarelo') {
+      this.adicionarMensagem(`🟨 Cartão amarelo para ${falta.jogador.curto} (${nomeTime}).`);
+      this.mostrarCartao(0xffeb3b, falta.jogador.curto);
+    } else if (falta.cartao === 'vermelho') {
+      this.adicionarMensagem(`🟥 ${falta.jogador.curto} (${nomeTime}) foi expulso${falta.segundoAmarelo ? ' com o segundo amarelo' : ''}!`);
+      this.mostrarCartao(0xe53935, falta.jogador.curto);
+      this.depois(700, () => this.atualizarFichas());
+    } else {
+      this.adicionarMensagem(`Falta de ${falta.jogador.curto}.`);
+    }
+  }
+
+  jogadaDePenalti(falta, chute) {
+    this.jogadaDeFalta(chute.time, falta);
+    const nome = this.partida.times[chute.time].nome;
+    this.mostrarAviso('Pênalti!', '#ffeb3b', `para ${nome}`);
+    this.adicionarMensagem(`Pênalti para ${nome}!`);
+    this.espera = 1;
+    const cobrador = this.fichas[chute.time][chute.idx];
+    const marca = this.pontoDeChute(chute.time, true);
+    cobrador.alvoForcado = marca;
+    this.portador = null;
+    this.voo = null;
+    this.depois(500, () => this.bola.setPosition(marca.x + (chute.time === 0 ? 10 : -10), marca.y));
+    this.depois(1300, () => this.chutar(chute, cobrador));
+  }
+
+  chutar(ev, atirador) {
+    const p = this.partida;
+    const ti = ev.time;
+    const golX = ti === 0 ? CAMPO.x + CAMPO.w + 8 : CAMPO.x - 8;
+    const golY = CAMPO.y + CAMPO.h / 2;
+    let alvo = { x: golX, y: golY + Phaser.Math.Between(-28, 28) };
+    if (ev.resultado === 'fora') alvo = { x: golX, y: golY + (Math.random() < 0.5 ? -1 : 1) * Phaser.Math.Between(60, 110) };
+    const goleiro = this.goleiroDe(1 - ti);
+    if (ev.resultado === 'defesa' && goleiro) alvo = goleiro;
+
+    this.portador = null;
+    this.voarBola(alvo, 2.2, () => {
+      atirador.alvoForcado = null;
+      if (ev.resultado === 'gol') {
+        this.textoPlacar.setText(`${p.placar[0]}  x  ${p.placar[1]}`);
+        this.mostrarAviso('GOOOL!', corHex(p.times[ti].cor), `${ev.jogador.curto} (${p.times[ti].nome})`);
+        this.adicionarMensagem(`⚽ GOL de ${p.times[ti].nome}! ${ev.jogador.curto} marcou${ev.penalti ? ' de pênalti' : ''}!`);
+        this.cameras.main.shake(250, 0.004);
+        this.espera = 2;
+        this.depois(1100, () => this.saidaDeBola());
+      } else if (ev.resultado === 'defesa') {
+        this.adicionarMensagem(`🧤 ${ev.goleiro ? ev.goleiro.curto : 'O goleiro'} defendeu o chute de ${ev.jogador.curto}!`);
+        this.posse = 1 - ti;
+        if (goleiro) this.portador = goleiro;
+      } else {
+        this.adicionarMensagem(`${ev.jogador.curto} chutou para fora.`);
+        this.depois(450, () => {
+          this.posse = 1 - ti;
+          if (goleiro) {
+            this.bola.setPosition(goleiro.x, goleiro.y);
+            this.portador = goleiro;
+          }
+        });
+      }
+    });
+  }
+
+  intervalo() {
+    this.textoMinuto.setText('Intervalo');
+    this.mostrarAviso('Intervalo', '#ffffff', 'Hora de pensar nas trocas!');
+    this.adicionarMensagem('Fim do primeiro tempo.');
+    this.relogio.paused = true;
+    this.intervaloPendente = true;
+    this.saidaDeBola();
+    this.time.delayedCall(1800, () => this.intervaloPendente && this.abrirPausa('intervalo'));
+  }
+
+  fimDeJogo() {
+    this.encerrado = true;
+    this.relogio.remove();
+    this.textoMinuto.setText('Fim');
+    this.mostrarAviso('Fim de jogo!', '#ffffff');
+    this.adicionarMensagem('Fim de jogo!');
+    this.saidaDeBola();
+    this.time.delayedCall(2500, () => this.scene.start('CenaFim', { estado: this.estado, partida: this.partida }));
+  }
+
+  saidaDeBola() {
+    this.posse = null;
+    this.portador = null;
+    this.voo = null;
+    this.bola.setPosition(CAMPO.x + CAMPO.w / 2, CAMPO.y + CAMPO.h / 2);
+  }
+
+  // ---------- bola ----------
+
+  passar(ficha) {
+    if (!ficha || !ficha.visible) return;
+    this.portador = null;
+    this.voarBola(ficha, 1, () => (this.portador = ficha));
+  }
+
+  passarParaFrente(ti) {
+    const atual = this.portador;
+    if (!atual || atual.ti !== ti || this.posse !== ti) return;
+    const vagaAtual = this.vagaDe(atual);
+    const opcoes = this.fichas[ti].filter((f) => f !== atual && f.visible && this.vagaDe(f).pos !== 'GOL' && this.vagaDe(f).x >= vagaAtual.x - 0.08);
+    if (opcoes.length) this.passar(Phaser.Utils.Array.GetRandom(opcoes));
+  }
+
+  // alvo pode ser uma ficha (que se mexe) ou um ponto fixo.
+  voarBola(alvo, rapidez, aoChegar) {
+    this.terminarVoo();
+    const dist = Phaser.Math.Distance.Between(this.bola.x, this.bola.y, alvo.x, alvo.y);
+    this.voo = { de: { x: this.bola.x, y: this.bola.y }, alvo, t: 0, dur: Phaser.Math.Clamp(dist / (0.6 * rapidez), 150, 800), aoChegar };
+  }
+
+  terminarVoo() {
+    const v = this.voo;
+    if (!v) return;
+    this.voo = null;
+    this.bola.setPosition(v.alvo.x, v.alvo.y);
+    v.aoChegar?.();
+  }
+
+  // ---------- movimento (a cada quadro) ----------
+
+  update(tempo, delta) {
+    const dt = Math.min(delta, 50) / 1000 * this.velocidade;
+    this.marcador = this.posse == null ? null : this.maisPerto(1 - this.posse, this.bola.x, this.bola.y, true);
+
+    this.fichas.forEach((lista, ti) =>
+      lista.forEach((f) => {
+        if (!f.visible) return;
+        const alvo = this.alvoDe(f, ti, tempo);
+        const dx = alvo.x - f.x;
+        const dy = alvo.y - f.y;
+        const dist = Math.hypot(dx, dy);
+        const vmax = (f === this.portador ? VELOCIDADE_COM_BOLA : VELOCIDADE_JOGADOR) * f.folego * dt;
+        if (dist > 0.5) {
+          const passo = Math.min(dist, vmax);
+          f.x += (dx / dist) * passo;
+          f.y += (dy / dist) * passo;
+        }
+      }),
+    );
+
+    if (this.voo) {
+      const v = this.voo;
+      v.t += (delta * this.velocidade) / v.dur;
+      const k = Math.min(1, v.t);
+      const e = 1 - (1 - k) * (1 - k);
+      this.bola.setPosition(v.de.x + (v.alvo.x - v.de.x) * e, v.de.y + (v.alvo.y - v.de.y) * e);
+      if (k >= 1) {
+        this.voo = null;
+        v.aoChegar?.();
+      }
+    } else if (this.portador) {
+      const dir = this.portador.ti === 0 ? 1 : -1;
+      this.bola.setPosition(this.portador.x + dir * 13, this.portador.y + 7);
+    }
+  }
+
+  alvoDe(f, ti, tempo) {
+    if (f.alvoForcado) return f.alvoForcado;
+    const vaga = this.vagaDe(f);
+    const bolaT = this.paraTime(ti, this.bola.x, this.bola.y);
+
+    if (f === this.marcador) {
+      // Vai pressionar quem está com a bola, ficando entre a bola e o próprio gol.
+      return { x: this.bola.x + (ti === 0 ? -16 : 16), y: this.bola.y + 6 };
+    }
+    if (f === this.portador && !this.voo) {
+      // Conduz a bola em direção ao gol.
+      const atual = this.paraTime(ti, f.x, f.y);
+      return this.naTela(ti, Math.min(atual.d + 0.15, 0.86), atual.l + (0.5 - atual.l) * 0.15);
+    }
+
+    let d = vaga.x;
+    let l = vaga.y;
+    if (this.posse == null) {
+      d = Math.min(d * 0.9, 0.45); // saída de bola: cada time no seu campo
+    } else if (vaga.pos === 'GOL') {
+      d = 0.03 + Math.max(0, bolaT.d - 0.5) * 0.12; // sai um pouco do gol quando a bola está longe
+      l = 0.5 + (bolaT.l - 0.5) * 0.25;
+    } else {
+      const atacando = this.posse === ti;
+      d += atacando ? 0.12 + AVANCO_NO_ATAQUE[vaga.pos] : -0.06;
+      d += (bolaT.d - 0.5) * 0.3; // o time todo acompanha a bola
+      if (atacando && ['LE', 'LD', 'PE', 'PD'].includes(vaga.pos)) l += l < 0.5 ? -0.05 : 0.05; // abre o campo
+      l += (bolaT.l - l) * (atacando ? 0.15 : 0.35); // na defesa, fecha os espaços perto da bola
+    }
+    // Movimento constante, como no futebol de verdade.
+    d += Math.sin(tempo * 0.0011 * f.ritmo + f.fase) * 0.02;
+    l += Math.cos(tempo * 0.0009 * f.ritmo + f.fase * 1.7) * 0.03;
+    return this.naTela(ti, Phaser.Math.Clamp(d, 0.02, 0.97), Phaser.Math.Clamp(l, 0.02, 0.98));
+  }
+
+  // ---------- ajudantes ----------
+
+  vagaDe(f) {
+    return this.partida.times[f.ti].campo[f.idx].vaga;
+  }
+
+  goleiroDe(ti) {
+    return this.fichas[ti].find((f) => f.visible && this.vagaDe(f).pos === 'GOL') ?? null;
+  }
+
+  maisPerto(ti, x, y, semGoleiro) {
+    let melhor = null;
+    let menor = Infinity;
+    for (const f of this.fichas[ti]) {
+      if (!f.visible || (semGoleiro && this.vagaDe(f).pos === 'GOL')) continue;
+      const d = Phaser.Math.Distance.Between(f.x, f.y, x, y);
+      if (d < menor) {
+        menor = d;
+        melhor = f;
+      }
+    }
+    return melhor;
+  }
+
+  pontoDeChute(ti, penalti) {
+    return penalti ? this.naTela(ti, 0.895, 0.5) : this.naTela(ti, Phaser.Math.FloatBetween(0.78, 0.87), Phaser.Math.FloatBetween(0.3, 0.7));
+  }
+
+  // d = profundidade (0 = próprio gol, 1 = gol do adversário), l = lado. O time 1 ataca para a esquerda.
+  naTela(ti, d, l) {
+    if (ti === 1) {
+      d = 1 - d;
+      l = 1 - l;
+    }
+    return { x: CAMPO.x + d * CAMPO.w, y: CAMPO.y + (0.04 + l * 0.92) * CAMPO.h };
+  }
+
+  paraTime(ti, x, y) {
+    let d = (x - CAMPO.x) / CAMPO.w;
+    let l = ((y - CAMPO.y) / CAMPO.h - 0.04) / 0.92;
+    if (ti === 1) {
+      d = 1 - d;
+      l = 1 - l;
+    }
+    return { d, l };
   }
 
   // ---------- desenho ----------
 
   criarPlacar() {
     const [a, b] = this.partida.times;
-    this.add.rectangle(640, 40, 760, 64, 0x0d1b3e).setStrokeStyle(3, 0xffffff);
-    this.add.text(470, 40, a.nome, estiloForte(32, corHex(a.cor))).setOrigin(1, 0.5);
-    this.add.text(810, 40, b.nome, estiloForte(32, corHex(b.cor))).setOrigin(0, 0.5);
-    this.textoPlacar = this.add.text(640, 40, '0  x  0', estiloForte(40)).setOrigin(0.5);
+    this.add.rectangle(640, 40, 760, 70, 0x0d1b3e).setStrokeStyle(3, 0xffffff);
+    this.add.text(470, 32, a.nome, estiloForte(32, corHex(a.cor))).setOrigin(1, 0.5);
+    this.add.text(810, 32, b.nome, estiloForte(32, corHex(b.cor))).setOrigin(0, 0.5);
+    this.textoPlacar = this.add.text(640, 32, '0  x  0', estiloForte(40)).setOrigin(0.5);
+    this.textoPosse = this.add.text(640, 63, 'Posse de bola  50%  x  50%', estilo(14, '#b0bec5')).setOrigin(0.5);
     this.add.rectangle(1150, 40, 140, 52, 0xffffff).setStrokeStyle(3, 0x0d1b3e);
     this.textoMinuto = this.add.text(1150, 40, "0'", estilo(28, '#1d2b53', { fontFamily: '"Arial Black", Arial' })).setOrigin(0.5);
     this.add.text(90, 40, 'Craques do Léo', estilo(18, '#90a4ae')).setOrigin(0.5);
@@ -165,13 +402,13 @@ export default class CenaPartida extends Phaser.Scene {
 
   criarFichas() {
     this.fichas = this.partida.times.map((t, ti) =>
-      t.campo.map((e) => {
+      t.campo.map((e, idx) => {
         const c = this.add.container(0, 0).setDepth(2);
         const corpo = this.add.circle(0, 0, 15, t.cor).setStrokeStyle(3, e.vaga.pos === 'GOL' ? 0xffeb3b : 0xffffff);
         const nome = this.add.text(0, 24, '', estilo(13, '#ffffff', { fontFamily: '"Arial Black", Arial', stroke: '#000000', strokeThickness: 3 })).setOrigin(0.5);
         c.add([corpo, nome]);
-        c.nome = nome;
-        const inicio = this.naTela(ti, e.vaga, 0);
+        Object.assign(c, { nome, ti, idx, fase: Math.random() * Math.PI * 2, ritmo: 0.7 + Math.random() * 0.6, folego: 1, alvoForcado: null });
+        const inicio = this.naTela(ti, Math.min(e.vaga.x * 0.9, 0.45), e.vaga.y);
         c.setPosition(inicio.x, inicio.y);
         return c;
       }),
@@ -185,83 +422,24 @@ export default class CenaPartida extends Phaser.Scene {
         const ficha = this.fichas[ti][idx];
         ficha.nome.setText(e.jogador.curto);
         ficha.setVisible(!e.expulso);
+        ficha.folego = 0.6 + 0.4 * (e.energia / 100); // cansado corre menos
+        if (e.expulso && this.portador === ficha) this.portador = null;
       }),
     );
   }
 
-  // Converte a vaga da formação em um ponto da tela. O time 1 ataca para a esquerda.
-  naTela(ti, vaga, avanco) {
-    let x = Phaser.Math.Clamp(vaga.x + avanco, 0.03, 0.97);
-    let y = vaga.y;
-    if (ti === 1) {
-      x = 1 - x;
-      y = 1 - y;
-    }
-    return { x: CAMPO.x + x * CAMPO.w, y: CAMPO.y + (0.05 + y * 0.9) * CAMPO.h };
-  }
-
-  posicionar(posse) {
-    this.partida.times.forEach((t, ti) =>
-      t.campo.forEach((e, idx) => {
-        const avanco = posse == null ? 0 : ti === posse ? 0.1 : -0.06;
-        const alvo = this.naTela(ti, e.vaga, avanco);
-        this.tweens.add({
-          targets: this.fichas[ti][idx],
-          x: alvo.x + Phaser.Math.Between(-12, 12),
-          y: alvo.y + Phaser.Math.Between(-12, 12),
-          duration: this.dur(500),
-          ease: 'Sine.easeInOut',
-        });
-      }),
-    );
-  }
-
-  passarBola(ti) {
-    const opcoes = this.partida.emCampo(ti).filter(({ e }) => e.vaga.pos !== 'GOL');
-    const { e } = Phaser.Utils.Array.GetRandom(opcoes);
-    const alvo = this.naTela(ti, e.vaga, 0.1);
-    this.tweens.add({ targets: this.bola, x: alvo.x + 10, y: alvo.y, duration: this.dur(450), ease: 'Sine.easeOut' });
-  }
-
-  bolaNoMeio() {
-    this.tweens.add({ targets: this.bola, x: CAMPO.x + CAMPO.w / 2, y: CAMPO.y + CAMPO.h / 2, duration: 400 });
-  }
-
-  animarChute(ev) {
-    const ficha = this.fichas[ev.time][ev.idx];
-    const ataqueDireita = ev.time === 0;
-    const xChute = ev.penalti ? 0.895 : Phaser.Math.FloatBetween(0.78, 0.86);
-    const yChute = ev.penalti ? 0.5 : Phaser.Math.FloatBetween(0.3, 0.7);
-    const px = CAMPO.x + (ataqueDireita ? xChute : 1 - xChute) * CAMPO.w;
-    const py = CAMPO.y + yChute * CAMPO.h;
-    const golX = ataqueDireita ? CAMPO.x + CAMPO.w + 6 : CAMPO.x - 6;
-    const golY = CAMPO.y + CAMPO.h / 2;
-    let fimX = golX;
-    let fimY = golY + Phaser.Math.Between(-25, 25);
-    if (ev.resultado === 'fora') fimY = golY + (Math.random() < 0.5 ? -1 : 1) * Phaser.Math.Between(60, 110);
-    if (ev.resultado === 'defesa') {
-      const goleiro = this.fichas[1 - ev.time].find((_, i) => this.partida.times[1 - ev.time].campo[i].vaga.pos === 'GOL');
-      fimX = goleiro ? goleiro.x : golX;
-      fimY = goleiro ? goleiro.y : golY;
-    }
-
-    this.tweens.add({ targets: ficha, x: px - (ataqueDireita ? 18 : -18), y: py, duration: this.dur(350) });
-    this.tweens.chain({
-      targets: this.bola,
-      tweens: [
-        { x: px, y: py, duration: this.dur(350), ease: 'Sine.easeOut' },
-        { x: fimX, y: fimY, duration: this.dur(300), ease: 'Quad.easeIn' },
-      ],
-      onComplete: () => {
-        if (ev.resultado === 'gol') this.time.delayedCall(this.dur(500), () => this.bolaNoMeio());
-      },
-    });
+  mostrarCartao(cor, nome) {
+    const c = this.add.container(640, 330).setDepth(10);
+    c.add(this.add.rectangle(0, -20, 60, 84, cor).setStrokeStyle(4, 0x1d2b53).setAngle(-8));
+    c.add(this.add.text(0, 60, nome, estiloForte(32)).setOrigin(0.5));
+    c.setScale(0.4);
+    this.tweens.add({ targets: c, scale: 1, duration: 250, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: c, alpha: 0, delay: 1100, duration: 300, onComplete: () => c.destroy() });
   }
 
   mostrarAviso(texto, cor, subtitulo = '') {
     const c = this.add.container(640, 320).setDepth(10);
-    const t = this.add.text(0, 0, texto, estiloForte(84, cor)).setOrigin(0.5);
-    c.add(t);
+    c.add(this.add.text(0, 0, texto, estiloForte(84, cor)).setOrigin(0.5));
     if (subtitulo) c.add(this.add.text(0, 70, subtitulo, estiloForte(34)).setOrigin(0.5));
     c.setScale(0.4);
     this.tweens.add({ targets: c, scale: 1, duration: 300, ease: 'Back.easeOut' });

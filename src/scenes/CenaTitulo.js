@@ -15,14 +15,14 @@ export default class CenaTitulo extends Phaser.Scene {
 
     this.add.text(640, 180, 'Craques do Léo', estiloForte(96)).setOrigin(0.5);
     this.add
-      .text(640, 290, 'Escolha 18 craques, monte o seu time\ne desafie o adversário!', estilo(32, '#ffffff', { align: 'center' }))
+      .text(640, 290, 'Escolha o esquema tático, monte o seu time\ncom os craques e desafie o adversário!', estilo(32, '#ffffff', { align: 'center' }))
       .setOrigin(0.5);
 
     this.add.text(500, 400, TIMES[0].nome, estiloForte(48, corHex(TIMES[0].cor))).setOrigin(0.5);
     this.add.text(640, 400, 'x', estiloForte(40)).setOrigin(0.5);
     this.add.text(780, 400, TIMES[1].nome, estiloForte(48, corHex(TIMES[1].cor))).setOrigin(0.5);
 
-    const comecar = () => this.scene.start('CenaEscolha', { estado: novoEstado() });
+    const comecar = () => this.scene.start('CenaMontagem', { estado: novoEstado() });
     botao(this, 640, 530, 'Começar!', comecar, { largura: 300, altura: 80, tamanho: 36 });
     this.add.text(640, 610, 'ou aperte ESPAÇO', estilo(22, '#ffe082')).setOrigin(0.5);
     this.input.keyboard.once('keydown-SPACE', comecar);

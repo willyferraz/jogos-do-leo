@@ -1,24 +1,33 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { JOGADORES } from '../src/dados/jogadores.js';
+import { JOGADORES, JOGADOR_POR_ID } from '../src/dados/jogadores.js';
 import { POSICOES, fatorPosicao } from '../src/dados/posicoes.js';
 import { Partida, MAX_TROCAS } from '../src/logica/partida.js';
-import { escalarSozinho, montarParaPartida } from '../src/logica/escalacao.js';
+import { montarParaPartida } from '../src/logica/escalacao.js';
+import { COTA_RESERVAS, escolherReservas, mediaDosSetores } from '../src/logica/reservas.js';
 
 function rngFixo(semente) {
   let s = semente;
   return () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
 }
 
-function doisTimes() {
-  const ids = JOGADORES.map((j) => j.id);
-  const elencos = [[], []];
-  ids.slice(0, 36).forEach((id, i) => elencos[i % 2].push(id));
-  return elencos.map((elenco, i) => {
-    const t = { nome: `T${i}`, cor: 0, elenco, formacao: '4-3-3', titulares: Array(11).fill(null) };
-    t.titulares = escalarSozinho(t);
-    return t;
-  });
+// 4-3-3: GOL LE ZAG ZAG LD VOL MC MC PE ATA PD
+const ESCALACOES = [
+  [1, 18, 7, 8, 15, 21, 25, 26, 40, 44, 36],
+  [2, 19, 9, 10, 16, 22, 27, 28, 41, 45, 37],
+];
+
+function doisTimes(escalacoes = ESCALACOES) {
+  const times = escalacoes.map((titulares, i) => ({ nome: `T${i}`, cor: 0, formacao: '4-3-3', titulares, reservas: [] }));
+  const reservas = escolherReservas(times, JOGADOR_POR_ID);
+  times.forEach((t, i) => (t.reservas = reservas[i]));
+  return times;
+}
+
+function jogar(times, semente) {
+  const p = new Partida(times.map(montarParaPartida), rngFixo(semente));
+  while (!p.encerrada) p.passo();
+  return p;
 }
 
 test('a base tem 50 jogadores com posições válidas e ids únicos', () => {
@@ -33,14 +42,35 @@ test('jogar longe da posição diminui a força', () => {
   assert.ok(fatorPosicao('ATA', 'GOL') < 0.3);
 });
 
-test('escalar sozinho preenche as 11 vagas sem repetir', () => {
-  for (const t of doisTimes()) {
-    assert.equal(t.titulares.filter((x) => x != null).length, 11);
-    assert.equal(new Set(t.titulares).size, 11);
-  }
+test('reservas: 7 por time, proporcionais e mais fracos que a média do setor', () => {
+  const times = doisTimes();
+  const usados = new Set(times.flatMap((t) => t.titulares));
+  times.forEach((t) => {
+    assert.equal(t.reservas.length, 7);
+    const medias = mediaDosSetores(t, JOGADOR_POR_ID);
+    for (const [grupo, qtd] of Object.entries(COTA_RESERVAS)) {
+      const doGrupo = t.reservas.filter((j) => POSICOES[j.pos].grupo === grupo);
+      assert.equal(doGrupo.length, qtd, grupo);
+      for (const j of doGrupo) assert.ok(j.forca < medias[grupo], `${j.nome} ${j.forca} >= ${medias[grupo]}`);
+    }
+    for (const j of t.reservas) if (!j.daBase) assert.ok(!usados.has(j.id), 'reserva não pode ser titular');
+  });
+  const ids = times.flatMap((t) => t.reservas.map((j) => j.id));
+  assert.equal(new Set(ids).size, ids.length, 'o mesmo reserva não vai para os dois times');
 });
 
-test('uma partida chega ao fim com placar e acréscimos', () => {
+test('reservas: sem ninguém abaixo da média, entra um jogador da base', () => {
+  // Neuer (84) é o goleiro mais fraco da base: ninguém pode ser reserva dele.
+  const times = doisTimes([
+    [6, 18, 7, 8, 15, 21, 25, 26, 40, 44, 36],
+    [2, 19, 9, 10, 16, 22, 27, 28, 41, 45, 37],
+  ]);
+  const gol = times[0].reservas.find((j) => j.pos === 'GOL');
+  assert.ok(gol.daBase);
+  assert.ok(gol.forca < 84);
+});
+
+test('uma partida chega ao fim com intervalo e placar certo', () => {
   for (let semente = 1; semente <= 30; semente++) {
     const p = new Partida(doisTimes().map(montarParaPartida), rngFixo(semente));
     const tipos = [];
@@ -51,16 +81,35 @@ test('uma partida chega ao fim com placar e acréscimos', () => {
   }
 });
 
-test('média de gols fica entre 1 e 6 por jogo', () => {
-  let total = 0;
-  const jogos = 200;
-  for (let s = 1; s <= jogos; s++) {
-    const p = new Partida(doisTimes().map(montarParaPartida), rngFixo(s * 7));
-    while (!p.encerrada) p.passo();
-    total += p.placar[0] + p.placar[1];
+test('times iguais: ninguém tem vantagem e goleadas são raras', () => {
+  const iguais = doisTimes([ESCALACOES[0], ESCALACOES[0]]);
+  let vitorias = [0, 0];
+  let goleadas = 0;
+  let gols = 0;
+  const N = 1000;
+  for (let s = 1; s <= N; s++) {
+    const p = jogar(iguais, s * 7);
+    gols += p.placar[0] + p.placar[1];
+    if (p.placar[0] > p.placar[1]) vitorias[0]++;
+    if (p.placar[1] > p.placar[0]) vitorias[1]++;
+    if (Math.abs(p.placar[0] - p.placar[1]) >= 5) goleadas++;
   }
-  const media = total / jogos;
-  assert.ok(media > 1 && media < 6, `média ${media}`);
+  assert.ok(Math.abs(vitorias[0] - vitorias[1]) < N * 0.08, `vitórias ${vitorias}`);
+  assert.ok(goleadas < N * 0.02, `goleadas ${goleadas}`);
+  assert.ok(gols / N > 2 && gols / N < 4, `média de gols ${gols / N}`);
+});
+
+test('time com jogadores fora de posição perde mais, mas não sempre', () => {
+  // Time 1 com meias jogando de pontas e atacante.
+  const times = doisTimes([ESCALACOES[0], [2, 19, 9, 10, 16, 22, 27, 28, 31, 32, 33]]);
+  let v = [0, 0];
+  for (let s = 1; s <= 1000; s++) {
+    const p = jogar(times, s * 13);
+    if (p.placar[0] > p.placar[1]) v[0]++;
+    if (p.placar[1] > p.placar[0]) v[1]++;
+  }
+  assert.ok(v[0] > v[1] * 1.8, `vitórias ${v}`);
+  assert.ok(v[1] > 100, `o mais fraco também ganha às vezes: ${v}`);
 });
 
 test('substituições: no máximo 5 e o reserva entra na mesma vaga', () => {

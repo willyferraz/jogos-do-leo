@@ -82,6 +82,7 @@ export class Partida {
     this.acrescimo = [1 + this.inteiro(3), 2 + this.inteiro(4)];
     this.posse = null;
     this.encerrada = false;
+    this.estatisticas = { posse: [0, 0], chutes: [0, 0], noGol: [0, 0] };
   }
 
   inteiro(n) {
@@ -92,6 +93,14 @@ export class Partida {
     if (this.tempo === 1 && this.minuto > 45) return `45+${this.minuto - 45}'`;
     if (this.tempo === 2 && this.minuto > 90) return `90+${this.minuto - 90}'`;
     return `${this.minuto}'`;
+  }
+
+  // Posse de bola em porcentagem, ex.: [55, 45].
+  get posseEmPorcento() {
+    const [a, b] = this.estatisticas.posse;
+    if (a + b === 0) return [50, 50];
+    const pa = Math.round((100 * a) / (a + b));
+    return [pa, 100 - pa];
   }
 
   emCampo(ti) {
@@ -125,14 +134,15 @@ export class Partida {
 
     const s = [calcularSetores(this.times[0].campo), calcularSetores(this.times[1].campo)];
     // Quem tem o meio-campo mais forte fica mais com a bola.
-    const pA = s[0].meio ** 6 / (s[0].meio ** 6 + s[1].meio ** 6);
+    const pA = limitar(s[0].meio ** 3 / (s[0].meio ** 3 + s[1].meio ** 3), 0.3, 0.7);
     const ataca = this.rng() < pA ? 0 : 1;
     const defende = 1 - ataca;
     this.posse = ataca;
+    this.estatisticas.posse[ataca]++;
     eventos.push({ tipo: 'posse', time: ataca });
 
     // Ataque forte contra defesa fraca cria mais chances de gol.
-    const pChance = limitar(0.13 * (s[ataca].ata / s[defende].def) ** 3, 0.03, 0.32);
+    const pChance = limitar(0.105 * (s[ataca].ata / s[defende].def) ** 2, 0.04, 0.2);
     const r = this.rng();
     if (r < pChance) eventos.push(this.chute(ataca, s[defende].gol, false));
     else if (r < pChance + 0.1) eventos.push(...this.falta(defende, ataca, s[defende].gol));
@@ -147,9 +157,11 @@ export class Partida {
       : sortearComPeso(candidatos, peso, this.rng);
     const { e, idx } = escolhido;
     const f = forcaEfetiva(e);
-    const pGol = penalti ? limitar(0.75 * Math.sqrt(f / forcaGoleiro), 0.6, 0.92) : limitar(0.3 * (f / forcaGoleiro) ** 2, 0.08, 0.65);
+    const pGol = penalti ? limitar(0.75 * Math.sqrt(f / forcaGoleiro), 0.6, 0.92) : limitar(0.28 * (f / forcaGoleiro) ** 1.5, 0.1, 0.5);
     const x = this.rng();
     const resultado = x < pGol ? 'gol' : x < pGol + (1 - pGol) * 0.55 ? 'defesa' : 'fora';
+    this.estatisticas.chutes[ti]++;
+    if (resultado !== 'fora') this.estatisticas.noGol[ti]++;
     if (resultado === 'gol') {
       this.placar[ti]++;
       this.gols.push({ time: ti, jogador: e.jogador, minuto: this.rotuloMinuto, penalti });
