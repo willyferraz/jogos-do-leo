@@ -1,16 +1,35 @@
-# Jogos do Léo 🎮
+# Jogos do Léo ⚽
 
 Projeto de jogos feito pelo Léo e pelo papai. Os jogos rodam no navegador (Chrome, Edge, Firefox),
 feitos com [Phaser 3](https://phaser.io/) e [Vite](https://vite.dev/).
 
-Por enquanto existe só um esqueleto: uma tela de título e um personagem (uma bolinha laranja)
-que anda pela tela e pega estrelas.
+## Craques do Léo
 
-## Como jogar
+Um jogo de futebol para duas pessoas no mesmo computador. Ganha quem montar o melhor time!
 
-- **Setas do teclado**: andar
-- **Clique do mouse (ou toque na tela)**: o personagem anda até o lugar clicado
-- **Espaço** na tela de título: começar
+1. **Escolha dos craques**: cada um escolhe um jogador por vez, até os dois terem 18
+   (11 titulares e 7 reservas). São 50 craques dos principais times da Europa,
+   separados em Goleiros, Defesa, Meio-campo e Ataque.
+2. **Escalação**: cada time escolhe a formação (4-3-3, 4-4-2, 4-2-3-1 ou 3-5-2) e coloca
+   os 11 titulares nas vagas. Quem fica de fora vai para o banco.
+3. **Partida**: o jogo é simulado minuto a minuto, com placar, chutes, defesas, faltas,
+   cartões amarelo e vermelho, pênaltis, intervalo e acréscimos.
+4. **Substituições**: aperte **ESPAÇO** para pausar. Clique num jogador do campo e depois
+   num reserva para trocar. Cada time pode fazer até 5 trocas, como no futebol de verdade.
+   No intervalo a tela de trocas abre sozinha.
+
+### Como a força funciona
+
+- Cada jogador tem uma **nota** (até 100) na posição dele.
+- Se jogar **fora da posição**, a nota cai. Quanto mais longe, mais cai.
+  Na escalação a nota aparece colorida: **verde** é a posição certa, **amarelo** é parecida,
+  **laranja** e **vermelho** são longe. Um atacante no gol fica com nota bem baixa!
+- Durante o jogo os jogadores **cansam**. A barra de energia aparece na pausa.
+  Um reserva descansado entra com toda a força.
+- Quem tem o **meio-campo** mais forte fica mais com a bola. **Ataque** forte contra
+  **defesa** fraca cria mais chances de gol. Um bom **goleiro** defende mais.
+
+As notas são estimativas nossas, pensadas para o jogo. Os clubes são da temporada 2025/26.
 
 ---
 
@@ -77,24 +96,45 @@ dele em **Terminal > Novo Terminal**. Assim fica tudo num lugar só.
 
 ```
 jogos-do-leo/
-├── index.html              a página que mostra o jogo
+├── index.html                  a página que mostra o jogo
 ├── src/
-│   ├── main.js             configuração do jogo (tamanho da tela, cenas)
-│   └── scenes/
-│       ├── CenaTitulo.js   tela de título
-│       └── CenaJogo.js     o jogo em si (personagem e estrelas)
+│   ├── config.js               nomes e cores dos times
+│   ├── main.js                 configuração do jogo (tamanho da tela, cenas)
+│   ├── dados/
+│   │   ├── jogadores.js        os 50 craques (nome, clube, posição, nota)
+│   │   └── posicoes.js         posições, formações e quanto a nota cai fora da posição
+│   ├── logica/
+│   │   ├── partida.js          o "motor" que simula a partida
+│   │   └── escalacao.js        o botão "Escalar sozinho"
+│   └── scenes/                 as telas do jogo
+│       ├── CenaTitulo.js       tela de início
+│       ├── CenaEscolha.js      escolha dos 18 craques
+│       ├── CenaEscalacao.js    escalação e formação
+│       ├── CenaPartida.js      a partida
+│       ├── CenaPausa.js        pausa e substituições
+│       └── CenaFim.js          resultado final
+├── tests/                      testes automáticos do motor (npm test)
 └── public/assets/
-    ├── imagens/            desenhos do Léo, personagens, cenários
-    └── sons/               sons e músicas
+    ├── imagens/                desenhos do Léo, escudos, uniformes
+    └── sons/                   sons e músicas
 ```
 
-## Mudanças fáceis para testar com o Léo
+## Mudanças fáceis para fazer com o Léo
 
-- **Nome na tela**: em `src/scenes/CenaTitulo.js`, troque o texto `'Jogos do Léo'`.
-- **Velocidade do personagem**: em `src/scenes/CenaJogo.js`, mude `const VELOCIDADE = 250;`.
-- **Cor do céu**: em `src/main.js`, mude `backgroundColor: '#87ceeb'`.
-- **Cor do personagem**: em `src/scenes/CenaJogo.js`, mude `0xff9800` (laranja) para outra cor,
-  como `0x2196f3` (azul) ou `0xe91e63` (rosa).
+- **Nomes e cores dos times**: em `src/config.js`. O primeiro time escolhe primeiro.
+- **Mudar a nota de um jogador ou adicionar um craque**: em `src/dados/jogadores.js`.
+  Para adicionar, copie uma linha, troque os dados e use um `id` novo (51, 52...).
+- **Velocidade da partida**: em `src/scenes/CenaPartida.js`, mude `MS_POR_MINUTO`
+  (1000 = 1 segundo por minuto de jogo). Durante o jogo também tem o botão de velocidade.
+- **Número de trocas**: em `src/logica/partida.js`, mude `MAX_TROCAS`.
+
+## Testes
+
+```
+npm test
+```
+Roda centenas de partidas de mentira para conferir se o motor funciona
+(se o jogo sempre termina, se a média de gols faz sentido, se as trocas respeitam o limite).
 
 ## Gerar a versão para publicar
 

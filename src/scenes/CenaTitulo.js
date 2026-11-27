@@ -1,5 +1,8 @@
 // Tela de título: a primeira coisa que aparece quando o jogo abre.
 import Phaser from 'phaser';
+import { TIMES } from '../config.js';
+import { novoEstado } from '../estado.js';
+import { botao, corHex, desenharCampo, estilo, estiloForte } from '../ui.js';
 
 export default class CenaTitulo extends Phaser.Scene {
   constructor() {
@@ -7,31 +10,21 @@ export default class CenaTitulo extends Phaser.Scene {
   }
 
   create() {
-    const { width, height } = this.scale;
+    desenharCampo(this, 40, 40, 1200, 640);
+    this.add.rectangle(640, 360, 1280, 720, 0x0d1b3e, 0.55);
 
+    this.add.text(640, 180, 'Craques do Léo', estiloForte(96)).setOrigin(0.5);
     this.add
-      .text(width / 2, height / 2 - 80, 'Jogos do Léo', {
-        fontFamily: 'Arial Black, Arial, sans-serif',
-        fontSize: '64px',
-        color: '#ffffff',
-        stroke: '#1d2b53',
-        strokeThickness: 8,
-      })
+      .text(640, 290, 'Escolha 18 craques, monte o seu time\ne desafie o adversário!', estilo(32, '#ffffff', { align: 'center' }))
       .setOrigin(0.5);
 
-    const aviso = this.add
-      .text(width / 2, height / 2 + 40, 'Aperte ESPAÇO ou clique para começar', {
-        fontFamily: 'Arial, sans-serif',
-        fontSize: '28px',
-        color: '#1d2b53',
-      })
-      .setOrigin(0.5);
+    this.add.text(500, 400, TIMES[0].nome, estiloForte(48, corHex(TIMES[0].cor))).setOrigin(0.5);
+    this.add.text(640, 400, 'x', estiloForte(40)).setOrigin(0.5);
+    this.add.text(780, 400, TIMES[1].nome, estiloForte(48, corHex(TIMES[1].cor))).setOrigin(0.5);
 
-    // Faz o aviso "piscar" devagar para chamar atenção.
-    this.tweens.add({ targets: aviso, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 });
-
-    const comecar = () => this.scene.start('CenaJogo');
+    const comecar = () => this.scene.start('CenaEscolha', { estado: novoEstado() });
+    botao(this, 640, 530, 'Começar!', comecar, { largura: 300, altura: 80, tamanho: 36 });
+    this.add.text(640, 610, 'ou aperte ESPAÇO', estilo(22, '#ffe082')).setOrigin(0.5);
     this.input.keyboard.once('keydown-SPACE', comecar);
-    this.input.once('pointerdown', comecar);
   }
 }
