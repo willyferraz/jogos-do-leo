@@ -280,7 +280,7 @@ export default class CenaMontagem extends Phaser.Scene {
     this.camadaCartas.removeAll(true);
     this.abas?.forEach((aba, i) => aba.setAlpha(ABAS[i].id === this.aba ? 1 : 0.45));
     const posicoes = ABAS.find((a) => a.id === this.aba).posicoes;
-    const lista = JOGADORES.filter((j) => posicoes.includes(j.pos)).sort((a, b) => posicoes.indexOf(a.pos) - posicoes.indexOf(b.pos) || b.forca - a.forca);
+    const lista = JOGADORES.filter((j) => posicoes.includes(j.pos)).sort((a, b) => a.curto.localeCompare(b.curto, 'pt')); // ordem alfabética: a nota não entrega quem é o melhor
     lista.forEach((j, k) => {
       const x = LISTA_X + (k % COLUNAS) * (CARTA_L + 6) + CARTA_L / 2;
       const y = LISTA_Y + Math.floor(k / COLUNAS) * (CARTA_A + 4) + CARTA_A / 2;
