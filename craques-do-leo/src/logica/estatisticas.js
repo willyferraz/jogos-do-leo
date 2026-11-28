@@ -46,40 +46,54 @@ export function somarResumos(resumos) {
         t.minutosNoGol += j.minutos;
         t.sofridos += j.sofridos;
       }
-      t.porPosicao[j.pos] = (t.porPosicao[j.pos] ?? 0) + 1;
+      const pp = (t.porPosicao[j.pos] ??= { jogos: 0, minutos: 0, gols: 0, sofridos: 0 });
+      pp.jogos++;
+      pp.minutos += j.minutos;
+      pp.gols += j.gols;
+      pp.sofridos += j.pos === 'GOL' ? j.sofridos : 0;
       porJogador.set(j.id, t);
     }
   }
   return [...porJogador.values()].filter((t) => JOGADOR_POR_ID[t.id]);
 }
 
-// Rankings da tela de estatísticas. minJogos: para as médias não valerem com 1 jogo só.
+// Rankings da tela de estatísticas. minJogos: para as médias não valerem com poucos jogos.
 export function rankings(totais, { minJogos = 3, limite = 10 } = {}) {
-  const top = (lista, chave, crescente = false) =>
-    lista.sort((a, b) => (crescente ? a[chave] - b[chave] : b[chave] - a[chave])).slice(0, limite);
+  const top = (lista, chave, crescente = false, desempate = 'minutos') =>
+    [...lista].sort((a, b) => (crescente ? a[chave] - b[chave] : b[chave] - a[chave]) || b[desempate] - a[desempate]).slice(0, limite);
+  const comMinimo = (l, jogos = 'jogos') => l.filter((t) => t[jogos] >= minJogos);
+  const porMinuto = (t, quantos, minutos = t.minutos) => (quantos ? minutos / quantos : Infinity);
+
+  // Goleiros: só os minutos e gols em que estavam no gol.
   const goleiros = totais
     .filter((t) => t.jogosNoGol > 0)
-    // Minutos em campo para sofrer um gol: quanto mais, melhor o goleiro. Sem levar gol, conta todos os minutos jogados.
-    .map((t) => ({ ...t, minutosPorGolSofrido: t.sofridos ? t.minutosNoGol / t.sofridos : Infinity }));
-  const minutosPorGolSofrido = goleiros
-    .filter((g) => g.jogosNoGol >= minJogos)
-    .sort((a, b) => b.minutosPorGolSofrido - a.minutosPorGolSofrido || b.minutosNoGol - a.minutosNoGol)
-    .slice(0, limite);
-  const comGols = totais.filter((t) => t.gols > 0 && t.jogos >= minJogos).map((t) => ({ ...t, minutosPorGol: t.minutos / t.gols }));
-  const participacoes = totais.map((t) => ({ ...t, participacoes: t.gols + t.assistencias })).filter((t) => t.participacoes > 0);
+    .map((t) => ({ ...t, jogos: t.jogosNoGol, minutos: t.minutosNoGol, sofridosPorJogo: (t.sofridos * 90) / Math.max(1, t.minutosNoGol), minutosPorGolSofrido: porMinuto(t, t.sofridos, t.minutosNoGol) }));
+  const linha = totais.map((t) => ({
+    ...t,
+    minutosPorGol: porMinuto(t, t.gols),
+    minutosPorAssistencia: porMinuto(t, t.assistencias),
+    amarelosPorJogo: t.amarelos / Math.max(1, t.jogos),
+    vermelhosPorJogo: t.vermelhos / Math.max(1, t.jogos),
+    minutosPorAmarelo: porMinuto(t, t.amarelos),
+    minutosPorVermelho: porMinuto(t, t.vermelhos),
+  }));
   const posicoes = {};
-  for (const t of totais) for (const [pos, n] of Object.entries(t.porPosicao)) (posicoes[pos] ??= []).push({ ...t, escalacoes: n });
+  for (const t of totais) for (const [pos, pp] of Object.entries(t.porPosicao)) (posicoes[pos] ??= []).push({ ...t, naPosicao: pp, escalacoes: pp.jogos });
   return {
-    goleirosMaisEscalados: top([...goleiros], 'jogosNoGol'),
-    goleirosMinutosPorGolSofrido: minutosPorGolSofrido,
-    artilheiros: top([...totais], 'gols'),
-    minutosPorGol: top(comGols, 'minutosPorGol', true),
-    assistencias: top([...totais], 'assistencias'),
-    participacoes: top(participacoes, 'participacoes'),
-    maisEscalados: top([...totais], 'jogos'),
-    maisMinutos: top([...totais], 'minutos'),
+    goleirosMaisEscalados: top(goleiros, 'jogos'),
+    goleirosMaisMinutos: top(goleiros, 'minutos'),
+    goleirosMenosGolsPorJogo: top(comMinimo(goleiros), 'sofridosPorJogo', true),
+    goleirosMinutosPorGolSofrido: top(comMinimo(goleiros), 'minutosPorGolSofrido'),
+    artilheiros: top(linha.filter((t) => t.gols > 0), 'gols'),
+    minutosPorGol: top(comMinimo(linha.filter((t) => t.gols > 0)), 'minutosPorGol', true),
+    assistencias: top(linha.filter((t) => t.assistencias > 0), 'assistencias'),
+    minutosPorAssistencia: top(comMinimo(linha.filter((t) => t.assistencias > 0)), 'minutosPorAssistencia', true),
+    maisEscalados: top(linha, 'jogos'),
+    maisMinutos: top(linha, 'minutos'),
     maisEscaladosPorPosicao: Object.fromEntries(Object.entries(posicoes).map(([pos, l]) => [pos, top(l, 'escalacoes')])),
-    amarelos: top([...totais], 'amarelos'),
-    vermelhos: top([...totais], 'vermelhos'),
+    amarelosPorJogo: top(comMinimo(linha.filter((t) => t.amarelos > 0)), 'amarelosPorJogo'),
+    vermelhosPorJogo: top(comMinimo(linha.filter((t) => t.vermelhos > 0)), 'vermelhosPorJogo'),
+    minutosPorAmarelo: top(comMinimo(linha.filter((t) => t.amarelos > 0)), 'minutosPorAmarelo', true),
+    minutosPorVermelho: top(comMinimo(linha.filter((t) => t.vermelhos > 0)), 'minutosPorVermelho', true),
   };
 }

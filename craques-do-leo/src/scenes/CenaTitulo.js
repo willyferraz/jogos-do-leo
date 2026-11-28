@@ -96,14 +96,29 @@ export default class CenaTitulo extends Phaser.Scene {
   botoesDaConta() {
     let bConta = null;
     const msg = (this.msgConta = this.add.text(370, 520, '', estilo(13, TEMA.textoSuave, { align: 'center', wordWrap: { width: 230 } })).setOrigin(0.5, 0));
+    let selo = null;
+    // Durante o create a cena ainda não conta como "ativa": por isso usamos a nossa própria marca
+    // (antes, quem voltava para o início já logado ficava sem o botão).
+    let viva = true;
+    this.events.once('shutdown', () => (viva = false));
     const desenhar = (u) => {
-      if (!this.sys.isActive()) return;
+      if (!viva) return;
       bConta?.destroy();
+      selo?.destroy();
+      selo = null;
       const nome = u ? (u.nome || u.email).split(' ')[0] : '';
       bConta = u
         ? botao(this, 370, 482, `Sair (${nome})`, () => !this.sobre && sair(), { largura: 200, altura: 56, tamanho: 18, cor: 0xdfe6f5 })
         : botao(this, 370, 482, 'Entrar com Google', () => !this.sobre && this.entrarComGoogle(msg), { largura: 200, altura: 56, tamanho: 18, cor: 0xffffff });
-      msg.setText(u ? 'Seus jogos contam nas estatísticas.' : 'Sem entrar também dá para jogar.');
+      msg.setText(u ? '' : 'Sem entrar também dá para jogar.');
+      // Quem entrou ganha um selo verde de parabéns, para saber que está contando.
+      if (u) {
+        selo = this.add.container(640, 142);
+        selo.add(caixa(this, 0, 0, 620, 44, { cor: 0x2e7d32, raio: 22, borda: 0xa5d6a7, bordaAlfa: 0.9, larguraBorda: 2 }));
+        selo.add(this.add.text(0, 0, '⭐ Parabéns, você entrou! Seus jogos contam nas estatísticas ⭐', estiloForte(17, '#ffffff')).setOrigin(0.5));
+        selo.setScale(0.6).setAlpha(0);
+        this.tweens.add({ targets: selo, scale: 1, alpha: 1, duration: 450, ease: 'Back.Out' });
+      }
     };
     const parar = aoMudarUsuario(desenhar);
     this.events.once('shutdown', parar);

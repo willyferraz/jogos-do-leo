@@ -16,7 +16,39 @@ const ABAS = [
   ['disciplina', 'Disciplina'],
 ];
 const ORDEM_POS = ['GOL', 'LE', 'ZAG', 'LD', 'VOL', 'MC', 'MEI', 'PE', 'ATA', 'PD'];
-const umaCasa = (n) => n.toFixed(1).replace('.', ',');
+const decimal = (n, casas = 1) => n.toFixed(casas).replace('.', ',');
+const jogos = (n) => `${n} ${n === 1 ? 'jogo' : 'jogos'}`;
+const minutos = (n) => `${Math.round(n)} min`;
+const vezes = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const TRES = 'Precisa de 3 jogos.';
+
+// Para cada aba, as listas que dá para escolher: [botão/título, chave do ranking, valor, nota].
+const LISTAS = {
+  goleiros: [
+    ['Mais escalados', 'goleirosMaisEscalados', (t) => jogos(t.jogos)],
+    ['Mais minutos', 'goleirosMaisMinutos', (t) => minutos(t.minutos)],
+    ['Menos gols por jogo', 'goleirosMenosGolsPorJogo', (t) => `${decimal(t.sofridosPorJogo)} por jogo`, `Quanto menos, melhor. ${TRES}`],
+    ['Minutos para sofrer gol', 'goleirosMinutosPorGolSofrido', (t) => (t.sofridos ? minutos(t.minutosPorGolSofrido) : `0 gols em ${minutos(t.minutos)}`), `Quanto mais minutos, melhor. ${TRES}`],
+  ],
+  artilheiros: [
+    ['Mais gols', 'artilheiros', (t) => vezes(t.gols, 'gol', 'gols')],
+    ['Minutos por gol', 'minutosPorGol', (t) => minutos(t.minutosPorGol), `Quanto menos minutos, melhor. ${TRES}`],
+  ],
+  assistencias: [
+    ['Mais assistências', 'assistencias', (t) => vezes(t.assistencias, 'assistência', 'assistências')],
+    ['Minutos por assistência', 'minutosPorAssistencia', (t) => minutos(t.minutosPorAssistencia), `Quanto menos minutos, melhor. ${TRES}`],
+  ],
+  campo: [
+    ['Mais escalados', 'maisEscalados', (t) => jogos(t.jogos)],
+    ['Mais minutos', 'maisMinutos', (t) => minutos(t.minutos)],
+  ],
+  disciplina: [
+    ['Amarelos por jogo', 'amarelosPorJogo', (t) => `${decimal(t.amarelosPorJogo, 2)} por jogo`, TRES],
+    ['Vermelhos por jogo', 'vermelhosPorJogo', (t) => `${decimal(t.vermelhosPorJogo, 2)} por jogo`, TRES],
+    ['Minutos por amarelo', 'minutosPorAmarelo', (t) => minutos(t.minutosPorAmarelo), TRES],
+    ['Minutos por vermelho', 'minutosPorVermelho', (t) => minutos(t.minutosPorVermelho), TRES],
+  ],
+};
 
 export default class CenaEstatisticas extends Phaser.Scene {
   constructor() {
@@ -29,6 +61,7 @@ export default class CenaEstatisticas extends Phaser.Scene {
     telaHD(this);
     this.aba = 'goleiros';
     this.pos = 'ZAG';
+    this.sub = {};
     this.add.text(640, 38, 'Estatísticas', estiloForte(44, '#ffd54f')).setOrigin(0.5);
     botao(this, 80, 38, 'Início', () => this.scene.start('CenaTitulo'), { largura: 130, altura: 46, tamanho: 18, icone: 'casa', cor: 0xdfe6f5 });
     this.infoTotal = this.add.text(1240, 38, '', estilo(15, TEMA.textoSuave)).setOrigin(1, 0.5);
@@ -36,8 +69,8 @@ export default class CenaEstatisticas extends Phaser.Scene {
     this.abas = this.add.container(0, 0);
     this.mensagem(dados.partidas ? '' : 'Buscando os jogos...');
     // Sem internet a busca pode ficar esperando: depois de 15 segundos, desiste e avisa.
-    const espera = new Promise((_, falhar) => this.time.delayedCall(15000, () => falhar(new Error('demorou'))));
-    const carregar = dados.partidas ? Promise.resolve(dados.partidas) : Promise.race([buscarPartidas(), espera]);
+    const espera = () => new Promise((_, falhar) => this.time.delayedCall(15000, () => falhar(new Error('demorou'))));
+    const carregar = dados.partidas ? Promise.resolve(dados.partidas) : Promise.race([buscarPartidas(), espera()]);
     carregar
       .then((partidas) => {
         if (!this.sys.isActive()) return;
@@ -74,24 +107,7 @@ export default class CenaEstatisticas extends Phaser.Scene {
       return;
     }
     const rk = this.rk;
-    const jogos = (n) => `${n} ${n === 1 ? 'jogo' : 'jogos'}`;
-    const minutos = (n) => `${Math.round(n)} min`;
-    if (this.aba === 'goleiros') {
-      this.coluna(40, 'Goleiros mais escalados', rk.goleirosMaisEscalados, (t) => jogos(t.jogosNoGol));
-      this.coluna(660, 'Minutos para levar um gol', rk.goleirosMinutosPorGolSofrido, (t) => (t.sofridos ? minutos(t.minutosPorGolSofrido) : `0 gols em ${minutos(t.minutosNoGol)}`), 'Quanto mais minutos, melhor o goleiro. Precisa de 3 jogos no gol.');
-    } else if (this.aba === 'artilheiros') {
-      this.coluna(40, 'Mais gols', rk.artilheiros.filter((t) => t.gols > 0), (t) => `${t.gols} ${t.gols === 1 ? 'gol' : 'gols'}`);
-      this.coluna(660, 'Minutos para fazer um gol', rk.minutosPorGol, (t) => minutos(t.minutosPorGol), 'Quanto menos minutos, melhor. Precisa de 3 jogos.');
-    } else if (this.aba === 'assistencias') {
-      this.coluna(40, 'Mais assistências', rk.assistencias.filter((t) => t.assistencias > 0), (t) => `${t.assistencias}`);
-      this.coluna(660, 'Gols + assistências', rk.participacoes, (t) => `${t.participacoes}`);
-    } else if (this.aba === 'campo') {
-      this.coluna(40, 'Mais escalados', rk.maisEscalados, (t) => jogos(t.jogos));
-      this.coluna(660, 'Mais minutos em campo', rk.maisMinutos, (t) => minutos(t.minutos));
-    } else if (this.aba === 'disciplina') {
-      this.coluna(40, '🟨 Mais cartões amarelos', rk.amarelos.filter((t) => t.amarelos > 0), (t) => `${t.amarelos}`);
-      this.coluna(660, '🟥 Mais cartões vermelhos', rk.vermelhos.filter((t) => t.vermelhos > 0), (t) => `${t.vermelhos}`);
-    } else {
+    if (this.aba === 'posicao') {
       ORDEM_POS.forEach((pos, k) => {
         const ativa = this.pos === pos;
         const e = etiqueta(this, 190 + k * 100, 162, pos, corDaPosicao(pos), { largura: 84, altura: 36, tamanho: 18, corTexto: '#ffffff' });
@@ -101,32 +117,59 @@ export default class CenaEstatisticas extends Phaser.Scene {
         this.camada.add([e, alvo]);
       });
       const lista = rk.maisEscaladosPorPosicao[this.pos] ?? [];
-      const titulo = `Mais escalados: ${POSICOES[this.pos].nome}`;
-      this.coluna(40, titulo, lista.slice(0, 5), (t) => jogos(t.escalacoes), null, 1, 200);
-      this.coluna(660, '', lista.slice(5, 10), (t) => jogos(t.escalacoes), null, 6, 200);
+      const gol = this.pos === 'GOL';
+      const valor = (t) => {
+        const n = gol ? t.naPosicao.sofridos : t.naPosicao.gols;
+        return `${jogos(t.escalacoes)} · ${n} ${gol ? 'sofridos' : n === 1 ? 'gol' : 'gols'}`;
+      };
+      this.lista(`Mais escalados: ${POSICOES[this.pos].nome}`, lista, valor, gol ? 'Gols sofridos jogando nessa posição.' : 'Gols feitos jogando nessa posição.');
+      return;
     }
+    const opcoes = LISTAS[this.aba];
+    const i = Math.min(this.sub[this.aba] ?? 0, opcoes.length - 1);
+    opcoes.forEach(([nome], k) => {
+      const ativa = k === i;
+      const largura = Math.min(300, 1180 / opcoes.length - 16);
+      this.camada.add(
+        botao(this, 640 + (k - (opcoes.length - 1) / 2) * (largura + 16), 162, nome, () => ((this.sub[this.aba] = k), this.desenhar()), {
+          largura,
+          altura: 42,
+          tamanho: 17,
+          cor: ativa ? 0x7fd1ff : 0x2a3560,
+          corTexto: ativa ? '#1d2b53' : '#ffffff',
+        }),
+      );
+    });
+    const [titulo, chave, valor, nota] = opcoes[i];
+    this.lista(titulo, rk[chave], valor, nota);
+  }
+
+  // Top 10 em duas colunas: 1º ao 5º à esquerda, 6º ao 10º à direita.
+  lista(titulo, lista, valor, nota) {
+    this.coluna(40, titulo, lista.slice(0, 5), valor, 1);
+    this.coluna(660, '', lista.slice(5, 10), valor, 6);
+    if (nota) this.camada.add(this.add.text(640, 706, nota, estilo(15, TEMA.textoSuave)).setOrigin(0.5));
   }
 
   // Uma lista do ranking: posição, foto, nome e o número.
-  coluna(x0, titulo, lista, valor, nota = null, primeiro = 1, yTopo = 150) {
+  coluna(x0, titulo, lista, valor, primeiro = 1, yTopo = 200) {
     const c = this.camada;
     const altura = 690 - yTopo;
     c.add(caixa(this, x0 + 290, yTopo + altura / 2, 580, altura, { cor: TEMA.painel, raio: 20, borda: 0xffffff, bordaAlfa: 0.08 }));
     if (titulo) c.add(textoQueCabe(this, x0 + 290, yTopo + 26, titulo, 540, estiloForte(22)).setOrigin(0.5));
-    if (!lista.length) {
+    if (!lista.length && primeiro === 1) {
       c.add(this.add.text(x0 + 290, yTopo + 150, 'Ninguém ainda.', estilo(18, TEMA.textoSuave)).setOrigin(0.5));
     }
-    const linha = Math.min(46, (480 - (yTopo - 150)) / Math.max(5, lista.length));
+    const linha = Math.min(86, (altura - 80) / Math.max(5, lista.length));
     lista.forEach((t, k) => {
       const j = JOGADOR_POR_ID[t.id];
-      const y = yTopo + 70 + k * linha;
+      const y = yTopo + 92 + k * linha;
       const n = primeiro + k;
       const corPos = n === 1 ? '#ffd54f' : n === 2 ? '#e0e0e0' : n === 3 ? '#ffab76' : TEMA.textoSuave;
-      c.add(this.add.text(x0 + 36, y, `${n}º`, estiloForte(20, corPos)).setOrigin(0.5));
-      c.add(fotoJogador(this, x0 + 86, y, j, 19, 0xffffff, 2));
-      c.add(textoQueCabe(this, x0 + 116, y, j.nome, 330, estiloForte(19)).setOrigin(0, 0.5));
-      c.add(this.add.text(x0 + 556, y, valor(t), estiloForte(19, '#ffe066')).setOrigin(1, 0.5));
+      c.add(this.add.text(x0 + 38, y, `${n}º`, estiloForte(24, corPos)).setOrigin(0.5));
+      c.add(fotoJogador(this, x0 + 102, y, j, 30, 0xffffff, 3));
+      c.add(textoQueCabe(this, x0 + 146, y, j.nome, 230, estiloForte(23)).setOrigin(0, 0.5));
+      c.add(textoQueCabe(this, x0 + 556, y, valor(t), 200, estiloForte(22, '#ffe066')).setOrigin(1, 0.5));
     });
-    if (nota) c.add(this.add.text(x0 + 290, 676, nota, estilo(13, TEMA.textoSuave)).setOrigin(0.5));
   }
 }
