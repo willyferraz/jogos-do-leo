@@ -656,7 +656,7 @@ export default class CenaPartida extends Phaser.Scene {
     };
     if (m.gols > 0) {
       const { x, y } = lugares[k++];
-      c.add(icone(this, x, y, m.gols >= 3 ? 'bolaVermelha' : 'bola', 18));
+      c.add(icone(this, x, y, m.gols >= 3 ? 'golTriplo' : 'gol', 18));
       numero(m.gols, x, y);
     }
     if (m.assistencias > 0) {

@@ -153,7 +153,7 @@ export default class CenaPausa extends Phaser.Scene {
     };
     const m = o.marcas;
     if (m?.gols > 0) {
-      itens.push(icone(this, xm, y, m.gols >= 3 ? 'bolaVermelha' : 'bola', 16));
+      itens.push(icone(this, xm, y, m.gols >= 3 ? 'golTriplo' : 'gol', 16));
       numero(m.gols);
     }
     if (m?.assistencias > 0) {

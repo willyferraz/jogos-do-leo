@@ -64,11 +64,11 @@ export default class CenaFim extends Phaser.Scene {
       this.add.text(x0 + 50, y, l.minuto, estilo(Math.round(15 * escala + 2), TEMA.textoSuave)).setOrigin(1, 0.5);
       // Ícone do lance.
       const xi = x0 + 70;
-      if (l.tipo === 'gol') icone(this, xi, y, 'bola', 26 * escala);
+      if (l.tipo === 'gol') icone(this, xi, y, 'gol', 26 * escala);
       else if (l.tipo === 'amarelo' || l.tipo === 'vermelho') this.add.rectangle(xi, y, 11 * escala, 15 * escala, l.tipo === 'amarelo' ? 0xffd600 : 0xe53935).setStrokeStyle(1.2, 0x0b1026);
       else if (l.tipo === 'troca') icone(this, xi, y, 'trocar', 22 * escala);
       else if (l.tipo === 'penaltiPerdido') {
-        icone(this, xi, y, 'bola', 26 * escala);
+        icone(this, xi, y, 'gol', 26 * escala);
         const g = this.add.graphics();
         g.lineStyle(3, 0xff5252, 1);
         g.lineBetween(xi - 8, y - 8, xi + 8, y + 8);

@@ -69,6 +69,40 @@ export function bola(g, x, y, r, corFundo = BRANCO, corGomo = PRETO) {
   g.strokeCircle(x, y, r);
 }
 
+// Estrela de 5 pontas; pontas que saem do círculo (centro cx, cy, raio "limite") são puxadas para a borda.
+function estrela(g, x, y, rFora, rDentro, giro, cx = x, cy = y, limite = Infinity) {
+  const pts = [];
+  for (let k = 0; k < 10; k++) {
+    const a = giro + (k * Math.PI) / 5;
+    const r = k % 2 === 0 ? rFora : rDentro;
+    let px = x + Math.cos(a) * r;
+    let py = y + Math.sin(a) * r;
+    const d = Math.hypot(px - cx, py - cy);
+    if (d > limite) {
+      px = cx + ((px - cx) / d) * limite;
+      py = cy + ((py - cy) / d) * limite;
+    }
+    pts.push(new Phaser.Geom.Point(px, py));
+  }
+  g.fillPoints(pts, true);
+}
+
+// Bola de estrelas: marca de gol ao lado do jogador. Bem diferente da bola do jogo (que tem gomos),
+// para ninguém confundir a marca com quem está com a bola.
+export function bolaDeEstrelas(g, x, y, r, corFundo = BRANCO, corEstrela = PRETO) {
+  g.fillStyle(corFundo, 1);
+  g.fillCircle(x, y, r);
+  const cima = -Math.PI / 2;
+  g.fillStyle(corEstrela, 1);
+  estrela(g, x, y, r * 0.5, r * 0.21, cima);
+  for (let k = 0; k < 5; k++) {
+    const a = cima + Math.PI / 5 + (k * 2 * Math.PI) / 5;
+    estrela(g, x + Math.cos(a) * r * 0.98, y + Math.sin(a) * r * 0.98, r * 0.42, r * 0.17, a + Math.PI, x, y, r);
+  }
+  g.lineStyle(Math.max(1, r * 0.1), PRETO, 1);
+  g.strokeCircle(x, y, r);
+}
+
 // Campinho em pé: o time ataca para cima.
 function campinho(g, s) {
   const w = s * 0.72;
@@ -228,6 +262,13 @@ const GERAIS = {
   // Bola vermelha: marca de quem fez 3 gols ou mais (hat-trick).
   bolaVermelha(g, s) {
     bola(g, 0, 0, s * 0.42, 0xff1744, PRETO);
+  },
+  // Marca de gol: bola de estrelas dourada (a bola do jogo é branca). Vermelha para quem fez 3 gols ou mais.
+  gol(g, s) {
+    bolaDeEstrelas(g, 0, 0, s * 0.42, 0xffd600, PRETO);
+  },
+  golTriplo(g, s) {
+    bolaDeEstrelas(g, 0, 0, s * 0.42, 0xff1744, 0xffd600);
   },
   trocar(g, s) {
     seta(g, -s * 0.4, -s * 0.18, s * 0.42, -s * 0.18, 0x2e7d32, s * 0.1);
