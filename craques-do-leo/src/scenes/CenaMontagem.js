@@ -6,10 +6,12 @@
 import Phaser from 'phaser';
 import { JOGADORES, JOGADOR_POR_ID } from '../dados/jogadores.js';
 import { FORMACOES, POSICOES, corDaPosicao, fatorDoJogador, forcaNaVaga } from '../dados/posicoes.js';
-import { calcularEntrosamento } from '../dados/rivalidades.js';
+import { BONUS_ENTROSAMENTO, calcularEntrosamento } from '../dados/rivalidades.js';
+import { historicoJuntos, nomeTemporada } from '../dados/carreiras.js';
+import { nomePais } from '../dados/paises.js';
 import { calcularSetores } from '../logica/partida.js';
 import { escolherReservas, mediaDosSetores } from '../logica/reservas.js';
-import { COR_ENTROSAMENTO, FONTE_FORTE, TEMA, botao, caixa, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, linhaEntrosamento, telaHD, textoNome, textoQueCabe } from '../ui.js';
+import { COR_ENTROSAMENTO, FONTE_FORTE, corTextoSobre, TEMA, botao, caixa, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, linhaEntrosamento, telaHD, textoNome, textoQueCabe } from '../ui.js';
 
 // Abas da lista de craques, uma por posição. O meio-campo usa tons de azul (volante escuro, meia claro).
 const ABAS = [
@@ -47,6 +49,8 @@ export default class CenaMontagem extends Phaser.Scene {
     this.selecionado = null; // id do craque escolhido
     this.vagaSelecionada = null; // índice da vaga escolhida no campo
     this.historico = [];
+    this.verTime = null; // com os times prontos: qual aparece no campo grande
+    this.dicaEntrosamento = null;
 
     this.camadaFundo = this.add.container(0, 0);
     this.camadaCampos = this.add.container(0, 0);
@@ -113,6 +117,11 @@ export default class CenaMontagem extends Phaser.Scene {
 
   limparTudo() {
     [this.camadaFundo, this.camadaCampos, this.camadaCartas, this.camadaTopo].forEach((c) => c.removeAll(true));
+  }
+
+  // Time mostrado no campo grande: durante a escolha é o da vez; com tudo escolhido, dá para alternar.
+  get indiceNoCampo() {
+    return this.completo() && this.verTime != null ? this.verTime : this.vez;
   }
 
   get timeDaVez() {
@@ -234,6 +243,8 @@ export default class CenaMontagem extends Phaser.Scene {
   desfazer() {
     const ultimo = this.historico.pop();
     if (!ultimo) return;
+    this.verTime = null;
+    this.esconderDica();
     this.vagaParaTirar = null;
     if (ultimo.tirado != null) {
       // Desfazer uma retirada: o craque volta para a mesma vaga.
@@ -343,8 +354,11 @@ export default class CenaMontagem extends Phaser.Scene {
 
   desenharCampos() {
     this.camadaCampos.removeAll(true);
-    const t = this.timeDaVez;
-    const outro = this.estado.times[1 - this.vez];
+    this.esconderDica();
+    const iCampo = this.indiceNoCampo;
+    const t = this.estado.times[iCampo];
+    const outro = this.estado.times[1 - iCampo];
+    const pronto = this.completo();
     const vagas = FORMACOES[t.formacao];
     const campo = vagas.map((vaga, i) => ({ jogador: JOGADOR_POR_ID[t.titulares[i]], vaga }));
     const { bonus, pares } = calcularEntrosamento(campo);
@@ -360,11 +374,29 @@ export default class CenaMontagem extends Phaser.Scene {
       linhaEntrosamento(linhas, pa.x, pa.y, pb.x, pb.y, motivo, 5);
     }
     this.camadaCampos.add(linhas);
+    // Com os times prontos: passar o mouse (ou tocar) numa linha mostra de onde vem o entrosamento.
+    if (pronto) {
+      for (const [a, b, motivo] of pares) {
+        const pa = this.naTela(CAMPO, vagas[a]);
+        const pb = this.naTela(CAMPO, vagas[b]);
+        const comp = Phaser.Math.Distance.Between(pa.x, pa.y, pb.x, pb.y);
+        if (comp < 70) continue;
+        const alvo = this.add
+          .rectangle((pa.x + pb.x) / 2, (pa.y + pb.y) / 2, comp - 60, 20, 0xffffff, 0.001)
+          .setRotation(Math.atan2(pb.y - pa.y, pb.x - pa.x))
+          .setInteractive({ useHandCursor: true });
+        const mostrar = (ponteiro) => this.mostrarDica(campo[a].jogador, campo[b].jogador, motivo, pa, pb, ponteiro);
+        alvo.on('pointerover', mostrar);
+        alvo.on('pointerdown', mostrar);
+        alvo.on('pointerout', () => this.esconderDica());
+        this.camadaCampos.add(alvo);
+      }
+    }
     const previa = this.selecionado != null ? JOGADOR_POR_ID[this.selecionado] : null;
     vagas.forEach((vaga, i) => this.desenharVaga(i, vaga, campo[i].jogador, bonus[i], previa));
 
     // Campo pequeno do adversário
-    this.camadaCampos.add(this.add.text(MINI.x + MINI.w / 2, 30, `Adversário: ${outro.nome}`, estiloForte(18, corHex(outro.cor))).setOrigin(0.5));
+    this.camadaCampos.add(this.add.text(MINI.x + MINI.w / 2, 30, pronto ? outro.nome : `Adversário: ${outro.nome}`, estiloForte(18, corHex(outro.cor))).setOrigin(0.5));
     this.desenharGramado(this.camadaCampos, MINI, outro.cor);
     const vagasOutro = FORMACOES[outro.formacao];
     const campoOutro = vagasOutro.map((vaga, i) => ({ jogador: JOGADOR_POR_ID[outro.titulares[i]], vaga }));
@@ -390,6 +422,17 @@ export default class CenaMontagem extends Phaser.Scene {
         );
       }
     });
+    // Com os times prontos: tocar no campinho (ou no botão) troca o time que aparece no campo grande.
+    if (pronto) {
+      const trocar = () => {
+        this.verTime = 1 - iCampo;
+        this.desenharCampos();
+      };
+      const zona = this.add.rectangle(MINI.x + MINI.w / 2, MINI.y + MINI.h / 2, MINI.w + 10, MINI.h + 10, 0xffffff, 0.001).setInteractive({ useHandCursor: true });
+      zona.on('pointerdown', trocar);
+      this.camadaCampos.add(zona);
+      this.camadaCampos.add(botao(this, MINI.x + MINI.w / 2, MINI.y + MINI.h - 22, `Ver ${outro.nome}`, trocar, { icone: 'trocar', largura: 170, altura: 36, tamanho: 15, cor: outro.cor, corTexto: corTextoSobre(outro.cor) }));
+    }
 
     // Força dos dois times
     const y0 = 395;
@@ -440,7 +483,7 @@ export default class CenaMontagem extends Phaser.Scene {
 
   desenharVaga(i, vaga, j, bonus, previa) {
     const { x, y } = this.naTela(CAMPO, vaga);
-    const t = this.timeDaVez;
+    const t = this.estado.times[this.indiceNoCampo];
     if (j) {
       const foto = fotoJogador(this, x, y, j, 26, t.cor, 4);
       this.camadaCampos.add(foto);
@@ -479,6 +522,44 @@ export default class CenaMontagem extends Phaser.Scene {
       circulo.setStrokeStyle(5, corDoFator(fator));
       this.badge(x + 28, y - 20, forcaNaVaga(previa, vaga.pos), corDoFator(fator));
     }
+  }
+
+  // Janelinha que explica uma linha de entrosamento: seleção e/ou clube e temporadas juntos.
+  mostrarDica(ja, jb, motivo, pa, pb) {
+    this.esconderDica();
+    const itens = [];
+    if (ja.pais === jb.pais) itens.push({ icone: '🌎', texto: `Jogam juntos pela seleção: ${nomePais(ja.pais)}` });
+    for (const h of historicoJuntos(ja.id, jb.id)) {
+      const quando = h.periodos.map(([i, f]) => (i === f ? nomeTemporada(i) : `${nomeTemporada(i)} a ${nomeTemporada(f)}`)).join(', ');
+      itens.push({ icone: '👕', texto: `${h.clube}: ${quando} (${h.total} ${h.total === 1 ? 'temporada' : 'temporadas'})` });
+    }
+    const cor = COR_ENTROSAMENTO[motivo];
+    const largura = 380;
+    const altura = 92 + itens.length * 26;
+    // Fica ao lado do meio da linha, sem sair do campo.
+    const mx = (pa.x + pb.x) / 2;
+    const my = (pa.y + pb.y) / 2;
+    const x = Phaser.Math.Clamp(mx, CAMPO.x + largura / 2 - 30, CAMPO.x + CAMPO.w - largura / 2 + 30);
+    const y = Phaser.Math.Clamp(my + (my < CAMPO.y + CAMPO.h / 2 ? altura / 2 + 24 : -altura / 2 - 24), altura / 2 + 6, 714 - altura / 2);
+    const c = this.add.container(x, y).setDepth(120);
+    c.add(caixa(this, 0, 0, largura, altura, { cor: TEMA.painelEscuro, raio: 18, alfa: 0.97, borda: cor, larguraBorda: 3, sombra: 0.6 }));
+    const topo = -altura / 2;
+    c.add(fotoJogador(this, -largura / 2 + 34, topo + 34, ja, 20, cor, 3));
+    c.add(fotoJogador(this, -largura / 2 + 76, topo + 34, jb, 20, cor, 3));
+    c.add(textoQueCabe(this, -largura / 2 + 106, topo + 24, `${ja.curto} e ${jb.curto}`, 200, estiloForte(17)).setOrigin(0, 0.5));
+    const g = this.add.graphics();
+    linhaEntrosamento(g, -largura / 2 + 106, topo + 48, -largura / 2 + 140, topo + 48, motivo, 4);
+    c.add(g);
+    c.add(this.add.text(-largura / 2 + 148, topo + 48, `+${BONUS_ENTROSAMENTO[motivo]} para cada um`, estiloForte(14, corHex(cor))).setOrigin(0, 0.5));
+    itens.forEach((it, k) => {
+      c.add(textoQueCabe(this, -largura / 2 + 18, topo + 82 + k * 26, `${it.icone}  ${it.texto}`, largura - 36, estilo(14)).setOrigin(0, 0.5));
+    });
+    this.dicaEntrosamento = c;
+  }
+
+  esconderDica() {
+    this.dicaEntrosamento?.destroy();
+    this.dicaEntrosamento = null;
   }
 
   badge(x, y, valor, cor) {

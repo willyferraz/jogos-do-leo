@@ -236,6 +236,33 @@ export function temporadasJuntos(idA, idB) {
   return n;
 }
 
+// Onde e quando dois jogadores jogaram juntos (só temporadas completas, as que contam no entrosamento).
+// Devolve [{ clube, periodos: [[ini, fim], ...], total }], do clube com mais temporadas para o com menos.
+export function historicoJuntos(idA, idB) {
+  const a = temporadasCompletas(idA);
+  const porClube = {};
+  for (const t of temporadasCompletas(idB)) {
+    if (!a.has(t)) continue;
+    const [clube, ano] = t.split('|');
+    (porClube[clube] ??= []).push(Number(ano));
+  }
+  return Object.entries(porClube)
+    .map(([clube, anos]) => {
+      anos.sort((x, y) => x - y);
+      const periodos = [];
+      for (const ano of anos) {
+        const ultimo = periodos[periodos.length - 1];
+        if (ultimo && ano === ultimo[1] + 1) ultimo[1] = ano;
+        else periodos.push([ano, ano]);
+      }
+      return { clube, periodos, total: anos.length };
+    })
+    .sort((x, y) => y.total - x.total);
+}
+
+// "2019/20" para a temporada que começou em 2019.
+export const nomeTemporada = (ano) => `${ano}/${String((ano + 1) % 100).padStart(2, '0')}`;
+
 // Clube onde jogaram juntos por mais tempo (para mostrar na tela).
 export function clubeEmComum(idA, idB) {
   let melhor = null;
