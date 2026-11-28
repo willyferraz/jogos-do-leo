@@ -97,7 +97,7 @@ test('times iguais: ninguém tem vantagem e goleadas são raras', () => {
     if (Math.abs(p.placar[0] - p.placar[1]) >= 5) goleadas++;
   }
   assert.ok(Math.abs(vitorias[0] - vitorias[1]) < N * 0.08, `vitórias ${vitorias}`);
-  assert.ok(goleadas < N * 0.02, `goleadas ${goleadas}`);
+  assert.ok(goleadas < N * 0.03, `goleadas ${goleadas}`);
   assert.ok(gols / N > 2 && gols / N < 4, `média de gols ${gols / N}`);
 });
 

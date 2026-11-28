@@ -28,13 +28,45 @@ function seta(g, x1, y1, x2, y2, cor, esp) {
   );
 }
 
-function bola(g, x, y, r) {
-  g.fillStyle(BRANCO, 1);
+// Bola clássica de gomos (estilo anos 70): fundo branco, pentágono preto no meio,
+// pedaços de pentágonos na borda e as costuras ligando tudo.
+function pentagono(g, x, y, r, giro, cx = x, cy = y, limite = Infinity) {
+  const pts = [];
+  for (let k = 0; k < 5; k++) {
+    const a = giro + (k * 2 * Math.PI) / 5;
+    let px = x + Math.cos(a) * r;
+    let py = y + Math.sin(a) * r;
+    // Pontos que saem da bola são puxados para a borda (o gomo fica "cortado" pela borda).
+    const d = Math.hypot(px - cx, py - cy);
+    if (d > limite) {
+      px = cx + ((px - cx) / d) * limite;
+      py = cy + ((py - cy) / d) * limite;
+    }
+    pts.push(new Phaser.Geom.Point(px, py));
+  }
+  g.fillPoints(pts, true);
+  return pts;
+}
+
+export function bola(g, x, y, r, corFundo = BRANCO, corGomo = PRETO) {
+  g.fillStyle(corFundo, 1);
   g.fillCircle(x, y, r);
-  g.lineStyle(Math.max(1, r * 0.25), PRETO, 1);
+  const cima = -Math.PI / 2;
+  // Costuras: de cada ponta do pentágono do meio até a borda.
+  g.lineStyle(Math.max(0.7, r * 0.045), corGomo, 1);
+  for (let k = 0; k < 5; k++) {
+    const a = cima + (k * 2 * Math.PI) / 5;
+    g.lineBetween(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3, x + Math.cos(a) * r, y + Math.sin(a) * r);
+  }
+  g.fillStyle(corGomo, 1);
+  pentagono(g, x, y, r * 0.36, cima);
+  // Gomos da borda, entre as costuras, cortados pela borda da bola.
+  for (let k = 0; k < 5; k++) {
+    const a = cima + Math.PI / 5 + (k * 2 * Math.PI) / 5;
+    pentagono(g, x + Math.cos(a) * r * 0.97, y + Math.sin(a) * r * 0.97, r * 0.25, a + Math.PI, x, y, r);
+  }
+  g.lineStyle(Math.max(1, r * 0.08), PRETO, 1);
   g.strokeCircle(x, y, r);
-  g.fillStyle(PRETO, 1);
-  g.fillCircle(x, y, r * 0.38);
 }
 
 // Campinho em pé: o time ataca para cima.
@@ -192,6 +224,10 @@ const GERAIS = {
   },
   bola(g, s) {
     bola(g, 0, 0, s * 0.42);
+  },
+  // Bola vermelha: marca de quem fez 3 gols ou mais (hat-trick).
+  bolaVermelha(g, s) {
+    bola(g, 0, 0, s * 0.42, 0xff1744, PRETO);
   },
   trocar(g, s) {
     seta(g, -s * 0.4, -s * 0.18, s * 0.42, -s * 0.18, 0x2e7d32, s * 0.1);

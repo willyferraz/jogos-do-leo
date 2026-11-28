@@ -28,11 +28,15 @@ const BASE = Object.fromEntries(Object.keys(PESOS).map((s) => [s, FORMACOES['4-3
 const limitar = (v, min, max) => Math.max(min, Math.min(max, v));
 
 // Força real de quem está em campo: nota na vaga + entrosamento + moral, diminuída pelo cansaço.
+export const PERDA_MAXIMA_CANSACO = 0.28;
+
 export function forcaEfetiva(e) {
   if (!e || !e.jogador || e.expulso) return 0;
   const energia = e.energia ?? 100;
   const base = forcaNaVaga(e.jogador, e.vaga.pos) + (e.entrosamento ?? 0) + (e.moral ?? 0) + (e.animo ?? 0);
-  return base * (0.72 + (0.28 * energia) / 100);
+  // Cansaço pesa pouco no começo e mais no fim do jogo (curva, não reta).
+  const cansaco = (100 - energia) / 100;
+  return base * (1 - PERDA_MAXIMA_CANSACO * cansaco * cansaco);
 }
 
 // Força do time em cada parte do campo.

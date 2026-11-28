@@ -47,7 +47,7 @@ export default class CenaPartida extends Phaser.Scene {
     desenharCampo(this, CAMPO.x, CAMPO.y, CAMPO.w, CAMPO.h);
     this.criarPlacar();
     this.criarFichas();
-    this.bola = this.add.circle(CAMPO.x + CAMPO.w / 2, CAMPO.y + CAMPO.h / 2, 8, 0xffffff).setStrokeStyle(2, 0x000000).setDepth(5);
+    this.bola = icone(this, CAMPO.x + CAMPO.w / 2, CAMPO.y + CAMPO.h / 2, 'bola', 21).setDepth(5);
 
     this.linhas = [0, 1].map((k) => this.add.text(24, 646 + k * 34, '', estilo(k === 0 ? 20 : 17, k === 0 ? '#ffffff' : '#90a4ae')));
     this.criarPainelTaticas();
@@ -648,12 +648,7 @@ export default class CenaPartida extends Phaser.Scene {
     };
     if (m.gols > 0) {
       const { x, y } = lugares[k++];
-      const g = this.add.graphics();
-      const hatTrick = m.gols >= 3;
-      g.fillStyle(hatTrick ? 0xff1744 : 0xffffff, 1).fillCircle(x, y, 6.5);
-      g.lineStyle(1.2, 0x0b1026, 1).strokeCircle(x, y, 6.5);
-      g.fillStyle(0x0b1026, 1).fillCircle(x, y, 2.4);
-      c.add(g);
+      c.add(icone(this, x, y, m.gols >= 3 ? 'bolaVermelha' : 'bola', 18));
       numero(m.gols, x, y);
     }
     if (m.assistencias > 0) {
