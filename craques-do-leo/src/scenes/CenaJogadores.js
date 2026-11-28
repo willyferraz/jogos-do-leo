@@ -9,8 +9,9 @@ import { icone } from '../icones.js';
 import { TEMA, botao, caixa, clicavel, corTextoSobre, estilo, estiloForte, telaHD, textoQueCabe } from '../ui.js';
 
 const TAMANHO = 44;
-// Lembra a época escolhida por cada time enquanto o jogo estiver aberto (para a próxima partida).
-const ultimasEras = ['atuais', 'atuais'];
+// Lembra nome, cor e época de cada time enquanto o jogo estiver aberto (para a próxima partida),
+// para ninguém precisar escrever o nome de novo. Fechou o jogo, volta para o padrão.
+let ultimos = null;
 
 export default class CenaJogadores extends Phaser.Scene {
   constructor() {
@@ -21,7 +22,7 @@ export default class CenaJogadores extends Phaser.Scene {
   create(dados = {}) {
     som.tocarTrilha('musica');
     telaHD(this);
-    this.jogadores = dados.jogadores?.map((j) => ({ ...j })) ?? jogadoresPadrao().map((j, ti) => ({ ...j, era: ultimasEras[ti] }));
+    this.jogadores = (dados.jogadores ?? ultimos ?? jogadoresPadrao().map((j) => ({ ...j, era: 'atuais' }))).map((j) => ({ ...j }));
     this.editando = null; // qual time está escrevendo o nome
     this.add.text(640, 40, 'Quem vai jogar?', estiloForte(44)).setOrigin(0.5);
     this.add.text(640, 84, 'Toque no nome para mudar, escolha os craques e a cor do time.', estilo(18, TEMA.textoSuave)).setOrigin(0.5);
@@ -87,7 +88,6 @@ export default class CenaJogadores extends Phaser.Scene {
 
   escolherEra(ti, era) {
     this.jogadores[ti].era = era;
-    ultimasEras[ti] = era;
     this.desenhar();
   }
 
@@ -171,6 +171,7 @@ export default class CenaJogadores extends Phaser.Scene {
     this.pararDeEscrever();
     const jogadores = this.jogadores.map((j) => ({ nome: j.nome.trim(), cor: j.cor, era: j.era ?? 'atuais' }));
     if (jogadores.some((j) => !j.nome)) return;
+    ultimos = jogadores.map((j) => ({ ...j }));
     this.scene.start('CenaMontagem', { estado: novoEstado(jogadores) });
   }
 }
