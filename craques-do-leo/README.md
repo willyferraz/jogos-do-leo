@@ -56,14 +56,31 @@ Para pegar a versão nova: pare o jogo, rode `git pull` e depois `npm install` e
 
 ## Instruções durante o jogo
 
-| Instrução | O que faz | Bom contra | Cuidado |
-| --- | --- | --- | --- |
-| Normal | Joga do jeito de sempre | | |
-| Pelo meio | Ataca com meias e centroavante contra os zagueiros | zagueiros fracos | retranca fecha o meio |
-| Pelas laterais | Ataca com pontas e laterais contra os laterais | laterais fracos e retranca | |
-| Pressionar | Rouba a bola lá na frente (mais posse) | times que tocam a bola | cansa muito, faz mais faltas e quem passa da pressão acha espaço |
-| Tudo ao ataque | Muito mais chances de gol | quando precisa virar o jogo | o adversário também chega muito e o time cansa |
-| Retranca | Todo mundo defende | segurar uma vitória | ataca pouco e perde para quem ataca pelas laterais |
+Cada botão tem um desenho para o Léo entender sem ler: um campinho visto de cima, com o time atacando para cima.
+
+| Instrução | Desenho | O que faz | Bom contra | Cuidado |
+| --- | --- | --- | --- | --- |
+| Normal | bola no meio | Joga do jeito de sempre | | |
+| Pelo meio | uma seta amarela pelo meio | Ataca com meias e centroavante contra os zagueiros | zagueiros fracos | retranca fecha o meio |
+| Pelas laterais | duas setas pelos lados | Ataca com pontas e laterais contra os laterais | laterais fracos e retranca | |
+| Pressionar | setas vermelhas em cima da bola | Rouba a bola lá na frente (mais posse) | times que tocam a bola | cansa muito, faz mais faltas e quem passa da pressão acha espaço |
+| Tudo ao ataque | três setas laranja para frente | Muito mais chances de gol | quando precisa virar o jogo | o adversário também chega muito e o time cansa |
+| Retranca | um muro de tijolos na frente do gol | Todo mundo defende | segurar uma vitória | ataca pouco e perde para quem ataca pelas laterais |
+
+## Treinador
+
+Embaixo das instruções ficam três botões do treinador, cada um com um desenho:
+
+| Botão | Desenho | O que faz |
+| --- | --- | --- |
+| Incentivar | carinha feliz | anima o time |
+| Orientar | prancheta com a jogada | explica o que fazer |
+| Dar bronca | carinha brava | chama a atenção do time |
+
+Cada jogador tem um jeito: uns gostam de incentivo, outros de orientação, outros de bronca (aparece na tela de pausa: 👏, 📋 ou 😠).
+Quem gosta do jeito escolhido joga um pouco melhor (+4, uns 4 a 5%) por 6 minutos e ganha um **+** verde no campo.
+Quem não gosta de bronca e leva bronca joga um pouco pior (−2) e ganha um **−** vermelho.
+Depois de conversar, o treinador espera 12 minutos para conversar de novo.
 
 ## Onde fica cada coisa
 
@@ -73,11 +90,14 @@ craques-do-leo/
 ├── src/
 │   ├── config.js               nomes e cores dos times
 │   ├── main.js                 configuração do jogo (tamanho da tela, cenas)
+│   ├── icones.js               os desenhos dos botões (para quem ainda não lê)
+│   ├── ui.js                   botões, campo e fotos usados em várias telas
 │   ├── dados/
 │   │   ├── jogadores.js        os 100 craques (nome, clube, seleção, posição, nota, foto)
 │   │   ├── posicoes.js         posições, formações e quanto a nota cai fora da posição
 │   │   ├── rivalidades.js      rivais e entrosamento
-│   │   └── taticas.js          as instruções do jogo
+│   │   ├── taticas.js          as instruções do jogo
+│   │   └── treinador.js        incentivar, orientar e dar bronca
 │   ├── logica/
 │   │   ├── partida.js          o "motor" que simula a partida
 │   │   ├── reservas.js         a regra dos reservas automáticos

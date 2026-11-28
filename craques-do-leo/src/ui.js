@@ -1,4 +1,5 @@
 // Peças de tela reaproveitadas em várias cenas: botões, cores e o desenho do campo.
+import { icone as desenharIcone } from './icones.js';
 import { corDaPosicao } from './dados/posicoes.js';
 export const FONTE = 'Arial, sans-serif';
 export const FONTE_FORTE = '"Arial Black", Arial, sans-serif';
@@ -22,12 +23,34 @@ export function corDoFator(fator) {
   return 0xe53935;
 }
 
+// Texto branco em cores escuras, azul-escuro em cores claras.
+export function corTextoSobre(cor) {
+  const r = (cor >> 16) & 255;
+  const g = (cor >> 8) & 255;
+  const b = cor & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#1d2b53' : '#ffffff';
+}
+
 export function botao(cena, x, y, texto, aoClicar, opcoes = {}) {
-  const { largura = 220, altura = 56, cor = 0xffb300, corTexto = '#1d2b53', tamanho = 24 } = opcoes;
+  const { largura = 220, altura = 56, cor = 0xffb300, corTexto = '#1d2b53', tamanho = 24, icone: nomeIcone = null } = opcoes;
   const c = cena.add.container(x, y);
   const fundo = cena.add.rectangle(0, 0, largura, altura, cor).setStrokeStyle(4, AZUL_ESCURO);
-  const rotulo = cena.add.text(0, 0, texto, estilo(tamanho, corTexto, { fontFamily: FONTE_FORTE })).setOrigin(0.5);
+  const rotulo = cena.add.text(0, 0, texto, estilo(tamanho, corTexto, { fontFamily: FONTE_FORTE, align: 'center' })).setOrigin(0.5);
   c.add([fundo, rotulo]);
+  // Ícone desenhado à esquerda do texto (o conjunto fica centralizado).
+  let figura = null;
+  const ladoIcone = Math.min(altura * 0.6, tamanho * 1.4);
+  const centralizar = () => {
+    if (!figura) return;
+    const total = ladoIcone + 10 + rotulo.width;
+    figura.x = -total / 2 + ladoIcone / 2;
+    rotulo.x = -total / 2 + ladoIcone + 10 + rotulo.width / 2;
+  };
+  if (nomeIcone) {
+    figura = desenharIcone(cena, 0, 0, nomeIcone, ladoIcone);
+    c.add(figura);
+    centralizar();
+  }
   c.ativo = true;
   fundo.setInteractive({ useHandCursor: true });
   fundo.on('pointerover', () => c.ativo && c.setScale(1.05));
@@ -38,8 +61,41 @@ export function botao(cena, x, y, texto, aoClicar, opcoes = {}) {
     c.setAlpha(ativo ? 1 : 0.35);
     return c;
   };
-  c.setTexto = (t) => rotulo.setText(t);
+  c.setTexto = (t) => {
+    rotulo.setText(t);
+    centralizar();
+  };
   c.setCor = (nova) => fundo.setFillStyle(nova);
+  return c;
+}
+
+// Botão quadradinho com um ícone grande em cima e o nome pequeno embaixo.
+export function botaoIcone(cena, x, y, nomeIcone, texto, aoClicar, opcoes = {}) {
+  const { largura = 110, altura = 64, cor = 0xffffff, corTexto = '#1d2b53', tamanho = 12, ladoIcone = altura * 0.56 } = opcoes;
+  const c = cena.add.container(x, y);
+  const fundo = cena.add.rectangle(0, 0, largura, altura, cor).setStrokeStyle(3, AZUL_ESCURO);
+  const topoIcone = -altura / 2 + 4 + ladoIcone / 2;
+  const figura = desenharIcone(cena, 0, topoIcone, nomeIcone, ladoIcone);
+  const rotulo = cena.add
+    .text(0, altura / 2 - 4, texto, estilo(tamanho, corTexto, { fontFamily: FONTE_FORTE, align: 'center' }))
+    .setOrigin(0.5, 1);
+  c.add([fundo, figura, rotulo]);
+  c.ativo = true;
+  fundo.setInteractive({ useHandCursor: true });
+  fundo.on('pointerover', () => c.ativo && c.setScale(1.06));
+  fundo.on('pointerout', () => c.setScale(1));
+  fundo.on('pointerdown', () => c.ativo && aoClicar());
+  c.setAtivo = (ativo) => {
+    c.ativo = ativo;
+    c.setAlpha(ativo ? 1 : 0.35);
+    return c;
+  };
+  c.setTexto = (t) => rotulo.setText(t);
+  c.setCor = (nova, novaCorTexto) => {
+    fundo.setFillStyle(nova);
+    if (novaCorTexto) rotulo.setColor(novaCorTexto);
+  };
+  c.setDestaque = (sim) => fundo.setStrokeStyle(sim ? 5 : 3, sim ? 0xffd600 : AZUL_ESCURO);
   return c;
 }
 

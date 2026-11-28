@@ -101,7 +101,7 @@ export default class CenaMontagem extends Phaser.Scene {
       this.camadaFundo.add(b);
       return b;
     });
-    this.botaoDesfazer = botao(this, 1180, 670, 'Desfazer', () => this.desfazer(), { largura: 150, altura: 44, tamanho: 18, cor: 0xcfd8dc });
+    this.botaoDesfazer = botao(this, 1180, 670, 'Desfazer', () => this.desfazer(), { largura: 150, altura: 44, tamanho: 18, cor: 0xcfd8dc, icone: 'voltar' });
     this.camadaFundo.add(this.botaoDesfazer);
     this.atualizar();
   }
@@ -384,7 +384,7 @@ export default class CenaMontagem extends Phaser.Scene {
         this.camadaTopo.add(this.add.text(x0 + 50, y + 3, `${j.pos} · nota ${j.forca} (média ${Math.round(medias[grupo])})`, estilo(12, '#90a4ae')));
       });
     });
-    this.camadaTopo.add(botao(this, 240, 588, 'Começar o jogo!', () => this.scene.start('CenaPartida', { estado: this.estado }), { largura: 300, altura: 60, tamanho: 26 }));
-    this.camadaTopo.add(botao(this, 240, 662, 'Desfazer a última escolha', () => this.desfazer(), { largura: 300, altura: 44, tamanho: 16, cor: 0xcfd8dc }));
+    this.camadaTopo.add(botao(this, 240, 588, 'Começar o jogo!', () => this.scene.start('CenaPartida', { estado: this.estado }), { icone: 'bola', largura: 300, altura: 60, tamanho: 26 }));
+    this.camadaTopo.add(botao(this, 240, 662, 'Desfazer a última escolha', () => this.desfazer(), { icone: 'voltar', largura: 300, altura: 44, tamanho: 16, cor: 0xcfd8dc }));
   }
 }

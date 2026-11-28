@@ -4,6 +4,7 @@
 import Phaser from 'phaser';
 import { corDaPosicao, fatorPosicao, forcaNaVaga } from '../dados/posicoes.js';
 import { MAX_TROCAS, forcaEfetiva } from '../logica/partida.js';
+import { CONVERSAS } from '../dados/treinador.js';
 import { botao, corDoFator, corHex, estilo, estiloForte, fotoJogador, textoQueCabe } from '../ui.js';
 
 const LINHA_A = 24;
@@ -33,12 +34,12 @@ export default class CenaPausa extends Phaser.Scene {
       )
       .setOrigin(0.5);
     this.add
-      .text(640, 92, `Clique num jogador do campo e depois num reserva para trocar. Cada time pode fazer ${MAX_TROCAS} trocas.`, estilo(18, '#ffe082'))
+      .text(640, 92, `Clique num jogador do campo e depois num reserva para trocar (até ${MAX_TROCAS}).   👏 gosta de incentivo  📋 de orientação  💢 de bronca`, estilo(18, '#ffe082'))
       .setOrigin(0.5);
 
     this.camada = this.add.container(0, 0);
     this.textoMsg = this.add.text(640, 638, '', estilo(20, '#80deea')).setOrigin(0.5);
-    botao(this, 640, 688, 'Voltar ao jogo (Espaço)', () => this.voltar(), { largura: 340, altura: 50, tamanho: 20 });
+    botao(this, 640, 688, 'Voltar ao jogo', () => this.voltar(), { largura: 340, altura: 50, tamanho: 20, icone: 'play' });
     this.input.keyboard.on('keydown-SPACE', () => this.voltar());
 
     this.desenhar();
@@ -88,7 +89,7 @@ export default class CenaPausa extends Phaser.Scene {
         this.linha(x0, y, {
           pos: e.vaga.pos,
           jogador: e.jogador,
-          extra: e.expulso ? '' : [e.moral < 0 ? 'abalado' : e.moral > 0 ? 'motivado' : '', e.entrosamento ? `+${e.entrosamento} entros.` : ''].filter(Boolean).join(' '),
+          extra: e.expulso ? '' : [CONVERSAS[e.jogador.temperamento]?.icone, e.moral < 0 ? 'abalado' : e.moral > 0 ? 'motivado' : '', e.entrosamento ? `+${e.entrosamento} entros.` : ''].filter(Boolean).join(' '),
           nome: e.expulso ? `${e.jogador.curto} (expulso)` : e.jogador.curto,
           valor: e.expulso ? '' : String(Math.round(forcaEfetiva(e))),
           corValor: corDoFator(fatorPosicao(e.jogador.pos, e.vaga.pos)),
@@ -107,6 +108,7 @@ export default class CenaPausa extends Phaser.Scene {
         this.linha(x0, Y_BANCO + k * LINHA_A, {
           pos: b.jogador.pos,
           jogador: b.jogador,
+          extra: CONVERSAS[b.jogador.temperamento]?.icone,
           nome: b.jogador.curto,
           valor: vagaSel ? `→ ${forcaNaVaga(b.jogador, vagaSel.pos)}` : String(b.jogador.forca),
           corValor: vagaSel ? corDoFator(fatorPosicao(b.jogador.pos, vagaSel.pos)) : 0xcfd8dc,

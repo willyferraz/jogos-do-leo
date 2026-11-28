@@ -2,6 +2,7 @@
 // Não desenha nada na tela, só faz as contas. A cena CenaPartida mostra o resultado.
 
 import { FORMACOES, forcaNaVaga } from '../dados/posicoes.js';
+import { BONUS_GOSTOU, DURACAO_CONVERSA, ESPERA_CONVERSA, PENALIDADE_BRONCA } from '../dados/treinador.js';
 import { ABALO, LIMITE_MORAL, MOTIVACAO, calcularEntrosamento, motivoRivalidade, reacaoAoGol } from '../dados/rivalidades.js';
 
 export const MAX_TROCAS = 5;
@@ -28,7 +29,7 @@ const limitar = (v, min, max) => Math.max(min, Math.min(max, v));
 export function forcaEfetiva(e) {
   if (!e || !e.jogador || e.expulso) return 0;
   const energia = e.energia ?? 100;
-  const base = forcaNaVaga(e.jogador, e.vaga.pos) + (e.entrosamento ?? 0) + (e.moral ?? 0);
+  const base = forcaNaVaga(e.jogador, e.vaga.pos) + (e.entrosamento ?? 0) + (e.moral ?? 0) + (e.animo ?? 0);
   return base * (0.72 + (0.28 * energia) / 100);
 }
 
@@ -107,6 +108,8 @@ export class Partida {
       sairam: [],
       tatica: 'normal',
       pares: [],
+      conversa: null, // { tipo, ate } enquanto a conversa do treinador faz efeito
+      podeConversarEm: 0,
     }));
     this.times.forEach((_, ti) => this.atualizarEntrosamento(ti));
     this.placar = [0, 0];
@@ -116,6 +119,7 @@ export class Partida {
     this.acrescimo = [1 + this.inteiro(3), 2 + this.inteiro(4)];
     this.posse = null;
     this.encerrada = false;
+    this.minutosJogados = 0; // conta todos os minutos, inclusive acréscimos
     this.estatisticas = { posse: [0, 0], chutes: [0, 0], noGol: [0, 0] };
   }
 
@@ -149,6 +153,41 @@ export class Partida {
     this.times[ti].tatica = tatica;
   }
 
+  // O treinador conversa com o time. Devolve quem gostou e quem não gostou.
+  conversar(ti, tipo) {
+    const t = this.times[ti];
+    if (this.encerrada) return { ok: false, msg: 'O jogo já acabou.' };
+    if (this.minutosJogados < t.podeConversarEm) {
+      return { ok: false, msg: `Espere ${t.podeConversarEm - this.minutosJogados} minutos para conversar de novo.` };
+    }
+    const gostaram = [];
+    const naoGostaram = [];
+    for (const e of t.campo) {
+      if (e.expulso) continue;
+      if (e.jogador.temperamento === tipo) {
+        e.animo = BONUS_GOSTOU;
+        gostaram.push(e.jogador);
+      } else if (tipo === 'bronca') {
+        e.animo = PENALIDADE_BRONCA;
+        naoGostaram.push(e.jogador);
+      } else {
+        e.animo = 0;
+      }
+    }
+    t.conversa = { tipo, ate: this.minutosJogados + DURACAO_CONVERSA };
+    t.podeConversarEm = this.minutosJogados + ESPERA_CONVERSA;
+    return { ok: true, gostaram, naoGostaram };
+  }
+
+  encerrarConversas(eventos) {
+    this.times.forEach((t, ti) => {
+      if (!t.conversa || this.minutosJogados <= t.conversa.ate) return;
+      t.conversa = null;
+      for (const e of t.campo) e.animo = 0;
+      eventos.push({ tipo: 'fimConversa', time: ti });
+    });
+  }
+
   atualizarEntrosamento(ti) {
     const t = this.times[ti];
     const { bonus, pares } = calcularEntrosamento(t.campo);
@@ -171,7 +210,9 @@ export class Partida {
     }
 
     this.minuto++;
+    this.minutosJogados++;
     const eventos = [];
+    this.encerrarConversas(eventos);
     if ((this.tempo === 1 && this.minuto === 45) || (this.tempo === 2 && this.minuto === 90)) {
       eventos.push({ tipo: 'acrescimo', minutos: this.acrescimo[this.tempo - 1] });
     }

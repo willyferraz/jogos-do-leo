@@ -185,3 +185,17 @@ test('rivalidade: gol de rival abala o zagueiro e motiva o atacante', () => {
   assert.equal(gabriel?.tipo, 'abalado');
   assert.ok(p.times[1].campo.find((e) => e.jogador.curto === 'Gabriel Magalhães').moral < 0);
 });
+
+test('treinador: quem gosta do jeito joga melhor por alguns minutos', () => {
+  const p = new Partida(doisTimes().map(montarParaPartida), rngFixo(4));
+  const r = p.conversar(0, 'incentivo');
+  assert.ok(r.ok);
+  const gostou = p.times[0].campo.find((e) => e.jogador.temperamento === 'incentivo');
+  assert.ok(gostou.animo > 0);
+  assert.equal(p.conversar(0, 'bronca').ok, false, 'precisa esperar para conversar de novo');
+  for (let i = 0; i < 8; i++) p.passo();
+  assert.equal(gostou.animo, 0, 'o efeito passa');
+  const bronca = new Partida(doisTimes().map(montarParaPartida), rngFixo(4));
+  const rb = bronca.conversar(1, 'bronca');
+  assert.ok(rb.naoGostaram.length > 0 && rb.gostaram.length > 0);
+});

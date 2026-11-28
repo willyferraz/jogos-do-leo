@@ -18,7 +18,7 @@ export default class CenaJogadores extends Phaser.Scene {
     this.add.text(640, 92, 'Escreva o nome de cada um e escolha a cor do time.', estilo(20, '#ffe082')).setOrigin(0.5);
     this.camada = this.add.container(0, 0);
     this.entradas = this.jogadores.map((j, ti) => this.criarEntrada(ti));
-    this.botaoPronto = botao(this, 640, 668, 'Pronto! ➜', () => this.pronto(), { largura: 280, altura: 60, tamanho: 26 });
+    this.botaoPronto = botao(this, 640, 668, 'Pronto!', () => this.pronto(), { largura: 280, altura: 60, tamanho: 26, icone: 'ok' });
     this.desenhar();
   }
 

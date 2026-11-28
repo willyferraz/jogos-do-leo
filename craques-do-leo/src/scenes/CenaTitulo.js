@@ -31,7 +31,7 @@ export default class CenaTitulo extends Phaser.Scene {
     this.add.text(780, 400, times[1].nome, estiloForte(48, corHex(times[1].cor))).setOrigin(0.5);
 
     const comecar = () => this.scene.start('CenaJogadores');
-    botao(this, 640, 530, 'Começar!', comecar, { largura: 300, altura: 80, tamanho: 36 });
+    botao(this, 640, 530, 'Começar!', comecar, { largura: 300, altura: 80, tamanho: 36, icone: 'play' });
     this.add.text(640, 610, 'ou aperte ESPAÇO', estilo(22, '#ffe082')).setOrigin(0.5);
     this.input.keyboard.once('keydown-SPACE', comecar);
   }

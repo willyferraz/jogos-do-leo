@@ -1,0 +1,219 @@
+// Ícones desenhados (sem depender de fontes), para quem ainda não sabe ler.
+// Cada função desenha o ícone centrado em (0, 0), cabendo num quadrado de lado "s".
+
+const BRANCO = 0xffffff;
+const PRETO = 0x1d2b53;
+const AMARELO = 0xffd600;
+const VERMELHO = 0xe53935;
+
+// Seta grossa de (x1, y1) até (x2, y2).
+function seta(g, x1, y1, x2, y2, cor, esp) {
+  const ang = Math.atan2(y2 - y1, x2 - x1);
+  const ponta = esp * 2.4;
+  const bx = x2 - Math.cos(ang) * ponta;
+  const by = y2 - Math.sin(ang) * ponta;
+  g.lineStyle(esp, cor, 1);
+  g.lineBetween(x1, y1, bx, by);
+  g.fillStyle(cor, 1);
+  const lado = ang + Math.PI / 2;
+  g.fillTriangle(
+    x2,
+    y2,
+    bx + Math.cos(lado) * esp * 1.5,
+    by + Math.sin(lado) * esp * 1.5,
+    bx - Math.cos(lado) * esp * 1.5,
+    by - Math.sin(lado) * esp * 1.5,
+  );
+}
+
+function bola(g, x, y, r) {
+  g.fillStyle(BRANCO, 1);
+  g.fillCircle(x, y, r);
+  g.lineStyle(Math.max(1, r * 0.25), PRETO, 1);
+  g.strokeCircle(x, y, r);
+  g.fillStyle(PRETO, 1);
+  g.fillCircle(x, y, r * 0.38);
+}
+
+// Campinho em pé: o time ataca para cima.
+function campinho(g, s) {
+  const w = s * 0.72;
+  const h = s;
+  g.fillStyle(0x43a047, 1);
+  g.fillRect(-w / 2, -h / 2, w, h);
+  g.lineStyle(Math.max(1, s * 0.03), BRANCO, 0.8);
+  g.strokeRect(-w / 2, -h / 2, w, h);
+  g.lineBetween(-w / 2, 0, w / 2, 0);
+  g.strokeRect(-w * 0.25, -h / 2, w * 0.5, h * 0.14);
+  g.strokeRect(-w * 0.25, h / 2 - h * 0.14, w * 0.5, h * 0.14);
+  return { w, h };
+}
+
+const TATICAS = {
+  normal(g, s) {
+    campinho(g, s);
+    bola(g, 0, 0, s * 0.13);
+  },
+  meio(g, s) {
+    const { h } = campinho(g, s);
+    seta(g, 0, h * 0.4, 0, -h * 0.42, AMARELO, s * 0.09);
+  },
+  laterais(g, s) {
+    const { w, h } = campinho(g, s);
+    seta(g, -w * 0.33, h * 0.4, -w * 0.33, -h * 0.3, AMARELO, s * 0.075);
+    seta(g, w * 0.33, h * 0.4, w * 0.33, -h * 0.3, AMARELO, s * 0.075);
+  },
+  pressao(g, s) {
+    const { w, h } = campinho(g, s);
+    bola(g, 0, -h * 0.3, s * 0.1);
+    seta(g, -w * 0.4, h * 0.1, -w * 0.13, -h * 0.22, VERMELHO, s * 0.06);
+    seta(g, w * 0.4, h * 0.1, w * 0.13, -h * 0.22, VERMELHO, s * 0.06);
+    seta(g, 0, h * 0.35, 0, -h * 0.15, VERMELHO, s * 0.06);
+  },
+  tudo(g, s) {
+    const { w, h } = campinho(g, s);
+    for (const x of [-w * 0.3, 0, w * 0.3]) seta(g, x, h * 0.42, x, -h * 0.42, 0xff6d00, s * 0.065);
+  },
+  retranca(g, s) {
+    const { w, h } = campinho(g, s);
+    // Um muro de tijolos na frente do gol.
+    const tw = w / 4;
+    const th = h * 0.1;
+    for (let linha = 0; linha < 2; linha++) {
+      const y = h * 0.18 + linha * th;
+      const desloc = linha % 2 ? tw / 2 : 0;
+      for (let i = -1; i < 5; i++) {
+        const x = -w / 2 + i * tw + desloc;
+        const x1 = Math.max(-w / 2, x);
+        const x2 = Math.min(w / 2, x + tw);
+        if (x2 <= x1) continue;
+        g.fillStyle(0xbf5a36, 1);
+        g.fillRect(x1, y, x2 - x1, th);
+        g.lineStyle(Math.max(1, s * 0.025), 0xf5e6d3, 1);
+        g.strokeRect(x1, y, x2 - x1, th);
+      }
+    }
+  },
+};
+
+// Rostinhos do treinador.
+function rosto(g, s, cor) {
+  const r = s * 0.46;
+  g.fillStyle(cor, 1);
+  g.fillCircle(0, 0, r);
+  g.lineStyle(Math.max(1.5, s * 0.04), PRETO, 1);
+  g.strokeCircle(0, 0, r);
+  return r;
+}
+
+const TREINADOR = {
+  // Carinha feliz com joinha.
+  incentivo(g, s) {
+    const r = rosto(g, s, AMARELO);
+    g.fillStyle(PRETO, 1);
+    g.fillCircle(-r * 0.35, -r * 0.25, r * 0.12);
+    g.fillCircle(r * 0.35, -r * 0.25, r * 0.12);
+    g.lineStyle(Math.max(2, s * 0.07), PRETO, 1);
+    g.beginPath();
+    g.arc(0, r * 0.05, r * 0.55, 0.15 * Math.PI, 0.85 * Math.PI, false);
+    g.strokePath();
+    // Bochechas
+    g.fillStyle(0xff8a80, 0.8);
+    g.fillCircle(-r * 0.6, r * 0.2, r * 0.13);
+    g.fillCircle(r * 0.6, r * 0.2, r * 0.13);
+  },
+  // Prancheta com a jogada desenhada.
+  orientacao(g, s) {
+    const w = s * 0.72;
+    const h = s * 0.92;
+    g.fillStyle(0x8d6e63, 1);
+    g.fillRoundedRect(-w / 2, -h / 2, w, h, s * 0.08);
+    g.fillStyle(BRANCO, 1);
+    g.fillRect(-w * 0.38, -h * 0.36, w * 0.76, h * 0.8);
+    g.fillStyle(0x9e9e9e, 1);
+    g.fillRoundedRect(-w * 0.22, -h / 2 - s * 0.03, w * 0.44, h * 0.12, s * 0.03);
+    const e = Math.max(1.5, s * 0.05);
+    g.lineStyle(e, VERMELHO, 1);
+    const xx = -w * 0.18;
+    const xy = h * 0.2;
+    const d = s * 0.08;
+    g.lineBetween(xx - d, xy - d, xx + d, xy + d);
+    g.lineBetween(xx - d, xy + d, xx + d, xy - d);
+    g.lineStyle(e, 0x1e88e5, 1);
+    g.strokeCircle(w * 0.18, -h * 0.15, d);
+    seta(g, xx + d, xy - d * 1.4, w * 0.12, -h * 0.02, PRETO, e * 0.9);
+  },
+  // Carinha brava.
+  bronca(g, s) {
+    const r = rosto(g, s, 0xff5722);
+    const e = Math.max(2, s * 0.07);
+    g.lineStyle(e, PRETO, 1);
+    g.lineBetween(-r * 0.6, -r * 0.5, -r * 0.15, -r * 0.28);
+    g.lineBetween(r * 0.6, -r * 0.5, r * 0.15, -r * 0.28);
+    g.fillStyle(PRETO, 1);
+    g.fillCircle(-r * 0.33, -r * 0.08, r * 0.11);
+    g.fillCircle(r * 0.33, -r * 0.08, r * 0.11);
+    g.beginPath();
+    g.arc(0, r * 0.75, r * 0.4, 1.2 * Math.PI, 1.8 * Math.PI, false);
+    g.strokePath();
+  },
+};
+
+// Ícones dos botões comuns.
+const GERAIS = {
+  play(g, s) {
+    g.fillStyle(PRETO, 1);
+    g.fillTriangle(-s * 0.3, -s * 0.4, -s * 0.3, s * 0.4, s * 0.4, 0);
+  },
+  pausa(g, s) {
+    g.fillStyle(PRETO, 1);
+    g.fillRect(-s * 0.32, -s * 0.38, s * 0.22, s * 0.76);
+    g.fillRect(s * 0.1, -s * 0.38, s * 0.22, s * 0.76);
+  },
+  rapido(g, s) {
+    g.fillStyle(PRETO, 1);
+    g.fillTriangle(-s * 0.45, -s * 0.35, -s * 0.45, s * 0.35, 0, 0);
+    g.fillTriangle(0, -s * 0.35, 0, s * 0.35, s * 0.45, 0);
+  },
+  voltar(g, s) {
+    g.lineStyle(s * 0.14, PRETO, 1);
+    g.beginPath();
+    g.arc(s * 0.05, s * 0.05, s * 0.3, 1.1 * Math.PI, 0.55 * Math.PI, false);
+    g.strokePath();
+    g.fillStyle(PRETO, 1);
+    g.fillTriangle(-s * 0.48, -s * 0.12, -s * 0.12, -s * 0.12, -s * 0.3, s * 0.2);
+  },
+  ok(g, s) {
+    g.lineStyle(s * 0.16, 0x1b5e20, 1);
+    g.lineBetween(-s * 0.38, 0, -s * 0.1, s * 0.3);
+    g.lineBetween(-s * 0.13, s * 0.3, s * 0.4, -s * 0.32);
+  },
+  bola(g, s) {
+    bola(g, 0, 0, s * 0.42);
+  },
+  trocar(g, s) {
+    seta(g, -s * 0.4, -s * 0.18, s * 0.42, -s * 0.18, 0x2e7d32, s * 0.1);
+    seta(g, s * 0.4, s * 0.2, -s * 0.42, s * 0.2, VERMELHO, s * 0.1);
+  },
+  revanche(g, s) {
+    g.lineStyle(s * 0.12, PRETO, 1);
+    g.beginPath();
+    g.arc(0, 0, s * 0.32, 0.2 * Math.PI, 1.7 * Math.PI, false);
+    g.strokePath();
+    g.fillStyle(PRETO, 1);
+    g.fillTriangle(s * 0.1, -s * 0.5, s * 0.42, -s * 0.28, s * 0.08, -s * 0.08);
+  },
+};
+
+const TODOS = { ...GERAIS };
+for (const [k, f] of Object.entries(TATICAS)) TODOS[`tatica-${k}`] = f;
+for (const [k, f] of Object.entries(TREINADOR)) TODOS[`treinador-${k}`] = f;
+
+export const NOMES_ICONES = Object.keys(TODOS);
+
+// Cria o ícone como um objeto Graphics na posição (x, y).
+export function icone(cena, x, y, nome, s) {
+  const g = cena.add.graphics({ x, y });
+  TODOS[nome]?.(g, s);
+  return g;
+}

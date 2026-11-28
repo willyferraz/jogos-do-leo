@@ -40,8 +40,8 @@ export default class CenaFim extends Phaser.Scene {
       this.add.text(ti === 0 ? 400 : 880, 255, texto, estilo(20, '#ffffff', { align: 'center', lineSpacing: 6 })).setOrigin(0.5, 0);
     });
 
-    botao(this, 470, 640, 'Revanche', () => this.scene.start('CenaPartida', { estado }), { largura: 280, altura: 64 });
-    botao(this, 810, 640, 'Escolher novos times', () => this.scene.start('CenaTitulo'), { largura: 320, altura: 64, cor: 0x80deea });
+    botao(this, 470, 640, 'Revanche', () => this.scene.start('CenaPartida', { estado }), { largura: 280, altura: 64, icone: 'revanche' });
+    botao(this, 810, 640, 'Escolher novos times', () => this.scene.start('CenaTitulo'), { largura: 340, altura: 64, cor: 0x80deea, tamanho: 22, icone: 'trocar' });
     this.add.text(640, 590, 'Na revanche os dois times jogam de novo, com as mesmas escalações.', estilo(18, '#cfd8dc')).setOrigin(0.5);
   }
 }
