@@ -437,3 +437,11 @@ derivative work: Yanguas | CC BY 3.0 br (https://creativecommons.org/licenses/by
 | Alan Shearer | [Alan Shearer 2008.jpg](https://commons.wikimedia.org/wiki/File:Alan_Shearer_2008.jpg) | Originally carltonreid; retouched by DFS454 | CC BY-SA 2.0 (https://creativecommons.org/licenses/by-sa/2.0) |
 | Wayne Rooney | [Wayne Rooney (50121495731) (cropped).jpg](https://commons.wikimedia.org/wiki/File:Wayne_Rooney_(50121495731)_(cropped).jpg) | All-Pro Reels from District of Columbia, USA | CC BY-SA 2.0 (https://creativecommons.org/licenses/by-sa/2.0) |
 | Luís Fabiano | [JSP 0799 (cropped).JPG](https://commons.wikimedia.org/wiki/File:JSP_0799_(cropped).JPG) | Oberlandi | CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0) |
+
+## Fotos enviadas pela família
+
+Estas não vieram do Wikimedia Commons: foram enviadas para o jogo (uso pessoal, sem licença livre conhecida).
+
+- Rogério Ceni
+- Sylvinho
+- Rivaldo
