@@ -23,7 +23,7 @@ function problema(tipo, detalhe) {
   p.n++;
   problemas.set(tipo, p);
 }
-const conta = { partidas: 0, disputas: 0, vermelhos: 0, minJogadores: 11, semGoleiro: 0, penaltis: 0, maxGols: 0, trocas: 0, maxDisputa: 0 };
+const conta = { partidas: 0, disputas: 0, vermelhos: 0, minJogadores: 11, semGoleiro: 0, penaltis: 0, maxGols: 0, trocas: 0, maxDisputa: 0, contusoes: 0 };
 
 // Esquema livre sorteado (como no "Editar posicionamento"): bolinhas em lugares aleatórios, respeitando os limites.
 function esquemaSorteado() {
@@ -114,7 +114,23 @@ for (let n = 0; n < N; n++) {
       for (const ev of evs) {
         if (!ev || !ev.tipo) problema('evento vazio', onde);
         if (ev.tipo === 'chute' && ev.jogador && p.times[ev.time].campo[ev.idx]?.jogador.id !== ev.jogador.id) problema('chute com idx errado', onde);
+        if (ev.tipo === 'contusao') {
+          conta.contusoes++;
+          if (p.times[ev.time].campo[ev.idx]?.jogador.id !== ev.jogador.id) problema('contusão com idx errado', onde);
+          if (ev.trocaObrigatoria && !p.trocaPendente) problema('contusão sem troca pendente', onde);
+          // Às vezes alguém tenta trocar outro jogador antes do machucado: tem que ser recusado.
+          if (ev.trocaObrigatoria && rng() < 0.3) {
+            const outro = (ev.idx + 1) % 11;
+            if (!p.times[ev.time].campo[outro].expulso && p.substituir(ev.time, outro, 0).ok) problema('trocou outro antes do machucado', onde);
+          }
+        }
       }
+      // Machucado em campo só pode existir enquanto a troca dele está pendente.
+      p.times.forEach((t, ti) =>
+        t.campo.forEach((e, idx) => {
+          if (e.machucado && !e.expulso && !(p.trocaPendente?.time === ti && p.trocaPendente?.idx === idx)) problema('machucado ficou em campo', onde);
+        }),
+      );
       if (passos % 10 === 0) conferir(p, onde);
     }
     if (!p.encerrada) problema('partida não terminou', onde);

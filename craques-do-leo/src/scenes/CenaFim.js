@@ -67,6 +67,7 @@ export default class CenaFim extends Phaser.Scene {
       if (l.tipo === 'gol') icone(this, xi, y, 'gol', 26 * escala);
       else if (l.tipo === 'amarelo' || l.tipo === 'vermelho') this.add.rectangle(xi, y, 11 * escala, 15 * escala, l.tipo === 'amarelo' ? 0xffd600 : 0xe53935).setStrokeStyle(1.2, 0x0b1026);
       else if (l.tipo === 'troca') icone(this, xi, y, 'trocar', 22 * escala);
+      else if (l.tipo === 'contusao') icone(this, xi, y, 'contusao', 22 * escala);
       else if (l.tipo === 'penaltiPerdido') {
         icone(this, xi, y, 'gol', 26 * escala);
         const g = this.add.graphics();
@@ -79,6 +80,7 @@ export default class CenaFim extends Phaser.Scene {
       if (l.tipo === 'gol' && l.penalti) nome += ' (pênalti)';
       if (l.tipo === 'penaltiPerdido') nome += l.resultado === 'defesa' ? ' (pênalti defendido)' : ' (pênalti pra fora)';
       if (l.tipo === 'vermelho') nome += ' (expulso)';
+      if (l.tipo === 'contusao') nome += ' (machucado)';
       this.add.text(x0 + 114, y, nome, estilo(Math.round(16 * escala + 2), '#ffffff')).setOrigin(0, 0.5);
       // Segunda parte da linha: quem deu o passe, ou quem saiu na troca.
       const x2 = x0 + 340;

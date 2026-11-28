@@ -319,3 +319,50 @@ test('esquema livre vai para a partida e muda o jeito do time', () => {
   assert.ok(pt.chanceContraAtaque(0) > 0.1);
   assert.equal(pt.chanceContraAtaque(1), 0);
 });
+
+// ---------- Contusões ----------
+import { chanceDeContusao, historicoLesao } from '../src/dados/lesoes.js';
+
+test('contusão: quem se machuca muito tem mais chance', () => {
+  const neymar = JOGADORES.find((j) => j.curto.startsWith('Neymar'));
+  const cr7 = JOGADORES.find((j) => j.nome === 'Cristiano Ronaldo');
+  assert.equal(historicoLesao(neymar), 'alto');
+  assert.equal(historicoLesao(cr7), 'baixo');
+  assert.ok(chanceDeContusao(neymar) > 3 * chanceDeContusao(cr7));
+});
+
+test('contusão obriga a trocar o machucado antes de qualquer outra troca', () => {
+  const p = new Partida(doisTimes().map(montarParaPartida), () => 0); // rng 0: o primeiro jogador se machuca
+  const ev = p.sortearContusao();
+  assert.equal(ev.tipo, 'contusao');
+  assert.ok(ev.trocaObrigatoria);
+  const { time, idx } = p.trocaPendente;
+  assert.ok(p.times[time].campo[idx].machucado);
+  assert.equal(p.substituir(time, idx === 5 ? 6 : 5, 0).ok, false, 'outra troca antes do machucado');
+  assert.equal(p.trocarPosicoes(time, idx, 7).ok, false, 'machucado não muda de lugar');
+  assert.ok(p.substituir(time, idx, 0).ok);
+  assert.equal(p.trocaPendente, null);
+  assert.ok(!p.times[time].campo[idx].machucado);
+  assert.ok(p.lances.some((l) => l.tipo === 'contusao'));
+});
+
+test('contusão sem trocas sobrando: o time fica com um a menos', () => {
+  const p = new Partida(doisTimes().map(montarParaPartida), () => 0);
+  p.times[0].trocas = MAX_TROCAS;
+  const ev = p.sortearContusao();
+  assert.equal(ev.trocaObrigatoria, false);
+  assert.equal(p.trocaPendente ?? null, null);
+  assert.equal(p.emCampo(0).length, 10);
+});
+
+test('contusão sem ninguém escolher (simulador): entra o melhor reserva sozinho', () => {
+  const p = new Partida(doisTimes().map(montarParaPartida), rngFixo(3));
+  p.trocaPendente = null;
+  const e = p.times[1].campo[9];
+  e.machucado = true;
+  p.trocaPendente = { time: 1, idx: 9 };
+  p.passo();
+  assert.equal(p.trocaPendente, null);
+  assert.equal(p.times[1].trocas, 1);
+  assert.ok(!p.times[1].campo[9].machucado);
+});

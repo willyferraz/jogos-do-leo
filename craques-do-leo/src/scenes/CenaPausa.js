@@ -33,7 +33,7 @@ export default class CenaPausa extends Phaser.Scene {
     });
     caixa(this, 640, 52, 170, 92, { cor: TEMA.painelEscuro, raio: 22, borda: 0xffffff, bordaAlfa: 0.2, sombra: 0.5 });
     this.add.text(640, 44, `${partida.placar[0]} x ${partida.placar[1]}`, estiloForte(52)).setOrigin(0.5);
-    this.add.text(640, 84, `${motivo === 'intervalo' ? 'Intervalo' : 'Pausado'} · ${partida.rotuloMinuto}`, estilo(14, TEMA.textoSuave)).setOrigin(0.5);
+    this.add.text(640, 84, `${motivo === 'intervalo' ? 'Intervalo' : motivo === 'contusao' ? 'Contusão' : 'Pausado'} · ${partida.rotuloMinuto}`, estilo(14, TEMA.textoSuave)).setOrigin(0.5);
 
     this.camada = this.add.container(0, 0);
     this.textoMsg = this.add
@@ -42,18 +42,39 @@ export default class CenaPausa extends Phaser.Scene {
     botao(this, 640, 692, 'Voltar ao jogo', () => this.voltar(), { largura: 340, altura: 50, tamanho: 20, icone: 'play' });
     this.input.keyboard.on('keydown-SPACE', () => this.voltar());
 
+    // Jogador machucado: ele já vem marcado e o jogo só volta depois da troca.
+    if (partida.trocaPendente) {
+      this.sel = { ti: partida.trocaPendente.time, idx: partida.trocaPendente.idx };
+      this.avisarMachucado();
+    }
     this.desenhar();
   }
 
+  avisarMachucado() {
+    const { time, idx } = this.partida.trocaPendente;
+    const t = this.partida.times[time];
+    this.textoMsg.setText(`🚑 ${t.campo[idx].jogador.curto} se machucou. ${t.nome}, toque num reserva para entrar no lugar dele.`);
+  }
+
   voltar() {
+    if (this.partida.trocaPendente) {
+      this.sel = { ti: this.partida.trocaPendente.time, idx: this.partida.trocaPendente.idx };
+      this.avisarMachucado();
+      this.desenhar();
+      return;
+    }
     this.scene.resume('CenaPartida');
     this.scene.stop();
   }
 
   clicarCampo(ti, idx) {
     const e = this.partida.times[ti].campo[idx];
+    const pendente = this.partida.trocaPendente;
     if (e.expulso) {
-      this.textoMsg.setText('Jogador expulso não pode voltar nem ser substituído.');
+      this.textoMsg.setText(e.machucado ? 'Ele saiu machucado.' : 'Jogador expulso não pode voltar nem ser substituído.');
+    } else if (pendente && pendente.time === ti && pendente.idx !== idx) {
+      this.sel = { ti, idx: pendente.idx };
+      this.avisarMachucado();
     } else if (this.sel && this.sel.ti === ti && this.sel.idx !== idx) {
       this.textoMsg.setText(this.partida.trocarPosicoes(ti, this.sel.idx, idx).msg);
       this.sel = null;
@@ -72,7 +93,7 @@ export default class CenaPausa extends Phaser.Scene {
       return;
     }
     this.textoMsg.setText(this.partida.substituir(ti, this.sel.idx, k).msg);
-    this.sel = null;
+    this.sel = this.partida.trocaPendente ? { ti: this.partida.trocaPendente.time, idx: this.partida.trocaPendente.idx } : null;
     this.desenhar();
   }
 
@@ -91,9 +112,9 @@ export default class CenaPausa extends Phaser.Scene {
         this.linha(x0, y, {
           pos: e.vaga.pos,
           jogador: e.jogador,
-          extra: e.expulso ? '' : [CONVERSAS[e.jogador.temperamento]?.icone, e.moral < 0 ? '😟' : e.moral > 0 ? '🔥' : '', e.entrosamento ? `+${e.entrosamento} ent.` : ''].filter(Boolean).join(' '),
+          extra: e.machucado ? '🚑' : e.expulso ? '' : [CONVERSAS[e.jogador.temperamento]?.icone, e.moral < 0 ? '😟' : e.moral > 0 ? '🔥' : '', e.entrosamento ? `+${e.entrosamento} ent.` : ''].filter(Boolean).join(' '),
           marcas: this.partida.marcasDe(e.jogador),
-          nome: e.expulso ? `${e.jogador.curto} (expulso)` : e.jogador.curto,
+          nome: e.machucado ? `${e.jogador.curto} (machucado)` : e.expulso ? `${e.jogador.curto} (expulso)` : e.jogador.curto,
           valor: e.expulso ? '' : String(Math.round(forcaEfetiva(e))),
           corValor: corDoFator(fatorDoJogador(e.jogador, e.vaga.pos)),
           energia: e.expulso ? null : e.energia,

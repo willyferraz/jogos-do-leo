@@ -3,6 +3,7 @@
 
 import { FORMACOES, forcaNaVaga } from '../dados/posicoes.js';
 import { aproveitamentoPenalti, chanceDeGolPenalti } from '../dados/penaltis.js';
+import { chanceDeContusao } from '../dados/lesoes.js';
 import { BONUS_GOSTOU, DURACAO_CONVERSA, ESPERA_CONVERSA, PENALIDADE_BRONCA } from '../dados/treinador.js';
 import { ABALO, LIMITE_MORAL, MOTIVACAO, calcularEntrosamento, motivoRivalidade, reacaoAoGol } from '../dados/rivalidades.js';
 
@@ -164,7 +165,7 @@ export class Partida {
 
   marcar(jogador, tipo) {
     const m = (this.marcas[jogador.id] ??= { gols: 0, assistencias: 0, amarelos: 0, vermelho: false });
-    if (tipo === 'vermelho') m.vermelho = true;
+    if (tipo === 'vermelho' || tipo === 'contusao') m[tipo] = true;
     else m[tipo]++;
   }
 
@@ -249,6 +250,11 @@ export class Partida {
     if (this.encerrada) return [];
     // Pênalti que ninguém escolheu quem bate (ex.: no simulador): bate o melhor batedor em campo.
     if (this.penaltiPendente) return [this.cobrarPenalti(this.melhorCobrador(this.penaltiPendente.time))];
+    // Jogador machucado esperando a troca (ex.: no simulador): entra o melhor reserva para aquela vaga.
+    if (this.trocaPendente) {
+      const { time, idx } = this.trocaPendente;
+      this.substituir(time, idx, this.melhorReserva(time, idx));
+    }
     if (this.tempo === 1 && this.minuto >= 45 + this.acrescimo[0]) {
       this.tempo = 2;
       this.minuto = 45;
@@ -268,6 +274,11 @@ export class Partida {
       eventos.push({ tipo: 'acrescimo', minutos: this.acrescimo[this.tempo - 1] });
     }
     this.cansar();
+    const contusao = this.sortearContusao();
+    if (contusao) {
+      eventos.push(contusao);
+      return eventos; // o jogo para para atender o machucado
+    }
 
     const s = [calcularSetores(this.times[0].campo), calcularSetores(this.times[1].campo)];
     const tat = [this.times[0].tatica, this.times[1].tatica];
@@ -289,6 +300,45 @@ export class Partida {
     else if (r < pChance + pFalta) eventos.push(...this.falta(defende, ataca, s[defende].gol));
     else if (r < pChance + pFalta + this.chanceContraAtaque(ataca)) eventos.push({ ...this.chute(defende, s[ataca].gol, false), contraAtaque: true });
     return eventos;
+  }
+
+  // Contusão: a cada minuto, cada jogador em campo tem uma chancezinha de se machucar.
+  // Quem tem histórico de muitas lesões se machuca mais, e o cansaço aumenta a chance.
+  // No máximo uma contusão por minuto.
+  sortearContusao() {
+    for (const [ti, t] of this.times.entries()) {
+      for (const [idx, e] of t.campo.entries()) {
+        if (e.expulso || e.machucado) continue;
+        const cansaco = (100 - (e.energia ?? 100)) / 100;
+        if (this.rng() >= chanceDeContusao(e.jogador) * (1 + cansaco)) continue;
+        e.machucado = true;
+        this.lances.push({ tipo: 'contusao', time: ti, minuto: this.rotuloMinuto, jogador: e.jogador });
+        this.marcar(e.jogador, 'contusao');
+        const podeTrocar = t.trocas < MAX_TROCAS && t.banco.length > 0;
+        if (podeTrocar) {
+          // O jogo espera o treinador escolher quem entra (veja substituir).
+          this.trocaPendente = { time: ti, idx };
+        } else {
+          // Sem troca possível: ele sai e o time fica com um a menos.
+          e.expulso = true;
+          this.atualizarEntrosamento(ti);
+        }
+        return { tipo: 'contusao', time: ti, idx, jogador: e.jogador, trocaObrigatoria: podeTrocar };
+      }
+    }
+    return null;
+  }
+
+  // Melhor reserva para uma vaga (usado quando ninguém escolhe, como no simulador).
+  melhorReserva(ti, idx) {
+    const t = this.times[ti];
+    const vaga = t.campo[idx].vaga;
+    let melhor = 0;
+    t.banco.forEach((b, k) => {
+      const valor = (x) => forcaEfetiva({ jogador: x.jogador, vaga, energia: x.energia });
+      if (valor(b) > valor(t.banco[melhor])) melhor = k;
+    });
+    return melhor;
   }
 
   // Contra-ataque: um time com poucos jogadores que defendem (esquema muito ofensivo, ou com expulsos)
@@ -417,7 +467,11 @@ export class Partida {
     if (this.encerrada) return { ok: false, msg: 'O jogo já acabou.' };
     if (t.trocas >= MAX_TROCAS) return { ok: false, msg: `${t.nome} já fez as ${MAX_TROCAS} trocas.` };
     const e = t.campo[idxCampo];
-    if (!e || e.expulso) return { ok: false, msg: 'Jogador expulso não pode ser substituído.' };
+    if (!e || e.expulso) return { ok: false, msg: e?.machucado ? 'Ele já saiu machucado.' : 'Jogador expulso não pode ser substituído.' };
+    const pendente = this.trocaPendente;
+    if (pendente && pendente.time === ti && pendente.idx !== idxCampo) {
+      return { ok: false, msg: `Primeiro troque ${t.campo[pendente.idx].jogador.curto}, que se machucou.` };
+    }
     const b = t.banco[idxBanco];
     if (!b) return { ok: false, msg: 'Escolha um reserva.' };
     t.sairam.push(e.jogador);
@@ -425,14 +479,16 @@ export class Partida {
     t.banco.splice(idxBanco, 1);
     t.trocas++;
     this.lances.push({ tipo: 'troca', time: ti, minuto: this.rotuloMinuto, jogador: b.jogador, saiu: e.jogador });
+    if (pendente && pendente.time === ti && pendente.idx === idxCampo) this.trocaPendente = null;
     this.atualizarEntrosamento(ti);
-    return { ok: true, msg: `Saiu ${e.jogador.curto}, entrou ${b.jogador.curto}.` };
+    return { ok: true, msg: `Saiu ${e.jogador.curto}${e.machucado ? ' (machucado)' : ''}, entrou ${b.jogador.curto}.` };
   }
 
   // Troca dois jogadores de lugar dentro do campo (não conta como substituição).
   trocarPosicoes(ti, a, b) {
     const campo = this.times[ti].campo;
     if (campo[a].expulso || campo[b].expulso) return { ok: false, msg: 'Jogador expulso não pode mudar de lugar.' };
+    if (campo[a].machucado || campo[b].machucado) return { ok: false, msg: 'Jogador machucado precisa sair, não pode mudar de lugar.' };
     for (const k of ['jogador', 'energia', 'amarelos', 'moral', 'animo']) [campo[a][k], campo[b][k]] = [campo[b][k], campo[a][k]];
     this.atualizarEntrosamento(ti);
     return { ok: true, msg: `${campo[b].jogador.curto} e ${campo[a].jogador.curto} trocaram de lugar.` };

@@ -311,6 +311,14 @@ const GERAIS = {
     g.fillStyle(0xff8a80, 1);
     g.fillPoints(pts([[-s * 0.55, -s * 0.12], [-s * 0.45, -s * 0.12], [-s * 0.45, s * 0.12], [-s * 0.55, s * 0.12]]), true);
   },
+  // Contusão: cruz vermelha num círculo branco (enfermaria).
+  contusao(g, s) {
+    g.fillStyle(0xffffff, 1).fillCircle(0, 0, s * 0.46);
+    g.lineStyle(Math.max(1, s * 0.05), 0xd32f2f, 1).strokeCircle(0, 0, s * 0.46);
+    g.fillStyle(0xe53935, 1);
+    g.fillRect(-s * 0.1, -s * 0.3, s * 0.2, s * 0.6);
+    g.fillRect(-s * 0.3, -s * 0.1, s * 0.6, s * 0.2);
+  },
   revanche(g, s) {
     g.lineStyle(s * 0.12, PRETO, 1);
     g.beginPath();

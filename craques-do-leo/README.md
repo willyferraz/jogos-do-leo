@@ -106,6 +106,16 @@ Quem gosta do jeito escolhido joga um pouquinho melhor por alguns minutos e ganh
 Bronca em quem não gosta atrapalha um pouco (**−** vermelho). Depois de conversar, o treinador precisa esperar um tempo para falar de novo.
 Qual é a melhor hora de usar cada coisa? Isso vocês descobrem jogando!
 
+## Contusões
+
+Durante o jogo um craque pode se machucar (mais ou menos uma vez a cada 2 ou 3 partidas).
+Aparece o alerta **"Machucou!"** com a foto dele, e a tela de trocas abre com ele marcado:
+o jogo só continua depois de escolher o reserva que entra. Se o time já fez as 5 trocas
+(ou não tem ninguém no banco), ele sai e o time fica com um a menos.
+Quem tem histórico de muitas lesões na carreira se machuca bem mais, e o cansaço aumenta a chance.
+O histórico de cada craque fica em `src/dados/lesoes.js` (levantado nas biografias da Wikipédia
+e conferido com as lesões mais conhecidas).
+
 ## Onde fica cada coisa
 
 ```

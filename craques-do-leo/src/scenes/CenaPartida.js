@@ -48,6 +48,7 @@ export default class CenaPartida extends Phaser.Scene {
     this.textosExpulsos = null;
     this.comemorando = false;
     this.aguardandoPenalti = false;
+    this.aguardandoTroca = false;
     this.rastro = null;
     this.limiteConducao = null;
     this.linhaRastro = null;
@@ -106,6 +107,7 @@ export default class CenaPartida extends Phaser.Scene {
   }
 
   aoVoltar() {
+    this.aguardandoTroca = false;
     this.relogio.paused = false;
     this.atualizarFichas();
   }
@@ -113,7 +115,7 @@ export default class CenaPartida extends Phaser.Scene {
   // ---------- a cada minuto de jogo ----------
 
   tick() {
-    if (this.comemorando || this.aguardandoPenalti) return; // o relógio espera a comemoração do gol ou a escolha do batedor
+    if (this.comemorando || this.aguardandoPenalti || this.aguardandoTroca) return; // o relógio espera a comemoração do gol, a escolha do batedor ou a troca do machucado
     if (this.espera > 0) {
       this.espera--;
       return;
@@ -133,8 +135,10 @@ export default class CenaPartida extends Phaser.Scene {
     const chute = eventos.find((e) => e.tipo === 'chute');
     const falta = eventos.find((e) => e.tipo === 'falta');
     const penalti = eventos.find((e) => e.tipo === 'penalti');
+    const contusao = eventos.find((e) => e.tipo === 'contusao');
 
-    if (penalti) this.jogadaDePenalti(falta, penalti.time);
+    if (contusao) this.mostrarContusao(contusao);
+    else if (penalti) this.jogadaDePenalti(falta, penalti.time);
     else if (falta) this.jogadaDeFalta(posse.time, falta);
     else if (chute?.contraAtaque) {
       // Roubou a bola de um time com pouca gente defendendo e saiu rápido.
@@ -687,6 +691,25 @@ export default class CenaPartida extends Phaser.Scene {
     this.partida.expulsos.forEach((lista, ti) => {
       this.textosExpulsos[ti].setText(lista.map((x) => `🟥 ${x.jogador.curto} ${x.minuto}`).join('   '));
       if (this.textosExpulsos[ti].width > 200) this.textosExpulsos[ti].setScale(200 / this.textosExpulsos[ti].width);
+    });
+  }
+
+  // Contusão: o jogo para, aparece a foto do machucado e, se ainda dá para trocar,
+  // a tela de trocas abre com ele marcado (só volta ao jogo depois de escolher quem entra).
+  mostrarContusao(ev) {
+    const t = this.partida.times[ev.time];
+    this.adicionarMensagem(`🚑 ${ev.jogador.curto} (${t.nome}) se machucou${ev.trocaObrigatoria ? '' : ' e saiu. Sem trocas, o time fica com um a menos'}.`);
+    const c = this.mostrarAlertaComFoto(ev.jogador, ev.time, 'Machucou!', '#ff8a80', ev.jogador.curto, ev.trocaObrigatoria ? 'Precisa trocar' : 'Sem trocas: um a menos', 1900);
+    c.add(icone(this, -118, 44, 'contusao', 44));
+    if (this.portador?.ti === ev.time && this.portador === this.fichas[ev.time][ev.idx]) this.portador = null;
+    if (!ev.trocaObrigatoria) {
+      this.depois(700, () => this.atualizarFichas());
+      return;
+    }
+    this.aguardandoTroca = true;
+    this.time.delayedCall(2200, () => {
+      if (this.partida.trocaPendente) this.abrirPausa('contusao');
+      else this.aguardandoTroca = false; // a troca já foi feita numa pausa
     });
   }
 
