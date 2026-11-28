@@ -27,7 +27,7 @@ const ABAS = [
 const abaDaPosicao = (pos) => ABAS.find((a) => a.posicoes.includes(pos)).id;
 const COLUNAS = 3;
 const CARTA_L = 152;
-const CARTA_A = 52;
+const CARTA_A = 70; // 3 colunas x 7 linhas = as 21 cartas de cada aba cabem sem rolar
 const LISTA_X = 12;
 const LISTA_Y = 128;
 const CAMPO = { x: 500, y: 52, w: 404, h: 628 };
@@ -283,7 +283,7 @@ export default class CenaMontagem extends Phaser.Scene {
     const lista = JOGADORES.filter((j) => posicoes.includes(j.pos)).sort((a, b) => a.curto.localeCompare(b.curto, 'pt')); // ordem alfabética: a nota não entrega quem é o melhor
     lista.forEach((j, k) => {
       const x = LISTA_X + (k % COLUNAS) * (CARTA_L + 6) + CARTA_L / 2;
-      const y = LISTA_Y + Math.floor(k / COLUNAS) * (CARTA_A + 4) + CARTA_A / 2;
+      const y = LISTA_Y + Math.floor(k / COLUNAS) * (CARTA_A + 7) + CARTA_A / 2;
       this.camadaCartas.add(this.criarCarta(x, y, j));
     });
   }
@@ -305,12 +305,12 @@ export default class CenaMontagem extends Phaser.Scene {
     c.add(fundo);
     // Faixa colorida na esquerda mostra a posição (no meio-campo, tons de azul).
     c.add(caixa(this, -CARTA_L / 2 + 4, 0, 5, CARTA_A - 16, { cor: corDaPosicao(j.pos), raio: 3, sombra: 0, brilho: 0 }));
-    c.add(fotoJogador(this, -CARTA_L / 2 + 28, 0, j, 20, dono >= 0 ? this.estado.times[dono].cor : corDaPosicao(j.pos), 3));
+    c.add(fotoJogador(this, -CARTA_L / 2 + 30, 0, j, 22, dono >= 0 ? this.estado.times[dono].cor : corDaPosicao(j.pos), 3));
     const corNome = dono >= 0 ? '#ffffff' : '#1d2b53';
-    c.add(textoNome(this, -CARTA_L / 2 + 52, -8, j.curto, 64, estilo(14, corNome, { fontFamily: FONTE_FORTE })).setOrigin(0, 0.5));
-    c.add(etiqueta(this, -CARTA_L / 2 + 67, 16, j.pos, corDaPosicao(j.pos), { corTexto: '#ffffff' }));
-    if (dono >= 0) c.add(textoQueCabe(this, -CARTA_L / 2 + 86, 16, this.estado.times[dono].nome, 40, estilo(10, '#ffffff')).setOrigin(0, 0.5));
-    c.add(this.add.text(CARTA_L / 2 - 6, -8, String(j.forca), estilo(20, corNome, { fontFamily: FONTE_FORTE })).setOrigin(1, 0.5));
+    c.add(textoNome(this, -CARTA_L / 2 + 56, -12, j.curto, 62, estilo(14, corNome, { fontFamily: FONTE_FORTE })).setOrigin(0, 0.5));
+    c.add(etiqueta(this, -CARTA_L / 2 + 71, 16, j.pos, corDaPosicao(j.pos), { corTexto: '#ffffff' }));
+    if (dono >= 0) c.add(textoQueCabe(this, -CARTA_L / 2 + 90, 16, this.estado.times[dono].nome, 40, estilo(10, '#ffffff')).setOrigin(0, 0.5));
+    c.add(this.add.text(CARTA_L / 2 - 6, -12, String(j.forca), estilo(22, corNome, { fontFamily: FONTE_FORTE })).setOrigin(1, 0.5));
     if (this.vagaSelecionada != null && dono < 0) {
       const vaga = FORMACOES[this.timeDaVez.formacao][this.vagaSelecionada];
       c.add(etiqueta(this, CARTA_L / 2 - 20, 16, String(forcaNaVaga(j, vaga.pos)), corDoFator(fatorDoJogador(j, vaga.pos)), { tamanho: 11 }));
@@ -434,7 +434,7 @@ export default class CenaMontagem extends Phaser.Scene {
       this.camadaCampos.add(g);
     });
     this.camadaCampos.add(
-      this.add.text(940, 564, 'Tracejado verde (+2): mesma seleção ou 2 anos\njuntos num clube. Amarelo (+1): 1 ano juntos.\nNota: verde = posição certa, amarelo =\nparecida, vermelho = longe.', estilo(12, TEMA.textoSuave, { lineSpacing: 2 })),
+      this.add.text(940, 564, 'Tracejado verde (+2): mesma seleção ou 3 anos\njuntos num clube. Laranja (+1): 1 ou 2 anos.\nNota: verde = posição certa, amarelo =\nparecida, vermelho = longe.', estilo(12, TEMA.textoSuave, { lineSpacing: 2 })),
     );
   }
 

@@ -1,7 +1,7 @@
 # Créditos das fotos
 
 As fotos dos jogadores vêm do [Wikimedia Commons](https://commons.wikimedia.org) e têm licenças livres.
-Elas foram recortadas em círculo e diminuídas para 128 x 128 pixels para o jogo.
+Elas foram recortadas em círculo e diminuídas para o jogo.
 
 | Jogador | Arquivo | Autor | Licença |
 | --- | --- | --- | --- |
@@ -103,3 +103,10 @@ Elas foram recortadas em círculo e diminuídas para 128 x 128 pixels para o jog
 | Cristiano Ronaldo | [Cristiano Ronaldo Croatia v Portugal 2 July 2026-075 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Cristiano_Ronaldo_Croatia_v_Portugal_2_July_2026-075_(cropped).jpg) | Bryan Berlin | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) |
 | Serhou Guirassy | [Serhou Guirassy 2024 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Serhou_Guirassy_2024_(cropped).jpg) | feguifoot | Public domain |
 | Ferran Torres | [Ferran Torres France v Spain 7.24.26-237 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Ferran_Torres_France_v_Spain_7.24.26-237_(cropped).jpg) | Bryan Berlin | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) |
+| Marc-André ter Stegen | [Marc-Andre Ter Stegen ACCI FCBARCELONA Turisme Catalunya gira pretemporada CATPRESS.jpg](https://commons.wikimedia.org/wiki/File:Marc-Andre_Ter_Stegen_ACCI_FCBARCELONA_Turisme_Catalunya_gira_pretemporada_CATPRESS.jpg) | Government of Catalonia | CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en) |
+| Emiliano Martínez | [Emiliano Martinez Argentina v Spain 19 July 2026-269.jpg](https://commons.wikimedia.org/wiki/File:Emiliano_Martinez_Argentina_v_Spain_19_July_2026-269.jpg) | Bryan Berlin | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) |
+| Ederson Moraes | [Ederson Brazil V Morocco 13 June 2026-14 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Ederson_Brazil_V_Morocco_13_June_2026-14_(cropped).jpg) | Bryan Berlin | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) |
+| Diogo Costa | [Diogo Costa Croatia v Portugal 2 July 2026-188 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Diogo_Costa_Croatia_v_Portugal_2_July_2026-188_(cropped).jpg) | Bryan Berlin | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) |
+| Unai Simón | [Unai Simon Argentina v Spain 19 July 2026-078 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Unai_Simon_Argentina_v_Spain_19_July_2026-078_(cropped).jpg) | Bryan Berlin | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) |
+| Jordan Pickford | [Jordan Pickford England v Ghana 23 June 2026-316 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Jordan_Pickford_England_v_Ghana_23_June_2026-316_(cropped).jpg) | Bryan Berlin | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) |
+| Mile Svilar | [Mile Svilar (cropped).jpeg](https://commons.wikimedia.org/wiki/File:Mile_Svilar_(cropped).jpeg) | Original:  LittleWhites / Derivative work:  Danyele | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) |

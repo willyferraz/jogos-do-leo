@@ -151,10 +151,9 @@ export function clicavel(img) {
 }
 
 // Cores das linhas de entrosamento.
-export const COR_ENTROSAMENTO = { verde: 0x69f0ae, amarelo: 0xffd43b };
+export const COR_ENTROSAMENTO = { verde: 0x69f0ae, laranja: 0xff9100 };
 
 // Linha tracejada de entrosamento entre dois jogadores.
-// "ambos" (mesma seleção e mesmo clube) alterna verde e amarelo.
 export function linhaEntrosamento(g, x1, y1, x2, y2, motivo, espessura = 4, alfa = 0.9) {
   const dist = Math.hypot(x2 - x1, y2 - y1);
   if (dist < 1) return;

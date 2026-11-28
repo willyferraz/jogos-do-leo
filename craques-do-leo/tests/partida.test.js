@@ -33,10 +33,11 @@ function jogar(times, semente) {
   return p;
 }
 
-test('a base tem 100 jogadores com posições válidas e ids únicos', () => {
-  assert.equal(JOGADORES.length, 100);
-  assert.equal(new Set(JOGADORES.map((j) => j.id)).size, 100);
+test('a base tem 210 jogadores (21 por posição) com posições válidas e ids únicos', () => {
+  assert.equal(JOGADORES.length, 210);
+  assert.equal(new Set(JOGADORES.map((j) => j.id)).size, 210);
   for (const j of JOGADORES) assert.ok(POSICOES[j.pos], j.nome);
+  for (const pos of Object.keys(POSICOES)) assert.equal(JOGADORES.filter((j) => j.pos === pos).length, 21, pos);
 });
 
 test('jogar longe da posição diminui a força', () => {
@@ -63,8 +64,8 @@ test('reservas: 7 por time, proporcionais e mais fracos que a média do setor', 
 });
 
 test('reservas: sem ninguém abaixo da média, entra o mais fraco que sobrou (sempre um craque de verdade)', () => {
-  // Joan García (83) é o goleiro mais fraco: ninguém fica abaixo dele, então entra o goleiro mais fraco que sobrou.
-  const times = doisTimes([[id('Joan García'), ...ESCALACOES[0].slice(1)], ESCALACOES[1]]);
+  // Robert Sánchez (81) é um dos goleiros mais fracos: ninguém fica abaixo dele, então entra o goleiro mais fraco que sobrou.
+  const times = doisTimes([[id('Robert Sánchez'), ...ESCALACOES[0].slice(1)], ESCALACOES[1]]);
   const gol = times[0].reservas.find((j) => j.pos === 'GOL');
   assert.ok(gol && !gol.daBase);
   const usados = new Set(times.flatMap((t) => [...t.titulares, ...t.reservas.filter((r) => r !== gol).map((r) => r.id)]));
@@ -173,11 +174,13 @@ test('entrosamento: compatriotas perto ganham bônus', () => {
   assert.ok(bonus[2] >= 2 && bonus[3] >= 2);
 });
 
-test('entrosamento: companheiros de clube por 2 temporadas, e só entre setores vizinhos', () => {
+test('entrosamento: 3 temporadas juntos = verde, 1 ou 2 = laranja, e só entre setores vizinhos', () => {
   const j = (n) => JOGADOR_POR_ID[id(n)];
-  assert.equal(motivoEntrosamento(j('Messi'), j('De Jong')), 'verde'); // Barcelona 2019/20 e 2020/21
-  assert.equal(motivoEntrosamento(j('Messi'), j('Pedri')), 'amarelo'); // só 1 temporada juntos
-  assert.equal(motivoEntrosamento(j('Saka'), j('Rice')), 'verde');
+  assert.equal(motivoEntrosamento(j('Messi'), j('De Jong')), 'laranja'); // Barcelona 2019/20 e 2020/21: 2 temporadas
+  assert.equal(motivoEntrosamento(j('Messi'), j('Pedri')), 'laranja'); // só 1 temporada juntos
+  assert.equal(motivoEntrosamento(j('Saka'), j('Rice')), 'verde'); // Arsenal desde 2023/24: 3 temporadas
+  assert.equal(motivoEntrosamento(j('Van Dijk'), j('Salah')), 'verde'); // Liverpool desde 2018/19
+  assert.equal(motivoEntrosamento(j('Courtois'), j('Haaland')), null); // nunca jogaram juntos
   assert.ok(setoresSeEntendem('GOL', 'ZAG'));
   assert.ok(setoresSeEntendem('LE', 'MC'));
   assert.ok(!setoresSeEntendem('ZAG', 'ATA'));

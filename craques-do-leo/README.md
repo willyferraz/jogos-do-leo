@@ -49,8 +49,9 @@ Para pegar a versão nova: pare o jogo, rode `git pull` e depois `npm install` e
   bastante (centroavante na lateral perde 40%). A tabela completa está em `src/dados/posicoes.js`.
 - **Entrosamento** (tracejado entre os dois no campo):
   - **linha verde (+2 cada)**: jogadores da **mesma seleção**, ou que jogaram juntos no mesmo clube
-    por **2 temporadas completas ou mais**;
-  - **linha amarela (+1 cada)**: jogaram juntos no mesmo clube por **1 temporada completa**.
+    por **3 temporadas completas ou mais**;
+  - **linha laranja (+1 cada)**: jogaram juntos no mesmo clube por **1 ou 2 temporadas completas**;
+  - menos de 1 temporada completa juntos: nada.
   Cada jogador ganha no máximo +4. Só vale entre setores vizinhos: goleiro com defesa,
   defesa com defesa e meio, meio com todos (menos o goleiro), ataque com meio e ataque.
 - **Como manter as carreiras (refazer sempre que entrar um craque novo)**: em
@@ -61,7 +62,7 @@ Para pegar a versão nova: pare o jogo, rode `git pull` e depois `npm install` e
   2. se ele trocou de clube no meio de uma temporada, coloque aquele ano nos dois clubes: o jogo
      entende que naquele ano ele não completou a temporada em nenhum dos dois;
   3. confira também a carreira dos craques que jogaram com ele, e atualize quem mudou de clube;
-  4. rode `npm test`. O jogo calcula sozinho os pares verdes e amarelos a partir dessa tabela.
+  4. rode `npm test`. O jogo calcula sozinho os pares verdes e laranjas a partir dessa tabela.
 - **Cansaço**: todo mundo cansa durante o jogo e corre menos. Um reserva entra descansado.
 - **Rivalidades**: quando um jogador faz gol, os rivais dele no outro time reagem.
   Goleiros e defensores ficam **abalados** (-5) e meias e atacantes ficam **motivados** (+4)
