@@ -431,18 +431,22 @@ export function textoQueCabe(cena, x, y, texto, largura, est) {
 
 // Janelinha de "tem certeza?" com Não e Sim, por cima de tudo na tela.
 export function confirmar(cena, titulo, texto, rotuloSim, aoSim, opcoes = {}) {
-  const { iconeSim = 'ok' } = opcoes;
+  const { iconeSim = 'ok', rotuloNao = 'Não', iconeNao = 'voltar', aoNao = null, larguraBotao = 180 } = opcoes;
   const c = cena.add.container(640, 360).setDepth(300);
   c.add(cena.add.rectangle(0, 0, 1280, 720, 0x000000, 0.6).setInteractive());
   c.add(caixa(cena, 0, 0, 600, 300, { cor: TEMA.painelEscuro, raio: 28, borda: 0xffd54f, bordaAlfa: 0.8, larguraBorda: 3, sombra: 0.6 }));
   c.add(cena.add.text(0, -100, titulo, estiloForte(32, '#ffd54f')).setOrigin(0.5));
   c.add(cena.add.text(0, -20, texto, estilo(19, '#ffffff', { align: 'center', wordWrap: { width: 520 } })).setOrigin(0.5));
-  c.add(botao(cena, -120, 90, 'Não', () => c.destroy(), { icone: 'voltar', largura: 180, altura: 50, tamanho: 20, cor: 0xdfe6f5 }));
+  const dx = Math.max(120, larguraBotao / 2 + 20);
+  c.add(botao(cena, -dx, 90, rotuloNao, () => {
+    c.destroy();
+    aoNao?.();
+  }, { icone: iconeNao, largura: larguraBotao, altura: 50, tamanho: 20, cor: 0xdfe6f5 }));
   c.add(
-    botao(cena, 120, 90, rotuloSim, () => {
+    botao(cena, dx, 90, rotuloSim, () => {
       c.destroy();
       aoSim();
-    }, { icone: iconeSim, largura: 180, altura: 50, tamanho: 20, cor: 0xffd54f }),
+    }, { icone: iconeSim, largura: larguraBotao, altura: 50, tamanho: 20, cor: 0xffd54f }),
   );
   c.setScale(0.6);
   cena.tweens.add({ targets: c, scale: 1, duration: 200, ease: 'Back.easeOut' });

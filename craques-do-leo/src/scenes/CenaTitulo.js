@@ -4,9 +4,11 @@ import { som } from '../som.js';
 import { TODOS_JOGADORES } from '../dados/jogadores.js';
 import { jogadoresPadrao } from '../estado.js';
 import { NOVIDADES } from '../dados/novidades.js';
-import { TEMA, botao, caixa, corTextoSobre, estilo, estiloForte, fotoJogador, telaHD } from '../ui.js';
-import { aoMudarUsuario, entrar, nuvemConfigurada, sair } from '../nuvem.js';
+import { TEMA, botao, caixa, confirmar, corTextoSobre, estilo, estiloForte, fotoJogador, telaHD } from '../ui.js';
+import { aoMudarUsuario, entrar, nuvemConfigurada, sair, usuario } from '../nuvem.js';
 
+// Convite para entrar com o Google: só uma vez por vez que o jogo é aberto.
+let jaConvidou = false;
 const VERSAO = typeof __VERSAO__ === 'string' ? __VERSAO__ : '';
 
 export default class CenaTitulo extends Phaser.Scene {
@@ -25,6 +27,7 @@ export default class CenaTitulo extends Phaser.Scene {
     som.tocarTrilha('musica');
     telaHD(this);
     this.sobre = null;
+    this.convite = null;
     // Craques flutuando de enfeite.
     const comFoto = TODOS_JOGADORES.filter((j) => j.foto && this.textures.exists(`foto-${j.id}`));
     const escolhidos = Phaser.Utils.Array.Shuffle([...comFoto]).slice(0, 14);
@@ -54,7 +57,26 @@ export default class CenaTitulo extends Phaser.Scene {
     });
     this.add.text(640, 375, 'x', estiloForte(40, '#ffffff')).setOrigin(0.5);
 
-    const comecar = () => !this.sobre && this.scene.start('CenaJogadores');
+    const comecar = () => {
+      if (this.sobre || this.convite) return;
+      // Sem login: um convite (uma vez por vez que o jogo abre) para entrar e os jogos contarem nas estatísticas.
+      if (nuvemConfigurada() && !usuario() && !jaConvidou) {
+        jaConvidou = true;
+        this.convite = confirmar(
+          this,
+          'Quer entrar com o Google?',
+          'Entrando, cada jogo conta nas Estatísticas: artilheiros, goleiros, assistências e os craques mais escalados. Sem entrar também dá para jogar, mas o jogo não fica no histórico.',
+          'Entrar',
+          () => {
+            this.convite = null;
+            this.entrarComGoogle(this.msgConta ?? this.add.text(0, 0, ''));
+          },
+          { iconeSim: 'trofeu', rotuloNao: 'Jogar sem entrar', iconeNao: 'play', larguraBotao: 230, aoNao: () => ((this.convite = null), this.scene.start('CenaJogadores')) },
+        );
+        return;
+      }
+      this.scene.start('CenaJogadores');
+    };
     botao(this, 640, 482, 'Começar!', comecar, { largura: 300, altura: 80, tamanho: 36, icone: 'play' });
     this.add.text(640, 540, 'ou aperte ESPAÇO', estilo(16, TEMA.textoSuave)).setOrigin(0.5);
     this.input.keyboard.on('keydown-SPACE', comecar);
@@ -73,7 +95,7 @@ export default class CenaTitulo extends Phaser.Scene {
   // Dá para jogar sem entrar: só não conta nas estatísticas.
   botoesDaConta() {
     let bConta = null;
-    const msg = this.add.text(370, 520, '', estilo(13, TEMA.textoSuave, { align: 'center', wordWrap: { width: 230 } })).setOrigin(0.5, 0);
+    const msg = (this.msgConta = this.add.text(370, 520, '', estilo(13, TEMA.textoSuave, { align: 'center', wordWrap: { width: 230 } })).setOrigin(0.5, 0));
     const desenhar = (u) => {
       if (!this.sys.isActive()) return;
       bConta?.destroy();
