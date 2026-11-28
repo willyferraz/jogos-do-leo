@@ -3,8 +3,10 @@ import Phaser from 'phaser';
 import { som } from '../som.js';
 import { icone } from '../icones.js';
 import { resumoDaPartida } from '../logica/estatisticas.js';
+import { JOGADOR_POR_ID } from '../dados/jogadores.js';
+import { corDaPosicao } from '../dados/posicoes.js';
 import { VERSAO, guardarPartida, nuvemConfigurada, usuario, versaoConta } from '../nuvem.js';
-import { TEMA, botao, caixa, corHex, corTextoSobre, estilo, estiloForte, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
+import { TEMA, botao, caixa, corHex, corTextoSobre, estilo, estiloForte, etiqueta, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
 
 export default class CenaFim extends Phaser.Scene {
   constructor() {
@@ -51,8 +53,63 @@ export default class CenaFim extends Phaser.Scene {
 
     this.guardarNasEstatisticas(estado, partida);
 
-    botao(this, 470, 672, 'Revanche', () => this.scene.start('CenaPartida', { estado }), { largura: 280, altura: 60, icone: 'revanche' });
-    botao(this, 810, 672, 'Escolher novos times', () => this.scene.start('CenaTitulo'), { largura: 340, altura: 60, cor: TEMA.ciano, tamanho: 22, icone: 'trocar' });
+    botao(this, 320, 670, 'Revanche', () => !this.quadro && this.scene.start('CenaPartida', { estado }), { largura: 260, altura: 58, icone: 'revanche' });
+    botao(this, 640, 670, 'Números do jogo', () => this.abrirNumeros(), { largura: 300, altura: 58, cor: 0xffffff, tamanho: 22, icone: 'trofeu' });
+    botao(this, 960, 670, 'Escolher novos times', () => !this.quadro && this.scene.start('CenaTitulo'), { largura: 300, altura: 58, cor: TEMA.ciano, tamanho: 20, icone: 'trocar' });
+  }
+
+  // Quadro "Números do jogo": o que cada craque fez na partida (minutos, gols, assistências, cartões
+  // e gols sofridos dos goleiros), um time de cada lado, e os números dos times no alto.
+  abrirNumeros() {
+    if (this.quadro) return;
+    const p = this.partida;
+    const resumo = resumoDaPartida(p);
+    const c = this.add.container(0, 0).setDepth(50);
+    this.quadro = c;
+    c.add(this.add.rectangle(640, 360, 1280, 720, 0x0b1026, 0.97).setInteractive());
+    c.add(this.add.text(640, 34, 'Números do jogo', estiloForte(36, '#ffd54f')).setOrigin(0.5));
+    const est = p.estatisticas;
+    const posse = p.posseEmPorcento;
+    const linhasTime = [
+      ['Posse de bola', `${posse[0]}%`, `${posse[1]}%`],
+      ['Chutes', est.chutes[0], est.chutes[1]],
+      ['Chutes no gol', est.noGol[0], est.noGol[1]],
+      ['Cartões', ...[0, 1].map((ti) => resumo.jogadores.filter((j) => j.time === ti).reduce((s, j) => s + j.amarelos + (j.vermelho ? 1 : 0), 0))],
+    ];
+    linhasTime.forEach(([rotulo, va, vb], k) => {
+      const y = 80 + k * 24;
+      c.add(this.add.text(560, y, String(va), estiloForte(18, corHex(p.times[0].cor))).setOrigin(1, 0.5));
+      c.add(this.add.text(640, y, rotulo, estilo(15, TEMA.textoSuave)).setOrigin(0.5));
+      c.add(this.add.text(720, y, String(vb), estiloForte(18, corHex(p.times[1].cor))).setOrigin(0, 0.5));
+    });
+    const ORDEM = ['GOL', 'LE', 'ZAG', 'LD', 'VOL', 'MC', 'MEI', 'PE', 'PD', 'ATA'];
+    p.times.forEach((t, ti) => {
+      const x0 = ti === 0 ? 24 : 652;
+      const yTopo = 194;
+      c.add(caixa(this, x0 + 302, 412, 604, 476, { cor: t.cor, alfa: 0.1, raio: 18, borda: t.cor, bordaAlfa: 0.6, larguraBorda: 2, sombra: 0, brilho: 0 }));
+      c.add(textoQueCabe(this, x0 + 20, yTopo, t.nome, 200, estiloForte(20, corHex(t.cor))).setOrigin(0, 0.5));
+      const COLS = [['Min', 330], ['⚽', 390], ['👟', 440], ['🟨', 490], ['🟥', 535], ['🧤', 578]];
+      for (const [r, x] of COLS) c.add(this.add.text(x0 + x, yTopo, r, estiloForte(14, TEMA.textoSuave)).setOrigin(0.5));
+      const js = resumo.jogadores
+        .filter((j) => j.time === ti)
+        .sort((a, b) => b.titular - a.titular || ORDEM.indexOf(a.pos) - ORDEM.indexOf(b.pos));
+      const passo = Math.min(28, 420 / Math.max(1, js.length));
+      js.forEach((j, k) => {
+        const y = yTopo + 30 + k * passo;
+        const jog = JOGADOR_POR_ID[j.id];
+        c.add(etiqueta(this, x0 + 40, y, j.pos, corDaPosicao(j.pos), { largura: 44, altura: 20, tamanho: 12, corTexto: '#ffffff' }));
+        c.add(fotoJogador(this, x0 + 80, y, jog, 11, t.cor, 2));
+        const nome = `${jog.curto}${j.titular ? '' : ' (entrou)'}`;
+        c.add(textoQueCabe(this, x0 + 98, y, nome, 200, estilo(15, j.titular ? '#ffffff' : '#b2f2bb')).setOrigin(0, 0.5));
+        const vals = [j.minutos, j.gols || '', j.assistencias || '', j.amarelos || '', j.vermelho ? 1 : '', j.pos === 'GOL' ? j.sofridos : ''];
+        vals.forEach((v, i) => c.add(this.add.text(x0 + COLS[i][1], y, String(v), estiloForte(15, i === 0 ? '#dfe6f5' : '#ffe066')).setOrigin(0.5)));
+      });
+    });
+    c.add(this.add.text(640, 664, 'Min = minutos em campo  ·  ⚽ gols  ·  👟 assistências  ·  🧤 gols sofridos pelo goleiro', estilo(13, TEMA.textoSuave)).setOrigin(0.5));
+    c.add(botao(this, 640, 698, 'Fechar', () => {
+      c.destroy();
+      this.quadro = null;
+    }, { largura: 200, altura: 40, tamanho: 18, cor: 0xdfe6f5 }));
   }
 
   // Lances de um time, na ordem do jogo. Sem barra de rolagem: se não couber tudo,
@@ -60,21 +117,22 @@ export default class CenaFim extends Phaser.Scene {
   // Quem entrou com a conta: o jogo vai para as estatísticas (uma vez só, mesmo se a tela abrir de novo).
   guardarNasEstatisticas(estado, partida) {
     if (!nuvemConfigurada() || !versaoConta()) return;
-    const aviso = this.add.text(640, 712, '', estilo(13, TEMA.textoSuave)).setOrigin(0.5, 1);
+    // Logo abaixo do placar, no meio (fora do caminho dos botões e dos lances).
+    const aviso = this.add.text(640, 168, '', estilo(13, '#b2f2bb')).setOrigin(0.5);
     if (!usuario()) {
-      aviso.setText('Jogo sem entrar com a conta: não conta nas estatísticas.');
+      aviso.setText('Sem login: não conta nas estatísticas').setColor(TEMA.textoSuave);
       return;
     }
     if (partida.guardada) {
-      aviso.setText('📊 Este jogo já está nas estatísticas.');
+      aviso.setText('📊 Já está nas estatísticas');
       return;
     }
     partida.guardada = true;
     aviso.setText('📊 Guardando nas estatísticas...');
     const resumo = resumoDaPartida(partida, { versao: VERSAO, eras: estado?.times.map((t) => t.era) ?? [] });
     guardarPartida(resumo)
-      .then((ok) => aviso.active && aviso.setText(ok ? '📊 Jogo guardado nas estatísticas!' : 'Este jogo não conta nas estatísticas.'))
-      .catch(() => aviso.active && aviso.setText('Sem internet agora: o jogo sobe para as estatísticas quando a conexão voltar.'));
+      .then((ok) => aviso.active && aviso.setText(ok ? '📊 Guardado nas estatísticas!' : 'Não conta nas estatísticas'))
+      .catch(() => aviso.active && aviso.setText('Sem internet: sobe quando a conexão voltar'));
   }
 
   desenharLances(ti, x0, y0, largura, altura) {
@@ -159,7 +217,7 @@ export default class CenaFim extends Phaser.Scene {
         fotoJogador(this, x2 + 44, y, l.saiu, 12 * escala, 0x90a4ae, 2);
         textoQueCabe(this, x2 + 62, y, l.saiu.curto, largura - 380, estilo(tam, TEMA.textoSuave)).setOrigin(0, 0.5);
       }
-      const xd = x0 + 120 + Math.min(textoNome.displayWidth, 220);
+      const xd = x0 + 114 + Math.min(textoNome.displayWidth, 220) + 12;
       if (l.tipo === 'defesa') suave(`${l.grande ? 'grande defesa' : 'defendeu'} no chute de ${l.contra.curto}`, xd, y, x0 + largura - 12 - xd);
       if (l.tipo === 'quase') suave(l.grande ? 'perdeu um gol feito' : 'quase marcou: bola pra fora', xd, y, x0 + largura - 12 - xd);
     });
