@@ -6,7 +6,7 @@ import { corDaPosicao, fatorDoJogador, forcaNaVaga } from '../dados/posicoes.js'
 import { MAX_TROCAS, forcaEfetiva } from '../logica/partida.js';
 import { CONVERSAS } from '../dados/treinador.js';
 import { icone } from '../icones.js';
-import { FONTE_FORTE, TEMA, botao, caixa, clicavel, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
+import { FONTE_FORTE, TEMA, botao, caixa, clicavel, corDoFator, corHex, corTextoSobre, estilo, estiloForte, etiqueta, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
 
 const LINHA_A = 24;
 const Y_CAMPO = 160;
@@ -22,25 +22,24 @@ export default class CenaPausa extends Phaser.Scene {
     this.partida = partida;
     this.sel = null; // { ti, idx } de um jogador em campo
 
-    const [a, b] = partida.times;
-    this.add.text(640, 26, motivo === 'intervalo' ? 'Intervalo' : 'Jogo pausado', estiloForte(34)).setOrigin(0.5);
+    // Placar grande: cada time no seu lado, com a cor dele, e o resultado no meio.
     const est = partida.estatisticas;
-    const [pa, pb] = partida.posseEmPorcento;
-    this.add
-      .text(
-        640,
-        62,
-        `${a.nome} ${partida.placar[0]} x ${partida.placar[1]} ${b.nome}  ·  ${partida.rotuloMinuto}  ·  Posse ${pa}% x ${pb}%  ·  Chutes ${est.chutes[0]} x ${est.chutes[1]}`,
-        estilo(18, '#ffffff'),
-      )
-      .setOrigin(0.5);
-    this.add
-      .text(640, 92, `Clique num jogador do campo e depois num reserva para trocar (até ${MAX_TROCAS}).   👏 gosta de incentivo  📋 de orientação  😠 de bronca`, estilo(15, TEMA.textoSuave))
-      .setOrigin(0.5);
+    const posse = partida.posseEmPorcento;
+    partida.times.forEach((t, ti) => {
+      const x = ti === 0 ? 395 : 885;
+      caixa(this, x, 52, 330, 56, { cor: t.cor, raio: 28, brilho: 0.25 });
+      textoQueCabe(this, x, 52, t.nome, 290, estiloForte(32, corTextoSobre(t.cor))).setOrigin(0.5);
+      this.add.text(x, 94, `Posse ${posse[ti]}%   ·   Chutes ${est.chutes[ti]}   ·   No gol ${est.noGol[ti]}`, estilo(14, TEMA.textoSuave)).setOrigin(0.5);
+    });
+    caixa(this, 640, 52, 170, 92, { cor: TEMA.painelEscuro, raio: 22, borda: 0xffffff, bordaAlfa: 0.2, sombra: 0.5 });
+    this.add.text(640, 44, `${partida.placar[0]} x ${partida.placar[1]}`, estiloForte(52)).setOrigin(0.5);
+    this.add.text(640, 84, `${motivo === 'intervalo' ? 'Intervalo' : 'Pausado'} · ${partida.rotuloMinuto}`, estilo(14, TEMA.textoSuave)).setOrigin(0.5);
 
     this.camada = this.add.container(0, 0);
-    this.textoMsg = this.add.text(640, 638, '', estilo(18, '#7fe3ff')).setOrigin(0.5);
-    botao(this, 640, 688, 'Voltar ao jogo', () => this.voltar(), { largura: 340, altura: 50, tamanho: 20, icone: 'play' });
+    this.textoMsg = this.add
+      .text(640, 646, `Clique num jogador do campo e depois num reserva para trocar (até ${MAX_TROCAS}).   👏 gosta de incentivo  📋 de orientação  😠 de bronca`, estilo(15, '#7fe3ff'))
+      .setOrigin(0.5);
+    botao(this, 640, 692, 'Voltar ao jogo', () => this.voltar(), { largura: 340, altura: 50, tamanho: 20, icone: 'play' });
     this.input.keyboard.on('keydown-SPACE', () => this.voltar());
 
     this.desenhar();
@@ -81,6 +80,8 @@ export default class CenaPausa extends Phaser.Scene {
     this.camada.removeAll(true);
     this.partida.times.forEach((t, ti) => {
       const x0 = ti === 0 ? 30 : 660;
+      // Fundo com a cor do time, para separar bem os dois lados.
+      this.camada.add(caixa(this, x0 + 295, 369, 614, 522, { cor: t.cor, alfa: 0.1, raio: 18, borda: t.cor, bordaAlfa: 0.6, larguraBorda: 2, sombra: 0, brilho: 0 }));
       this.camada.add(this.add.text(x0, 118, t.nome, estiloForte(26, corHex(t.cor))));
       this.camada.add(this.add.text(x0 + 590, 124, `Trocas: ${t.trocas}/${MAX_TROCAS}`, estilo(20)).setOrigin(1, 0));
 
