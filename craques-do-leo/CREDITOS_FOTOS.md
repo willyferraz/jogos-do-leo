@@ -451,3 +451,9 @@ Estas não vieram do Wikimedia Commons: foram enviadas para o jogo (uso pessoal,
 - Fernandinho
 - Stefan Effenberg
 - Juninho Paulista
+- Júnior
+- Sávio
+- Pedro Rodríguez
+- Paulo Sérgio
+- Luis Suárez
+- Adriano
