@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import { corDaPosicao, fatorDoJogador, forcaNaVaga } from '../dados/posicoes.js';
 import { MAX_TROCAS, forcaEfetiva } from '../logica/partida.js';
 import { CONVERSAS } from '../dados/treinador.js';
+import { icone } from '../icones.js';
 import { FONTE_FORTE, TEMA, botao, caixa, clicavel, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
 
 const LINHA_A = 24;
@@ -89,12 +90,13 @@ export default class CenaPausa extends Phaser.Scene {
         this.linha(x0, y, {
           pos: e.vaga.pos,
           jogador: e.jogador,
-          extra: e.expulso ? '' : [CONVERSAS[e.jogador.temperamento]?.icone, e.moral < 0 ? 'abalado' : e.moral > 0 ? 'motivado' : '', e.entrosamento ? `+${e.entrosamento} entros.` : ''].filter(Boolean).join(' '),
+          extra: e.expulso ? '' : [CONVERSAS[e.jogador.temperamento]?.icone, e.moral < 0 ? '😟' : e.moral > 0 ? '🔥' : '', e.entrosamento ? `+${e.entrosamento} ent.` : ''].filter(Boolean).join(' '),
+          marcas: this.partida.marcasDe(e.jogador),
           nome: e.expulso ? `${e.jogador.curto} (expulso)` : e.jogador.curto,
           valor: e.expulso ? '' : String(Math.round(forcaEfetiva(e))),
           corValor: corDoFator(fatorDoJogador(e.jogador, e.vaga.pos)),
           energia: e.expulso ? null : e.energia,
-          amarelo: e.amarelos > 0 && !e.expulso,
+          amarelo: (e.amarelos > 0 || this.partida.marcasDe(e.jogador).amarelos > 0) && !e.expulso,
           fundo: selecionado ? 0xffd43b : 0x1f2a57,
           escuro: selecionado,
           apagado: e.expulso,
@@ -131,18 +133,37 @@ export default class CenaPausa extends Phaser.Scene {
       fotoJogador(this, x0 + 66, y, o.jogador, 11, 0xffffff, 1.5),
       textoQueCabe(this, x0 + 82, y, o.nome, o.extra ? 120 : 210, estilo(16, corTexto)).setOrigin(0, 0.5),
     ];
-    if (o.extra) itens.push(this.add.text(x0 + 206, y, o.extra, estilo(11, o.escuro ? '#1d2b53' : '#ffcc80')).setOrigin(0, 0.5));
+    if (o.extra) itens.push(textoQueCabe(this, x0 + 206, y, o.extra, 88, estilo(11, o.escuro ? '#1d2b53' : '#ffcc80')).setOrigin(0, 0.5));
     if (o.valor) {
       itens.push(etiqueta(this, x0 + 330, y, o.valor, o.corValor, { largura: 56, altura: LINHA_A - 10, tamanho: 14 }));
     }
     if (o.energia != null) {
-      itens.push(caixa(this, x0 + 440, y, 120, 10, { cor: 0x0b1026, raio: 5, sombra: 0, brilho: 0 }));
+      itens.push(caixa(this, x0 + 425, y, 90, 10, { cor: 0x0b1026, raio: 5, sombra: 0, brilho: 0 }));
       const cor = o.energia > 70 ? 0x51cf66 : o.energia > 45 ? 0xffd43b : 0xff6b6b;
-      const w = Math.max(10, Math.round(120 * (o.energia / 100)));
+      const w = Math.max(10, Math.round(90 * (o.energia / 100)));
       itens.push(caixa(this, x0 + 380 + w / 2, y, w, 10, { cor, raio: 5, sombra: 0, brilho: 0.3 }));
-      itens.push(this.add.text(x0 + 508, y, `${Math.round(o.energia)}%`, estilo(14, corTexto)).setOrigin(0, 0.5));
+      itens.push(this.add.text(x0 + 476, y, `${Math.round(o.energia)}%`, estilo(14, corTexto)).setOrigin(0, 0.5));
     }
-    if (o.amarelo) itens.push(this.add.rectangle(x0 + 572, y, 12, 16, 0xffeb3b));
+    // Marcas do jogo: gols (bola), assistências (chuteira) e cartão amarelo.
+    let xm = x0 + 528;
+    const numero = (n) => {
+      if (n > 1) itens.push(this.add.text(xm + 8, y + 1, String(n), estilo(11, corTexto, { fontFamily: FONTE_FORTE })).setOrigin(0, 0.5));
+      xm += n > 1 ? 20 : 15;
+    };
+    const m = o.marcas;
+    if (m?.gols > 0) {
+      const g = this.add.graphics();
+      g.fillStyle(m.gols >= 3 ? 0xff1744 : 0xffffff, 1).fillCircle(xm, y, 6);
+      g.lineStyle(1.2, 0x0b1026, 1).strokeCircle(xm, y, 6);
+      g.fillStyle(0x0b1026, 1).fillCircle(xm, y, 2.2);
+      itens.push(g);
+      numero(m.gols);
+    }
+    if (m?.assistencias > 0) {
+      itens.push(icone(this, xm, y, 'chuteira', 16));
+      numero(m.assistencias);
+    }
+    if (o.amarelo) itens.push(this.add.rectangle(xm, y, 9, 13, 0xffd600).setStrokeStyle(1.2, 0x0b1026));
     if (o.apagado) itens.forEach((i) => i.setAlpha(0.4));
     this.camada.add(itens);
   }

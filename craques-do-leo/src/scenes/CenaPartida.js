@@ -7,7 +7,7 @@ import { montarParaPartida } from '../logica/escalacao.js';
 import { Partida } from '../logica/partida.js';
 import { ORDEM_TATICAS, TATICAS } from '../dados/taticas.js';
 import { CONVERSAS, ORDEM_CONVERSAS } from '../dados/treinador.js';
-import { FONTE_FORTE, TEMA, botao, botaoIcone, caixa, corHex, corTextoSobre, desenharCampo, encaixarNome, estilo, estiloForte, fotoJogador, linhaEntrosamento, telaHD, textoQueCabe } from '../ui.js';
+import { FONTE_FORTE, TEMA, botao, botaoIcone, caixa, corHex, corTextoSobre, desenharCampo, encaixarNome, estilo, estiloForte, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
 
 // Campo na proporção de um campo de verdade (105 x 68 metros).
 const CAMPO = { x: 24, y: 74, w: 862, h: 558 };
@@ -326,20 +326,6 @@ export default class CenaPartida extends Phaser.Scene {
 
   // ---------- movimento (a cada quadro) ----------
 
-  // Tracejado fraquinho entre os jogadores entrosados, acompanhando o movimento.
-  desenharEntrosamento() {
-    if (!this.linhasEntrosamento) this.linhasEntrosamento = this.add.graphics().setDepth(1);
-    const g = this.linhasEntrosamento.clear();
-    this.partida.times.forEach((t, ti) => {
-      for (const [a, b, motivo] of t.pares) {
-        const fa = this.fichas[ti][a];
-        const fb = this.fichas[ti][b];
-        if (!fa?.visible || !fb?.visible) continue;
-        linhaEntrosamento(g, fa.x, fa.y, fb.x, fb.y, motivo, 2.5, 0.45);
-      }
-    });
-  }
-
   update(tempo, delta) {
     const dt = Math.min(delta, 50) / 1000 * this.velocidade;
     this.marcador = this.posse == null ? null : this.maisPerto(1 - this.posse, this.bola.x, this.bola.y, true);
@@ -359,8 +345,6 @@ export default class CenaPartida extends Phaser.Scene {
         }
       }),
     );
-
-    this.desenharEntrosamento();
 
     if (!this.linhaRastro) this.linhaRastro = this.add.graphics().setDepth(4);
     this.linhaRastro.clear();
@@ -612,30 +596,32 @@ export default class CenaPartida extends Phaser.Scene {
     if (ficha.chaveMarcas === chave) return;
     ficha.chaveMarcas = chave;
     ficha.marcas?.destroy();
-    const c = this.add.container(25, -16);
-    let y = 0;
-    const numero = (n) => {
+    // As marcas ficam coladas na bolinha do jogador (raio 19), em volta do lado direito.
+    const c = this.add.container(0, 0);
+    const lugares = [-50, -5, 40].map((a) => ({ x: Math.cos((a * Math.PI) / 180) * 21, y: Math.sin((a * Math.PI) / 180) * 21 }));
+    let k = 0;
+    const numero = (n, x, y) => {
       if (n < 2) return;
-      c.add(this.add.text(8, y + 5, String(n), estilo(10, '#ffffff', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 3 })).setOrigin(0.5));
+      c.add(this.add.text(x + 7, y + 5, String(n), estilo(10, '#ffffff', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 3 })).setOrigin(0.5));
     };
     if (m.gols > 0) {
+      const { x, y } = lugares[k++];
       const g = this.add.graphics();
       const hatTrick = m.gols >= 3;
-      g.fillStyle(hatTrick ? 0xff1744 : 0xffffff, 1).fillCircle(0, y, 6.5);
-      g.lineStyle(1.2, 0x0b1026, 1).strokeCircle(0, y, 6.5);
-      g.fillStyle(0x0b1026, 1).fillCircle(0, y, 2.4);
+      g.fillStyle(hatTrick ? 0xff1744 : 0xffffff, 1).fillCircle(x, y, 6.5);
+      g.lineStyle(1.2, 0x0b1026, 1).strokeCircle(x, y, 6.5);
+      g.fillStyle(0x0b1026, 1).fillCircle(x, y, 2.4);
       c.add(g);
-      numero(m.gols);
-      y += 16;
+      numero(m.gols, x, y);
     }
     if (m.assistencias > 0) {
-      c.add(icone(this, 0, y, 'chuteira', 18));
-      numero(m.assistencias);
-      y += 16;
+      const { x, y } = lugares[k++];
+      c.add(icone(this, x, y, 'chuteira', 17));
+      numero(m.assistencias, x, y);
     }
     if (m.amarelos > 0) {
-      c.add(this.add.rectangle(0, y, 8, 11, 0xffd600).setStrokeStyle(1.2, 0x0b1026));
-      y += 16;
+      const { x, y } = lugares[k++];
+      c.add(this.add.rectangle(x, y, 8, 11, 0xffd600).setStrokeStyle(1.2, 0x0b1026));
     }
     ficha.marcas = c;
     ficha.add(c);
