@@ -1,0 +1,31 @@
+# Baixa as fotos das lendas que ainda faltam e guarda no repositório (não publica o jogo).
+# GitHub > Actions > Fotos das lendas > Run workflow.
+name: Fotos das lendas
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fotos:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: craques-do-leo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install opencv-python-headless pillow numpy
+      - run: python3 ferramentas/fotos_lendas.py
+      - run: npm ci && npm test
+      - name: Guardar as fotos
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/assets/jogadores src/dados/lendas.js CREDITOS_FOTOS.md
+          git diff --cached --quiet || git commit -m "Fotos das lendas (baixadas pelo GitHub Actions)"
+          git push
