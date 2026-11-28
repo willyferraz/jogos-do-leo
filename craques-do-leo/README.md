@@ -26,8 +26,8 @@ Para pegar a versão nova: pare o jogo, rode `git pull` e depois `npm install` e
 2. **Escalação**: um de cada vez, cada um coloca um craque numa posição do seu campo.
    Dá para **arrastar** a carta até a bolinha, ou **tocar numa bolinha vazia** e depois no craque.
    Ao tocar na bolinha, a lista já mostra os jogadores daquela posição, com foto.
-   A defesa tem abas separadas (LD, ZAG, LE). O meio-campo fica numa aba só, com cores:
-   azul escuro = volante, azul médio = meio-campo, azul claro = meia.
+   Cada posição tem a sua aba (GOL, LD, ZAG, LE, VOL, MC, MEI, PD, PE, ATA), sem barra de rolagem.
+   O meio-campo usa tons de azul: escuro = volante (VOL), médio = meio-campo (MC), claro = meia (MEI).
    São 100 craques dos principais times da Europa. Quem pegou primeiro, levou.
    Errou? Use o botão **Desfazer**.
 3. **Reservas automáticos**: cada time recebe 7 reservas (1 goleiro, 2 de defesa, 2 de meio e

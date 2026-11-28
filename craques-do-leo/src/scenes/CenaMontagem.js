@@ -11,13 +11,15 @@ import { calcularSetores } from '../logica/partida.js';
 import { escolherReservas, mediaDosSetores } from '../logica/reservas.js';
 import { FONTE_FORTE, TEMA, botao, caixa, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
 
-// Abas da lista de craques. O meio-campo fica numa aba só (volantes, meio-campistas e meias).
+// Abas da lista de craques, uma por posição. O meio-campo usa tons de azul (volante escuro, meia claro).
 const ABAS = [
   { id: 'GOL', nome: 'GOL', posicoes: ['GOL'] },
   { id: 'LD', nome: 'LD', posicoes: ['LD'] },
   { id: 'ZAG', nome: 'ZAG', posicoes: ['ZAG'] },
   { id: 'LE', nome: 'LE', posicoes: ['LE'] },
-  { id: 'MEIO', nome: 'MEIO', posicoes: ['VOL', 'MC', 'MEI'] },
+  { id: 'VOL', nome: 'VOL', posicoes: ['VOL'] },
+  { id: 'MC', nome: 'MC', posicoes: ['MC'] },
+  { id: 'MEI', nome: 'MEI', posicoes: ['MEI'] },
   { id: 'PD', nome: 'PD', posicoes: ['PD'] },
   { id: 'PE', nome: 'PE', posicoes: ['PE'] },
   { id: 'ATA', nome: 'ATA', posicoes: ['ATA'] },
@@ -98,8 +100,8 @@ export default class CenaMontagem extends Phaser.Scene {
     this.dica = this.add.text(LISTA_X, 50, '', estilo(15, TEMA.textoSuave, { wordWrap: { width: 470 } }));
     this.camadaFundo.add([this.titulo, this.dica]);
     this.abas = ABAS.map((aba, i) => {
-      const cor = aba.id === 'MEIO' ? corDaPosicao('MC') : corDaPosicao(aba.posicoes[0]);
-      const b = botao(this, LISTA_X + 28 + i * 59, 106, aba.nome, () => this.mudarAba(aba.id), { largura: 56, altura: 30, cor, corTexto: '#ffffff', tamanho: 14 });
+      const cor = corDaPosicao(aba.posicoes[0]);
+      const b = botao(this, LISTA_X + 23 + i * 47.4, 106, aba.nome, () => this.mudarAba(aba.id), { largura: 45, altura: 30, cor, corTexto: '#ffffff', tamanho: 13 });
       this.camadaFundo.add(b);
       return b;
     });
