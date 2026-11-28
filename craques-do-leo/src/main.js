@@ -11,6 +11,7 @@ import CenaJogadores from './scenes/CenaJogadores.js';
 import CenaMontagem from './scenes/CenaMontagem.js';
 import CenaPartida from './scenes/CenaPartida.js';
 import CenaPausa from './scenes/CenaPausa.js';
+import CenaPenaltis from './scenes/CenaPenaltis.js';
 import CenaFim from './scenes/CenaFim.js';
 
 const config = {
@@ -26,7 +27,7 @@ const config = {
   },
   // A primeira cena da lista é a que abre primeiro.
   // A CenaPausa fica depois da CenaPartida para aparecer por cima dela.
-  scene: [CenaTitulo, CenaJogadores, CenaMontagem, CenaPartida, CenaPausa, CenaFim],
+  scene: [CenaTitulo, CenaJogadores, CenaMontagem, CenaPartida, CenaPausa, CenaPenaltis, CenaFim],
 };
 
 // "window.jogo" ajuda a investigar problemas pelo console do navegador (F12).

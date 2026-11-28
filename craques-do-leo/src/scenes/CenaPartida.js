@@ -250,10 +250,13 @@ export default class CenaPartida extends Phaser.Scene {
     this.encerrado = true;
     this.relogio.remove();
     this.textoMinuto.setText('Fim');
-    this.mostrarAviso('Fim de jogo!', '#ffffff');
-    this.adicionarMensagem('Fim de jogo!');
+    const [a, b] = this.partida.placar;
+    const empate = a === b;
+    this.mostrarAviso(empate ? 'Empate! Vai para os pênaltis!' : 'Fim de jogo!', '#ffffff');
+    this.adicionarMensagem(empate ? 'Fim de jogo! Empate: vai para os pênaltis!' : 'Fim de jogo!');
     this.saidaDeBola();
-    this.time.delayedCall(2500, () => this.scene.start('CenaFim', { estado: this.estado, partida: this.partida }));
+    const proxima = empate ? 'CenaPenaltis' : 'CenaFim';
+    this.time.delayedCall(empate ? 3000 : 2500, () => this.scene.start(proxima, { estado: this.estado, partida: this.partida }));
   }
 
   saidaDeBola() {

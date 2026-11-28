@@ -13,9 +13,11 @@ export default class CenaFim extends Phaser.Scene {
 
     const [a, b] = partida.times;
     const [ga, gb] = partida.placar;
-    const vencedor = ga > gb ? a : gb > ga ? b : null;
+    const pen = partida.penaltis;
+    const vencedor = ga > gb ? a : gb > ga ? b : pen ? partida.times[pen.vencedor] : null;
+    const titulo = vencedor ? (pen ? `${vencedor.nome} venceu nos pênaltis!` : `${vencedor.nome} venceu!`) : 'Empate!';
     this.add
-      .text(640, 90, vencedor ? `${vencedor.nome} venceu!` : 'Empate!', estiloForte(72, vencedor ? corHex(vencedor.cor) : '#ffffff'))
+      .text(640, 90, titulo, estiloForte(72, vencedor ? corHex(vencedor.cor) : '#ffffff'))
       .setOrigin(0.5);
     [a, b].forEach((t, i) => {
       const x = i === 0 ? 400 : 880;
@@ -24,6 +26,10 @@ export default class CenaFim extends Phaser.Scene {
     });
     caixa(this, 640, 200, 170, 84, { cor: TEMA.painelEscuro, raio: 20, borda: 0xffffff, bordaAlfa: 0.12 });
     this.add.text(640, 200, `${ga} x ${gb}`, estiloForte(56)).setOrigin(0.5);
+    if (pen) {
+      this.add.text(640, 262, 'Pênaltis', estilo(16, TEMA.textoSuave)).setOrigin(0.5);
+      this.add.text(640, 290, `${pen.placar[0]} x ${pen.placar[1]}`, estiloForte(30)).setOrigin(0.5);
+    }
     if (vencedor) {
       // Confete!
       for (let k = 0; k < 60; k++) {

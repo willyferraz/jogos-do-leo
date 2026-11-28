@@ -224,3 +224,43 @@ test('Vitinha joga de volante quase como de meio-campo; outros meio-campistas pe
   assert.ok(vitinha.forca - forcaNaVaga(vitinha, 'VOL') <= 1);
   assert.ok(pedri.forca - forcaNaVaga(pedri, 'VOL') >= 4);
 });
+
+test('pênaltis: acaba antes quando um time não alcança mais, e ninguém repete antes de todos baterem', async () => {
+  const { DisputaPenaltis } = await import('../src/logica/penaltis.js');
+  const p = new Partida(doisTimes().map(montarParaPartida), rngFixo(3));
+  // Time 0 faz todos, time 1 erra todos.
+  let n = 0;
+  const d = new DisputaPenaltis(p, () => (n++ % 2 === 0 ? 0 : 0.99));
+  let ti = 0;
+  while (d.vencedor == null) {
+    d.cobrar(ti, d.podeBater(ti)[0]);
+    ti = 1 - ti;
+  }
+  assert.equal(d.vencedor, 0);
+  assert.deepEqual(d.placar, [3, 0]); // 3 x 0 com 2 cobranças sobrando: acabou
+  // Rodízio: 11 cobranças sem repetir, depois libera todo mundo de novo.
+  const d2 = new DisputaPenaltis(p, () => 0);
+  const vistos = new Set();
+  for (let k = 0; k < 11; k++) {
+    const j = d2.podeBater(0)[0];
+    assert.ok(!vistos.has(j.id));
+    vistos.add(j.id);
+    d2.times[0].jaBateram.add(j.id);
+  }
+  assert.equal(d2.podeBater(0).length, 11);
+});
+
+test('pênaltis: empate depois de 5 vai para a morte súbita', async () => {
+  const { DisputaPenaltis } = await import('../src/logica/penaltis.js');
+  const p = new Partida(doisTimes().map(montarParaPartida), rngFixo(3));
+  const d = new DisputaPenaltis(p, () => 0); // todo mundo faz
+  for (let k = 0; k < 10; k++) d.cobrar(k % 2, d.podeBater(k % 2)[0]);
+  assert.equal(d.vencedor, null);
+  assert.ok(d.morteSubita);
+  d.rng = () => 0;
+  d.cobrar(0, d.podeBater(0)[0]);
+  assert.equal(d.vencedor, null); // o outro ainda não bateu
+  d.rng = () => 0.99;
+  d.cobrar(1, d.podeBater(1)[0]);
+  assert.equal(d.vencedor, 0);
+});
