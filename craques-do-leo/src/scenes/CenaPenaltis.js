@@ -5,7 +5,6 @@
 import Phaser from 'phaser';
 import { som } from '../som.js';
 import { icone } from '../icones.js';
-import { corDoGoleiro } from '../config.js';
 import { DisputaPenaltis } from '../logica/penaltis.js';
 import { forcaNaVaga } from '../dados/posicoes.js';
 import { TEMA, botao, caixa, clicavel, corHex, corTextoSobre, estilo, estiloForte, fotoJogador, telaHD, textoNome } from '../ui.js';
@@ -252,7 +251,7 @@ export default class CenaPenaltis extends Phaser.Scene {
     const goleiro = noJogo ? noJogo.goleiro : d.goleiro(1 - ti);
     const corGoleiro = noJogo ? noJogo.goleiro.cor : d.times[1 - ti].cor;
     this.textoAviso.setText(`${t.nome}: ${jogador.curto} vai bater...`).setColor(corHex(t.cor));
-    const gk = fotoJogador(this, GOL.x, GOL.y + GOL.h - 40, goleiro.jogador, 30, corDoGoleiro(corGoleiro), 4, corGoleiro);
+    const gk = fotoJogador(this, GOL.x, GOL.y + GOL.h - 40, goleiro.jogador, 30, corGoleiro, 4, corGoleiro);
     const batedor = fotoJogador(this, MARCA.x - 40, MARCA.y + 110, jogador, 34, t.cor, 4, t.cor);
     const bola = icone(this, MARCA.x, MARCA.y - 2, 'bola', 24);
     const extras = [gk, batedor, bola];

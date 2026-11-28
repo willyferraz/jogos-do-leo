@@ -3,7 +3,6 @@
 // ESPAÇO pausa o jogo e abre a tela de substituições.
 import Phaser from 'phaser';
 import { som } from '../som.js';
-import { corDoGoleiro } from '../config.js';
 import { icone } from '../icones.js';
 import { montarParaPartida } from '../logica/escalacao.js';
 import { Partida } from '../logica/partida.js';
@@ -359,7 +358,7 @@ export default class CenaPartida extends Phaser.Scene {
       const naLinha = Math.min(6, lista.length - linha * 6);
       const x = (k % 6 - (naLinha - 1) / 2) * 118;
       const y = -55 + linha * 118;
-      const foto = fotoJogador(this, x, y, e.jogador, 36, e.vaga.pos === 'GOL' ? corDoGoleiro(t.cor) : t.cor, 4);
+      const foto = fotoJogador(this, x, y, e.jogador, 36, t.cor, 4);
       const alvo = this.add.circle(x, y + 14, 50, 0xffffff, 0.001).setInteractive({ useHandCursor: true });
       alvo.on('pointerover', () => foto.setScale(1.12));
       alvo.on('pointerout', () => foto.setScale(1));
@@ -795,7 +794,6 @@ export default class CenaPartida extends Phaser.Scene {
           ficha.foto?.destroy();
           // Bolinha do campo: foto, anel grosso na cor do time e borda preta por fora.
           ficha.foto = fotoJogador(this, 0, 0, e.jogador, 16, t.cor, 6, t.cor, { contorno: true });
-          if (e.vaga.pos === 'GOL') ficha.foto.anel.setStrokeStyle(6, corDoGoleiro(t.cor));
           ficha.addAt(ficha.foto, 0);
           ficha.jogador = e.jogador;
           encaixarNome(ficha.nome, e.jogador.curto, 84);
