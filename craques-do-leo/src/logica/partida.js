@@ -1,7 +1,7 @@
 // O "motor" da partida: decide minuto a minuto o que acontece no jogo.
 // Não desenha nada na tela, só faz as contas. A cena CenaPartida mostra o resultado.
 
-import { FORMACOES, forcaNaVaga } from '../dados/posicoes.js';
+import { FORMACOES, POSICOES, forcaNaVaga } from '../dados/posicoes.js';
 import { aproveitamentoPenalti, chanceDeGolPenalti } from '../dados/penaltis.js';
 import { chanceDeContusao } from '../dados/lesoes.js';
 import { EFEITO_MOTIVACAO, sortearMotivacao } from './motivacao.js';
@@ -13,6 +13,10 @@ export const MAX_TROCAS = 5;
 // Trocas no intervalo (ou antes do jogo começar) não contam como parada.
 export const MAX_PARADAS = 3;
 const MORAL_GOL = 2; // ânimo de quem fez o gol ou deu a assistência
+// Cartões mexem com o ânimo: o amarelado perde 2 na nota até o fim do jogo,
+// e no vermelho os companheiros do mesmo setor do expulso perdem 1 cada.
+export const ABALO_AMARELO = 2;
+export const ABALO_EXPULSAO_SETOR = 1;
 
 const limitar = (v, min, max) => Math.max(min, Math.min(max, v));
 
@@ -86,7 +90,7 @@ export const PERDA_MAXIMA_CANSACO = 0.28;
 export function forcaEfetiva(e) {
   if (!e || !e.jogador || e.expulso) return 0;
   const energia = e.energia ?? 100;
-  const base = forcaNaVaga(e.jogador, e.vaga.pos) + (e.entrosamento ?? 0) + (e.moral ?? 0) + (e.animo ?? 0) + (e.motivacao ?? 0);
+  const base = forcaNaVaga(e.jogador, e.vaga.pos) + (e.entrosamento ?? 0) + (e.moral ?? 0) + (e.animo ?? 0) + (e.motivacao ?? 0) + (e.abaloCartao ?? 0);
   // Cansaço pesa pouco no começo e mais no fim do jogo (curva, não reta).
   const cansaco = (100 - energia) / 100;
   return base * (1 - PERDA_MAXIMA_CANSACO * cansaco * cansaco);
@@ -536,12 +540,22 @@ export class Partida {
       ev.cartao = e.amarelos >= 2 ? 'vermelho' : 'amarelo';
       this.lances.push({ tipo: 'amarelo', time: ti, minuto: this.rotuloMinuto, jogador: e.jogador });
       ev.segundoAmarelo = e.amarelos >= 2;
+      // Pendurado, ele joga com medo de levar o segundo: fica mais desanimado até o fim do jogo.
+      if (!ev.segundoAmarelo) e.abaloCartao = (e.abaloCartao ?? 0) - ABALO_AMARELO;
     }
     if (ev.cartao === 'vermelho') {
       e.expulso = true;
       this.marcar(e.jogador, 'vermelho');
       this.expulsos[ti].push({ jogador: e.jogador, minuto: this.rotuloMinuto });
       this.lances.push({ tipo: 'vermelho', time: ti, minuto: this.rotuloMinuto, jogador: e.jogador });
+      // Quem joga no mesmo setor do expulso tem que cobrir o buraco: cada um perde um pouco.
+      const setor = POSICOES[e.vaga.pos].grupo;
+      ev.setorAbalado = [];
+      for (const o of this.times[ti].campo) {
+        if (o === e || o.expulso || POSICOES[o.vaga.pos].grupo !== setor) continue;
+        o.abaloCartao = (o.abaloCartao ?? 0) - ABALO_EXPULSAO_SETOR;
+        ev.setorAbalado.push(o.jogador);
+      }
       this.atualizarEntrosamento(ti);
     }
     const eventos = [ev];
@@ -614,7 +628,7 @@ export class Partida {
     const campo = this.times[ti].campo;
     if (campo[a].expulso || campo[b].expulso) return { ok: false, msg: 'Jogador expulso não pode mudar de lugar.' };
     if (campo[a].machucado || campo[b].machucado) return { ok: false, msg: 'Jogador machucado precisa sair, não pode mudar de lugar.' };
-    for (const k of ['jogador', 'energia', 'amarelos', 'moral', 'animo', 'humor', 'motivoHumor', 'motivacao']) [campo[a][k], campo[b][k]] = [campo[b][k], campo[a][k]];
+    for (const k of ['jogador', 'energia', 'amarelos', 'moral', 'animo', 'humor', 'motivoHumor', 'motivacao', 'abaloCartao']) [campo[a][k], campo[b][k]] = [campo[b][k], campo[a][k]];
     this.atualizarEntrosamento(ti);
     return { ok: true, msg: `${campo[b].jogador.curto} e ${campo[a].jogador.curto} trocaram de lugar.` };
   }

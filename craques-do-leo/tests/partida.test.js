@@ -416,3 +416,24 @@ test('defesa furada: formações prontas não levam punição; esquemas esquisit
   assert.ok(buracosNaDefesa(semLaterais).total < 0.8);
   assert.ok(perfilDoEsquema(umZagueiro).def < perfilDoEsquema(base).def * 0.8);
 });
+
+test('cartões: amarelo desanima o jogador; vermelho abala o setor do expulso', async () => {
+  const { forcaEfetiva } = await import('../src/logica/partida.js');
+  const p = new Partida(doisTimes().map(montarParaPartida), rngFixo(1));
+  const t = p.times[0];
+  const zag = t.campo.findIndex((e) => e.vaga.pos === 'ZAG');
+  const antes = t.campo.map((e) => forcaEfetiva(e));
+  let r = 0;
+  p.rng = () => [0.5, 0.1, 0.99][r++ % 3]; // quem, amarelo, sem pênalti
+  p.emCampo = () => [{ e: t.campo[zag], idx: zag }];
+  p.falta(0, 1, 80);
+  assert.equal(forcaEfetiva(t.campo[zag]), antes[zag] - 2);
+  r = 0;
+  p.rng = () => [0.5, 0.001, 0.99][r++ % 3]; // quem, vermelho direto, sem pênalti
+  p.falta(0, 1, 80);
+  t.campo.forEach((e, i) => {
+    if (i === zag) return;
+    const mesmoSetor = ['ZAG', 'LE', 'LD'].includes(e.vaga.pos);
+    assert.ok(Math.abs(forcaEfetiva(e) - (antes[i] - (mesmoSetor ? 1 : 0))) < 1e-9, e.vaga.pos);
+  });
+});

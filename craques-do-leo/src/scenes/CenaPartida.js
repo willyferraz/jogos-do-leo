@@ -314,11 +314,12 @@ export default class CenaPartida extends Phaser.Scene {
     const p = this.partida;
     const nomeTime = p.times[falta.time].nome;
     if (falta.cartao === 'amarelo') {
-      this.adicionarMensagem(`🟨 Cartão amarelo para ${falta.jogador.curto} (${nomeTime}).`);
+      this.adicionarMensagem(`🟨 Cartão amarelo para ${falta.jogador.curto} (${nomeTime}). Ficou desanimado, com medo do segundo.`);
       this.mostrarCartao(0xffeb3b, falta.jogador, falta.time, 'Cartão amarelo');
       this.atualizarFichas();
     } else if (falta.cartao === 'vermelho') {
       this.adicionarMensagem(`🟥 ${falta.jogador.curto} (${nomeTime}) foi expulso${falta.segundoAmarelo ? ' com o segundo amarelo' : ''}!`);
+      if (falta.setorAbalado?.length) this.adicionarMensagem(`😟 Sem ele, ${falta.setorAbalado.map((j) => j.curto).join(', ')} têm que correr por dois.`);
       this.mostrarCartao(0xe53935, falta.jogador, falta.time, 'Expulso!');
       this.depois(700, () => {
         this.atualizarFichas();
