@@ -175,9 +175,9 @@ test('entrosamento: compatriotas perto ganham bônus', () => {
 
 test('entrosamento: companheiros de clube por 2 temporadas, e só entre setores vizinhos', () => {
   const j = (n) => JOGADOR_POR_ID[id(n)];
-  assert.equal(motivoEntrosamento(j('Messi'), j('De Jong')), 'clube'); // Barcelona 2019-2021
-  assert.equal(motivoEntrosamento(j('Messi'), j('Pedri')), null); // só 1 temporada juntos
-  assert.equal(motivoEntrosamento(j('Saka'), j('Rice')), 'ambos');
+  assert.equal(motivoEntrosamento(j('Messi'), j('De Jong')), 'verde'); // Barcelona 2019/20 e 2020/21
+  assert.equal(motivoEntrosamento(j('Messi'), j('Pedri')), 'amarelo'); // só 1 temporada juntos
+  assert.equal(motivoEntrosamento(j('Saka'), j('Rice')), 'verde');
   assert.ok(setoresSeEntendem('GOL', 'ZAG'));
   assert.ok(setoresSeEntendem('LE', 'MC'));
   assert.ok(!setoresSeEntendem('ZAG', 'ATA'));

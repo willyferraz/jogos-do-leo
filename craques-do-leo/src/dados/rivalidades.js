@@ -62,7 +62,9 @@ export function reacaoAoGol(rival) {
 // Entrosado = mesma seleção OU jogaram juntos no mesmo clube por pelo menos 2 temporadas.
 // Só vale entre setores que jogam perto, pela vaga onde cada um está jogando:
 // goleiro com defesa; defesa com defesa e meio; meio com todo mundo menos o goleiro; ataque com meio e ataque.
-export const BONUS_ENTROSAMENTO = 2;
+// Linha verde (+2): mesma seleção, ou 2 temporadas completas (ou mais) juntos no mesmo clube.
+// Linha amarela (+1): 1 temporada completa juntos no mesmo clube.
+export const BONUS_ENTROSAMENTO = { verde: 2, amarelo: 1 };
 export const MAX_ENTROSAMENTO = 4;
 export const TEMPORADAS_JUNTOS = 2;
 const SETORES_LIGADOS = new Set(['GOL-DEF', 'DEF-DEF', 'DEF-MEI', 'MEI-MEI', 'MEI-ATA', 'ATA-ATA']);
@@ -73,13 +75,12 @@ export function setoresSeEntendem(posA, posB) {
   return SETORES_LIGADOS.has(`${a}-${b}`) || SETORES_LIGADOS.has(`${b}-${a}`);
 }
 
-// Por que dois jogadores se entendem: 'selecao', 'clube', 'ambos' ou null.
+// Tipo de entrosamento entre dois jogadores: 'verde', 'amarelo' ou null.
 export function motivoEntrosamento(a, b) {
-  const selecao = a.pais === b.pais;
-  const clube = temporadasJuntos(a.id, b.id) >= TEMPORADAS_JUNTOS;
-  if (selecao && clube) return 'ambos';
-  if (selecao) return 'selecao';
-  if (clube) return 'clube';
+  if (a.pais === b.pais) return 'verde';
+  const juntos = temporadasJuntos(a.id, b.id);
+  if (juntos >= TEMPORADAS_JUNTOS) return 'verde';
+  if (juntos >= 1) return 'amarelo';
   return null;
 }
 
@@ -96,8 +97,8 @@ export function calcularEntrosamento(campo) {
       const motivo = motivoEntrosamento(a.jogador, b.jogador);
       if (!motivo) continue;
       pares.push([i, j, motivo]);
-      bonus[i] = Math.min(MAX_ENTROSAMENTO, bonus[i] + BONUS_ENTROSAMENTO);
-      bonus[j] = Math.min(MAX_ENTROSAMENTO, bonus[j] + BONUS_ENTROSAMENTO);
+      bonus[i] = Math.min(MAX_ENTROSAMENTO, bonus[i] + BONUS_ENTROSAMENTO[motivo]);
+      bonus[j] = Math.min(MAX_ENTROSAMENTO, bonus[j] + BONUS_ENTROSAMENTO[motivo]);
     }
   }
   return { bonus, pares };

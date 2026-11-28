@@ -1,6 +1,6 @@
 // Por onde cada craque jogou: [clube, primeira temporada, última temporada].
 // A temporada é marcada pelo ano em que começou (2023 = temporada 2023/24).
-// Serve para o entrosamento: quem jogou junto no mesmo clube por pelo menos 2 temporadas se entende melhor.
+// Serve para o entrosamento: 2 temporadas completas juntos no mesmo clube = linha verde (+2); 1 temporada = linha amarela (+1).
 // Empréstimos contam no clube onde o jogador estava jogando.
 export const CARREIRAS = {
   1: [['Genk', 2009, 2010], ['Atlético de Madrid', 2011, 2013], ['Chelsea', 2014, 2017], ['Real Madrid', 2018, 2025]],
@@ -106,15 +106,23 @@ export const CARREIRAS = {
 };
 
 // Quantas temporadas dois jogadores passaram juntos no mesmo clube.
+// Temporadas COMPLETAS de um jogador em cada clube: "clube|ano".
+// Se no mesmo ano ele aparece em dois clubes, foi uma troca no meio da temporada, e aquele ano não conta como completo.
+function temporadasCompletas(id) {
+  const vezes = {};
+  const lista = CARREIRAS[id] ?? [];
+  for (const [, ini, fim] of lista) for (let a = ini; a <= fim; a++) vezes[a] = (vezes[a] ?? 0) + 1;
+  const completas = new Set();
+  for (const [clube, ini, fim] of lista) for (let a = ini; a <= fim; a++) if (vezes[a] === 1) completas.add(`${clube}|${a}`);
+  return completas;
+}
+
+// Quantas temporadas completas os dois passaram juntos no mesmo clube.
 export function temporadasJuntos(idA, idB) {
-  const anos = new Set();
-  for (const [clubeA, iniA, fimA] of CARREIRAS[idA] ?? []) {
-    for (const [clubeB, iniB, fimB] of CARREIRAS[idB] ?? []) {
-      if (clubeA !== clubeB) continue;
-      for (let a = Math.max(iniA, iniB); a <= Math.min(fimA, fimB); a++) anos.add(a);
-    }
-  }
-  return anos.size;
+  const a = temporadasCompletas(idA);
+  let n = 0;
+  for (const t of temporadasCompletas(idB)) if (a.has(t)) n++;
+  return n;
 }
 
 // Clube onde jogaram juntos por mais tempo (para mostrar na tela).

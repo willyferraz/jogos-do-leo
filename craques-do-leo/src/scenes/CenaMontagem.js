@@ -400,7 +400,7 @@ export default class CenaMontagem extends Phaser.Scene {
       this.camadaCampos.add(this.add.rectangle(x + 6, y, 12, 12, tt.cor).setStrokeStyle(1, 0xffffff, 0.6));
       this.camadaCampos.add(textoNome(this, x + 18, y, tt.nome, 80, estiloForte(16, corHex(tt.cor))).setOrigin(0, 0.5));
       const ge = this.add.graphics();
-      linhaEntrosamento(ge, x + 102, y, x + 124, y, 'selecao', 4);
+      linhaEntrosamento(ge, x + 102, y, x + 124, y, 'verde', 4);
       this.camadaCampos.add(ge);
       this.camadaCampos.add(this.add.text(x + 128, y, String(n), estiloForte(16, n ? '#69f0ae' : TEMA.textoSuave)).setOrigin(0, 0.5));
     });
@@ -425,7 +425,7 @@ export default class CenaMontagem extends Phaser.Scene {
       this.camadaCampos.add(g);
     });
     this.camadaCampos.add(
-      this.add.text(940, 564, 'Tracejado: entrosamento (+2). Verde = mesma\nseleção, amarelo = jogaram juntos num clube.\nNota: verde = posição certa, amarelo =\nparecida, vermelho = longe.', estilo(12, TEMA.textoSuave, { lineSpacing: 2 })),
+      this.add.text(940, 564, 'Tracejado verde (+2): mesma seleção ou 2 anos\njuntos num clube. Amarelo (+1): 1 ano juntos.\nNota: verde = posição certa, amarelo =\nparecida, vermelho = longe.', estilo(12, TEMA.textoSuave, { lineSpacing: 2 })),
     );
   }
 

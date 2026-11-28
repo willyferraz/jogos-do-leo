@@ -151,7 +151,7 @@ export function clicavel(img) {
 }
 
 // Cores das linhas de entrosamento.
-export const COR_ENTROSAMENTO = { selecao: 0x69f0ae, clube: 0xffd43b };
+export const COR_ENTROSAMENTO = { verde: 0x69f0ae, amarelo: 0xffd43b };
 
 // Linha tracejada de entrosamento entre dois jogadores.
 // "ambos" (mesma seleção e mesmo clube) alterna verde e amarelo.
@@ -165,7 +165,7 @@ export function linhaEntrosamento(g, x1, y1, x2, y2, motivo, espessura = 4, alfa
   let k = 0;
   for (let d = 0; d < dist; d += traco + vao, k++) {
     const fim = Math.min(dist, d + traco);
-    const cor = motivo === 'ambos' ? (k % 2 ? COR_ENTROSAMENTO.clube : COR_ENTROSAMENTO.selecao) : COR_ENTROSAMENTO[motivo];
+    const cor = COR_ENTROSAMENTO[motivo];
     g.lineStyle(espessura, cor, alfa);
     g.lineBetween(x1 + ux * d, y1 + uy * d, x1 + ux * fim, y1 + uy * fim);
   }

@@ -47,11 +47,21 @@ Para pegar a versão nova: pare o jogo, rode `git pull` e depois `npm install` e
   (verde = posição certa, amarelo = parecida, laranja e vermelho = longe). Posições
   parecidas perdem pouco (meio-campista de volante perde 6%); muito diferentes perdem
   bastante (centroavante na lateral perde 40%). A tabela completa está em `src/dados/posicoes.js`.
-- **Entrosamento**: jogadores da **mesma seleção**, ou que **jogaram juntos num clube por pelo menos
-  2 temporadas**, ganham **+2** cada (até +4). Só vale entre setores vizinhos: goleiro com defesa,
+- **Entrosamento** (tracejado entre os dois no campo):
+  - **linha verde (+2 cada)**: jogadores da **mesma seleção**, ou que jogaram juntos no mesmo clube
+    por **2 temporadas completas ou mais**;
+  - **linha amarela (+1 cada)**: jogaram juntos no mesmo clube por **1 temporada completa**.
+  Cada jogador ganha no máximo +4. Só vale entre setores vizinhos: goleiro com defesa,
   defesa com defesa e meio, meio com todos (menos o goleiro), ataque com meio e ataque.
-  Um **tracejado** liga os dois no campo: verde = mesma seleção, amarelo = mesmo clube.
-  Os clubes de cada craque estão em `src/dados/carreiras.js`.
+- **Como manter as carreiras (refazer sempre que entrar um craque novo)**: em
+  `src/dados/carreiras.js` cada craque tem a lista `[clube, primeira temporada, última temporada]`
+  (a temporada é o ano em que começa: 2023 = 2023/24). Ao adicionar um jogador:
+  1. pesquise a carreira dele (Wikipédia ou Transfermarkt) e escreva todos os clubes, com empréstimos
+     no clube onde ele jogou de fato;
+  2. se ele trocou de clube no meio de uma temporada, coloque aquele ano nos dois clubes: o jogo
+     entende que naquele ano ele não completou a temporada em nenhum dos dois;
+  3. confira também a carreira dos craques que jogaram com ele, e atualize quem mudou de clube;
+  4. rode `npm test`. O jogo calcula sozinho os pares verdes e amarelos a partir dessa tabela.
 - **Cansaço**: todo mundo cansa durante o jogo e corre menos. Um reserva entra descansado.
 - **Rivalidades**: quando um jogador faz gol, os rivais dele no outro time reagem.
   Goleiros e defensores ficam **abalados** (-5) e meias e atacantes ficam **motivados** (+4)
