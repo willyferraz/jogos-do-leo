@@ -350,24 +350,46 @@ export default class CenaMontagem extends Phaser.Scene {
     const y0 = 395;
     this.camadaCampos.add(caixa(this, 1098, 502, 330, 262, { cor: TEMA.painel, raio: 18, borda: 0xffffff, bordaAlfa: 0.07 }));
     this.camadaCampos.add(this.add.text(1098, y0, 'Força dos times', estiloForte(20)).setOrigin(0.5));
-    this.estado.times.forEach((tt, k) => {
+    // Calcula a força de cada setor dos dois times.
+    const dados = this.estado.times.map((tt) => {
       const cp = FORMACOES[tt.formacao].map((vaga, i) => ({ jogador: JOGADOR_POR_ID[tt.titulares[i]], vaga }));
       const ent = calcularEntrosamento(cp);
       cp.forEach((e, i) => (e.entrosamento = ent.bonus[i]));
-      const s = calcularSetores(cp);
-      const y = y0 + 34 + k * 62;
-      this.camadaCampos.add(this.add.text(940, y, tt.nome, estiloForte(18, corHex(tt.cor))));
-      this.camadaCampos.add(this.add.text(940, y + 26, `Def ${Math.round(s.def)}   Meio ${Math.round(s.meio)}   Ata ${Math.round(s.ata)}`, estilo(16)));
-      // Quantos entrosamentos cada time já tem.
-      const n = ent.pares.length;
-      const xe = 1250;
+      return { tt, s: calcularSetores(cp), n: ent.pares.length };
+    });
+    // Nome de cada time e quantos entrosamentos ele já tem.
+    dados.forEach(({ tt, n }, k) => {
+      const x = k === 0 ? 945 : 1105;
+      const y = y0 + 30;
+      this.camadaCampos.add(this.add.rectangle(x + 6, y, 12, 12, tt.cor).setStrokeStyle(1, 0xffffff, 0.6));
+      this.camadaCampos.add(textoNome(this, x + 18, y, tt.nome, 80, estiloForte(16, corHex(tt.cor))).setOrigin(0, 0.5));
       const ge = this.add.graphics();
-      linhaEntrosamento(ge, xe - 70, y + 13, xe - 44, y + 13, 'selecao', 4);
+      linhaEntrosamento(ge, x + 102, y, x + 124, y, 'selecao', 4);
       this.camadaCampos.add(ge);
-      this.camadaCampos.add(this.add.text(xe, y + 13, String(n), estiloForte(20, n ? '#69f0ae' : TEMA.textoSuave)).setOrigin(1, 0.5));
+      this.camadaCampos.add(this.add.text(x + 128, y, String(n), estiloForte(16, n ? '#69f0ae' : TEMA.textoSuave)).setOrigin(0, 0.5));
+    });
+    // Barras de 0 a 100 de cada setor, um time em cima do outro.
+    const xBarra = 1000;
+    const larg = 210;
+    [
+      ['Def', 'def'],
+      ['Meio', 'meio'],
+      ['Ata', 'ata'],
+    ].forEach(([rotulo, chave], r) => {
+      const y = y0 + 66 + r * 44;
+      this.camadaCampos.add(this.add.text(945, y, rotulo, estiloForte(16)).setOrigin(0, 0.5));
+      const g = this.add.graphics();
+      dados.forEach(({ tt, s }, k) => {
+        const v = Math.max(0, Math.min(100, Math.round(s[chave])));
+        const yb = y - 10 + k * 14;
+        g.fillStyle(0xffffff, 0.08).fillRoundedRect(xBarra, yb, larg, 11, 5);
+        if (v > 0) g.fillStyle(tt.cor, 1).fillRoundedRect(xBarra, yb, Math.max(10, (larg * v) / 100), 11, 5);
+        this.camadaCampos.add(this.add.text(1254, yb + 5.5, String(v), estiloForte(14, corHex(tt.cor))).setOrigin(1, 0.5));
+      });
+      this.camadaCampos.add(g);
     });
     this.camadaCampos.add(
-      this.add.text(940, 538, 'Tracejado: entrosamento (+2).\nVerde = mesma seleção, amarelo =\njogaram juntos num clube.\nNota: verde = posição certa,\namarelo = parecida, vermelho = longe.', estilo(13, TEMA.textoSuave, { lineSpacing: 3 })),
+      this.add.text(940, 572, 'Tracejado: entrosamento (+2). Verde = mesma\nseleção, amarelo = jogaram juntos num clube.\nNota: verde = posição certa, amarelo =\nparecida, vermelho = longe.', estilo(12, TEMA.textoSuave, { lineSpacing: 2 })),
     );
   }
 
