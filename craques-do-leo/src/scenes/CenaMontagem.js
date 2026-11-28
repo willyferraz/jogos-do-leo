@@ -5,9 +5,9 @@
 // 3) quando os 22 titulares estão no lugar, os reservas são escolhidos automaticamente.
 import Phaser from 'phaser';
 import { som } from '../som.js';
-import { JOGADORES, JOGADOR_POR_ID } from '../dados/jogadores.js';
+import { ERAS, JOGADOR_POR_ID, jogadoresDaEra } from '../dados/jogadores.js';
 import { FORMACOES, LIMITES, POSICOES, REGIOES, AREA_LIVRE, contarPosicoes, corDaPosicao, esquemaValido, nomeDoEsquema, posicaoDaRegiao, vagasDoTime, fatorDoJogador, forcaNaVaga } from '../dados/posicoes.js';
-import { BONUS_ENTROSAMENTO, calcularEntrosamento } from '../dados/rivalidades.js';
+import { BONUS_ENTROSAMENTO, calcularEntrosamento, mesmaEpocaNaSelecao } from '../dados/rivalidades.js';
 import { historicoJuntos, nomeTemporada } from '../dados/carreiras.js';
 import { nomePais } from '../dados/paises.js';
 import { calcularSetores, perfilDoEsquema } from '../logica/partida.js';
@@ -499,7 +499,7 @@ export default class CenaMontagem extends Phaser.Scene {
       times.forEach((t, ti) => {
         if (t.titulares[k] != null) return;
         const pos = vagasDoTime(t)[k].pos;
-        const livres = JOGADORES.filter((j) => !usados.has(j.id));
+        const livres = jogadoresDaEra(t.era).filter((j) => !usados.has(j.id));
         const j = sortear(livres.filter((x) => x.pos === pos)) ?? sortear(livres);
         usados.add(j.id);
         t.titulares[k] = j.id;
@@ -559,7 +559,8 @@ export default class CenaMontagem extends Phaser.Scene {
       this.titulo.setText('Titulares escolhidos!').setColor('#ffffff');
       this.dica.setText('');
     } else {
-      this.titulo.setText(`Vez de ${this.timeDaVez.nome}`).setColor(corHex(this.timeDaVez.cor));
+      const era = ERAS[this.timeDaVez.era] ?? ERAS.atuais;
+      this.titulo.setText(`Vez de ${this.timeDaVez.nome} ${era.icone}`).setColor(corHex(this.timeDaVez.cor));
       this.dica.setText(
         this.vagaParaTirar != null
           ? 'Toque de novo no craque (ou no X) para tirar ele do campo.'
@@ -584,7 +585,7 @@ export default class CenaMontagem extends Phaser.Scene {
     this.camadaCartas.removeAll(true);
     this.abas?.forEach((aba, i) => aba.setAlpha(ABAS[i].id === this.aba ? 1 : 0.45));
     const posicoes = ABAS.find((a) => a.id === this.aba).posicoes;
-    const lista = JOGADORES.filter((j) => posicoes.includes(j.pos)).sort((a, b) => a.curto.localeCompare(b.curto, 'pt')); // ordem alfabética: a nota não entrega quem é o melhor
+    const lista = jogadoresDaEra(this.timeDaVez.era).filter((j) => posicoes.includes(j.pos)).sort((a, b) => a.curto.localeCompare(b.curto, 'pt')); // ordem alfabética: a nota não entrega quem é o melhor
     lista.forEach((j, k) => {
       const x = LISTA_X + (k % COLUNAS) * (CARTA_L + 6) + CARTA_L / 2;
       const y = LISTA_Y + Math.floor(k / COLUNAS) * (CARTA_A + 7) + CARTA_A / 2;
@@ -821,7 +822,11 @@ export default class CenaMontagem extends Phaser.Scene {
   mostrarDica(ja, jb, motivo, pa, pb) {
     this.esconderDica();
     const itens = [];
-    if (ja.pais === jb.pais) itens.push({ icone: '🌎', texto: `Jogam juntos pela seleção: ${nomePais(ja.pais)}` });
+    if (ja.pais === jb.pais && mesmaEpocaNaSelecao(ja, jb)) {
+      // Lendas: mostra os anos em que estiveram juntos na seleção.
+      const anos = ja.selecao && jb.selecao ? ` (${Math.max(ja.selecao[0], jb.selecao[0])} a ${Math.min(ja.selecao[1], jb.selecao[1])})` : '';
+      itens.push({ icone: '🌎', texto: `${ja.lenda ? 'Jogaram' : 'Jogam'} juntos pela seleção: ${nomePais(ja.pais)}${anos}` });
+    }
     for (const h of historicoJuntos(ja.id, jb.id)) {
       const quando = h.periodos.map(([i, f]) => (i === f ? nomeTemporada(i) : `${nomeTemporada(i)} a ${nomeTemporada(f)}`)).join(', ');
       itens.push({ icone: '👕', texto: `${h.clube}: ${quando} (${h.total} ${h.total === 1 ? 'temporada' : 'temporadas'})` });

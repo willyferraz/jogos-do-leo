@@ -44,7 +44,7 @@ export const APROVEITAMENTO_PENALTI = {
 const MEDIA_DA_POSICAO = { GOL: 60, ZAG: 70, LD: 72, LE: 72, VOL: 74, MC: 74, MEI: 76, PD: 76, PE: 76, ATA: 77 };
 
 export function aproveitamentoPenalti(jogador) {
-  return APROVEITAMENTO_PENALTI[jogador.id] ?? MEDIA_DA_POSICAO[jogador.pos] ?? 74;
+  return APROVEITAMENTO_PENALTI[jogador.id] ?? jogador.penalti ?? MEDIA_DA_POSICAO[jogador.pos] ?? 74;
 }
 
 // Chance de gol numa cobrança: o aproveitamento do batedor, um pouco menor contra goleiro muito bom.

@@ -8,6 +8,8 @@
 // Posições: GOL goleiro, ZAG zagueiro, LD lateral direito, LE lateral esquerdo,
 // VOL volante, MC meio-campo, MEI meia, PD ponta direita, PE ponta esquerda, ATA atacante.
 
+import { LENDAS } from './lendas.js';
+
 export const JOGADORES = [
   // Goleiros
   { id: 1, nome: 'Thibaut Courtois', curto: 'Courtois', clube: 'Real Madrid', pais: 'BEL', pos: 'GOL', forca: 89, temperamento: 'orientacao', foto: true },
@@ -251,4 +253,14 @@ export const JOGADORES = [
   { id: 210, nome: 'Mikel Oyarzabal', curto: 'Oyarzabal', clube: 'Real Sociedad', pais: 'ESP', pos: 'ATA', forca: 81, temperamento: 'incentivo', foto: true },
 ];
 
-export const JOGADOR_POR_ID = Object.fromEntries(JOGADORES.map((j) => [j.id, j]));
+// As duas épocas: cada time escolhe se joga com os Atuais ou com as Lendas (1991 a 2020).
+export { LENDAS };
+export const ERAS = {
+  atuais: { nome: 'Atuais', icone: '⭐', jogadores: JOGADORES },
+  lendas: { nome: 'Legends', icone: '🏆', jogadores: LENDAS },
+};
+export const jogadoresDaEra = (era) => (ERAS[era] ?? ERAS.atuais).jogadores;
+export const eraDoJogador = (j) => (j.lenda ? 'lendas' : 'atuais');
+export const TODOS_JOGADORES = [...JOGADORES, ...LENDAS];
+
+export const JOGADOR_POR_ID = Object.fromEntries(TODOS_JOGADORES.map((j) => [j.id, j]));

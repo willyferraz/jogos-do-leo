@@ -6,7 +6,7 @@
 // se o setor acabou, um jogador de um setor vizinho; depois qualquer um que sobrou.
 // Só se acabarem todos os craques entra um garoto da base (na prática não acontece).
 
-import { JOGADORES } from '../dados/jogadores.js';
+import { jogadoresDaEra } from '../dados/jogadores.js';
 import { POSICOES, forcaNaVaga, vagasDoTime } from '../dados/posicoes.js';
 
 export const COTA_RESERVAS = { GOL: 1, DEF: 2, MEI: 2, ATA: 2 };
@@ -27,8 +27,8 @@ export function mediaDosSetores(time, porId) {
 
 const VIZINHOS = { GOL: [], DEF: ['MEI'], MEI: ['DEF', 'ATA'], ATA: ['MEI'] };
 
-function escolherUm(grupo, media, usados) {
-  const livres = JOGADORES.filter((j) => !usados.has(j.id));
+function escolherUm(grupo, media, usados, era) {
+  const livres = jogadoresDaEra(era).filter((j) => !usados.has(j.id));
   const doGrupo = (g) => livres.filter((j) => POSICOES[j.pos].grupo === g);
   const melhorAbaixo = (lista) => lista.filter((j) => j.forca < media).sort((a, b) => b.forca - a.forca)[0];
   const maisFraco = (lista) => [...lista].sort((a, b) => a.forca - b.forca)[0];
@@ -50,7 +50,7 @@ export function escolherReservas(times, porId) {
       // Alterna quem escolhe primeiro, para ser justo.
       for (const ti of (k + gi) % 2 === 0 ? [0, 1] : [1, 0]) {
         const media = medias[ti][grupo] ?? 80;
-        const candidato = escolherUm(grupo, media, usados);
+        const candidato = escolherUm(grupo, media, usados, times[ti].era); // reservas da mesma época do time
         if (candidato) {
           usados.add(candidato.id);
           reservas[ti].push(candidato);
@@ -58,7 +58,7 @@ export function escolherReservas(times, porId) {
           base++;
           const pos = POSICAO_DA_BASE[grupo];
           reservas[ti].push({
-            id: 1000 + base,
+            id: 9000 + base,
             nome: `Juninho ${base}`,
             curto: `Juninho ${base}`,
             clube: 'Categoria de base',

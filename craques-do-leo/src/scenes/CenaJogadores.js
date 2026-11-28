@@ -1,13 +1,16 @@
-// "Quem vai jogar?": cada time escolhe o nome do dono e a cor.
+// "Quem vai jogar?": cada time escolhe o nome do dono, a época dos craques (Atuais ou Legends) e a cor.
 // Se um time escolhe uma cor, o outro não pode usar nenhuma cor da mesma família.
 import Phaser from 'phaser';
 import { som } from '../som.js';
 import { FAMILIAS_DE_CORES, TAMANHO_MAXIMO_NOME, familiaDaCor } from '../config.js';
 import { jogadoresPadrao, novoEstado } from '../estado.js';
+import { ERAS } from '../dados/jogadores.js';
 import { icone } from '../icones.js';
 import { TEMA, botao, caixa, clicavel, corTextoSobre, estilo, estiloForte, telaHD, textoQueCabe } from '../ui.js';
 
 const TAMANHO = 44;
+// Lembra a época escolhida por cada time enquanto o jogo estiver aberto (para a próxima partida).
+const ultimasEras = ['atuais', 'atuais'];
 
 export default class CenaJogadores extends Phaser.Scene {
   constructor() {
@@ -17,10 +20,10 @@ export default class CenaJogadores extends Phaser.Scene {
   create() {
     som.tocarTrilha('musica');
     telaHD(this);
-    this.jogadores = jogadoresPadrao();
+    this.jogadores = jogadoresPadrao().map((j, ti) => ({ ...j, era: ultimasEras[ti] }));
     this.editando = null; // qual time está escrevendo o nome
     this.add.text(640, 40, 'Quem vai jogar?', estiloForte(44)).setOrigin(0.5);
-    this.add.text(640, 84, 'Toque no nome para mudar e escolha a cor do time.', estilo(18, TEMA.textoSuave)).setOrigin(0.5);
+    this.add.text(640, 84, 'Toque no nome para mudar, escolha os craques e a cor do time.', estilo(18, TEMA.textoSuave)).setOrigin(0.5);
     [330, 950].forEach((x) => caixa(this, x, 375, 590, 510, { cor: TEMA.painel, raio: 24, borda: 0xffffff, bordaAlfa: 0.07 }));
     this.camada = this.add.container(0, 0);
     this.criarCaixaDeTexto();
@@ -81,6 +84,12 @@ export default class CenaJogadores extends Phaser.Scene {
     this.desenhar();
   }
 
+  escolherEra(ti, era) {
+    this.jogadores[ti].era = era;
+    ultimasEras[ti] = era;
+    this.desenhar();
+  }
+
   escolherCor(ti, cor) {
     const outra = this.jogadores[1 - ti].cor;
     if (familiaDaCor(cor) === familiaDaCor(outra)) return;
@@ -116,8 +125,24 @@ export default class CenaJogadores extends Phaser.Scene {
           .text(x0 + 300, 254, escrevendo ? 'Escreva o nome e aperte Enter' : 'Toque no nome para mudar', estilo(13, TEMA.textoSuave))
           .setOrigin(0.5),
       );
+      // Época dos craques: Atuais ou Legends (cada time escolhe a sua).
+      Object.entries(ERAS).forEach(([id, era], k) => {
+        const bx = x0 + 190 + k * 220;
+        const escolhida = (j.era ?? 'atuais') === id;
+        const b = caixa(this, bx, 300, 200, 48, {
+          cor: escolhida ? 0xffd54f : 0x2a3563,
+          raio: 24,
+          brilho: escolhida ? 0.25 : 0,
+          borda: escolhida ? 0xffffff : 0xffffff,
+          bordaAlfa: escolhida ? 1 : 0.15,
+          larguraBorda: escolhida ? 3 : 2,
+        });
+        clicavel(b).on('pointerdown', () => this.escolherEra(ti, id));
+        this.camada.add(b);
+        this.camada.add(this.add.text(bx, 300, `${era.icone} ${era.nome}`, estiloForte(22, escolhida ? '#1d2b53' : '#8f9cc8')).setOrigin(0.5));
+      });
       FAMILIAS_DE_CORES.forEach((familia, f) => {
-        const y = 318 + f * 38;
+        const y = 356 + f * 34;
         const bloqueada = f === familiaOutro;
         this.camada.add(this.add.text(x0 + 40, y, familia.nome, estilo(15, bloqueada ? '#4a5785' : '#ffffff')).setOrigin(0, 0.5));
         familia.cores.forEach((cor, k) => {
@@ -143,7 +168,7 @@ export default class CenaJogadores extends Phaser.Scene {
 
   pronto() {
     this.pararDeEscrever();
-    const jogadores = this.jogadores.map((j) => ({ nome: j.nome.trim(), cor: j.cor }));
+    const jogadores = this.jogadores.map((j) => ({ nome: j.nome.trim(), cor: j.cor, era: j.era ?? 'atuais' }));
     if (jogadores.some((j) => !j.nome)) return;
     this.scene.start('CenaMontagem', { estado: novoEstado(jogadores) });
   }

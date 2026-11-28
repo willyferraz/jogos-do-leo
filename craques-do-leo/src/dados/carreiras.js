@@ -2,6 +2,8 @@
 // A temporada é marcada pelo ano em que começou (2023 = temporada 2023/24).
 // Serve para o entrosamento: 5+ temporadas completas juntos no mesmo clube = linha roxa (+4); 3 ou 4 = verde (+2); 1 ou 2 = laranja (+1).
 // Empréstimos contam no clube onde o jogador estava jogando.
+import { LENDAS } from './lendas.js';
+
 export const CARREIRAS = {
   1: [['Genk', 2009, 2010], ['Atlético de Madrid', 2011, 2013], ['Chelsea', 2014, 2017], ['Real Madrid', 2018, 2025]],
   2: [['Internacional', 2013, 2015], ['Roma', 2016, 2017], ['Liverpool', 2018, 2025]],
@@ -215,6 +217,9 @@ export const CARREIRAS = {
   209: [['Midtjylland', 2017, 2017], ['Crystal Palace', 2017, 2017], ['Gent', 2018, 2018], ['Trabzonspor', 2019, 2019], ['RB Leipzig', 2020, 2020], ['Real Sociedad', 2021, 2022], ['Villarreal', 2023, 2023], ['Atlético de Madrid', 2024, 2025]],
   210: [['Real Sociedad', 2015, 2025]],
 };
+
+// As lendas trazem a própria carreira (lendas.js).
+for (const l of LENDAS) CARREIRAS[l.id] = l.carreira;
 
 // Quantas temporadas dois jogadores passaram juntos no mesmo clube.
 // Temporadas COMPLETAS de um jogador em cada clube: "clube|ano".

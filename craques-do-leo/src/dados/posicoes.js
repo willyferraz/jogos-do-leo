@@ -64,7 +64,7 @@ export const POSICOES_EXTRAS = {
 
 // Fator de um jogador numa posição, levando em conta as exceções.
 export function fatorDoJogador(jogador, pos) {
-  const extra = POSICOES_EXTRAS[jogador.id]?.[pos];
+  const extra = (POSICOES_EXTRAS[jogador.id] ?? jogador.extra)?.[pos];
   return Math.max(fatorPosicao(jogador.pos, pos), extra ?? 0);
 }
 

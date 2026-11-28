@@ -155,7 +155,7 @@ const BAIXO = [
 ];
 
 export const HISTORICO_LESAO = Object.fromEntries([...ALTO.map((id) => [id, 'alto']), ...BAIXO.map((id) => [id, 'baixo'])]);
-export const historicoLesao = (jogador) => HISTORICO_LESAO[jogador.id] ?? 'medio';
+export const historicoLesao = (jogador) => HISTORICO_LESAO[jogador.id] ?? jogador.lesao ?? 'medio';
 
 // Quanto o histórico multiplica a chance de se machucar.
 export const PROPENSAO = { alto: 2.4, medio: 1, baixo: 0.45 };

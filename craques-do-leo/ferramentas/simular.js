@@ -2,7 +2,7 @@
 // para conferir se nenhuma estratégia fica imbatível e se jogar bem compensa um time um pouco mais fraco.
 // Uso: node ferramentas/simular.js [partidas por confronto]
 import { pathToFileURL } from 'node:url';
-import { JOGADORES, JOGADOR_POR_ID } from '../src/dados/jogadores.js';
+import { JOGADOR_POR_ID, jogadoresDaEra } from '../src/dados/jogadores.js';
 import { FORMACOES, POSICOES, forcaNaVaga, vagasDoTime } from '../src/dados/posicoes.js';
 import { Partida, MAX_TROCAS, calcularSetores, forcaEfetiva } from '../src/logica/partida.js';
 import { montarParaPartida } from '../src/logica/escalacao.js';
@@ -17,16 +17,18 @@ const sorteio = (arr) => arr[Math.floor(rng() * arr.length)];
 const FORMS = Object.keys(FORMACOES);
 
 // Monta dois times: "nivel" de 0 (melhores) a 1 (piores) escolhe a faixa de jogadores de cada um.
-export function montarTimes(nivelA, nivelB, vagasA = null, vagasB = null) {
+// eras: de qual época é cada time ('atuais' ou 'lendas').
+export function montarTimes(nivelA, nivelB, vagasA = null, vagasB = null, eras = ['atuais', 'atuais']) {
   const usados = new Set();
-  const times = [nivelA, nivelB].map((nivel, i) => ({ nome: `T${i}`, cor: 0, formacao: sorteio(FORMS), titulares: [], reservas: [], nivel }));
+  const times = [nivelA, nivelB].map((nivel, i) => ({ nome: `T${i}`, cor: 0, formacao: sorteio(FORMS), titulares: [], reservas: [], nivel, era: eras[i] }));
   if (vagasA) times[0].vagas = vagasA;
   if (vagasB) times[1].vagas = vagasB;
   for (let k = 0; k < 11; k++) {
     for (const t of times) {
       const vaga = vagasDoTime(t)[k];
-      const pool = JOGADORES.filter((j) => !usados.has(j.id) && j.pos === vaga.pos).sort((a, b) => b.forca - a.forca);
-      const lista = pool.length ? pool : JOGADORES.filter((j) => !usados.has(j.id)).sort((a, b) => forcaNaVaga(b, vaga.pos) - forcaNaVaga(a, vaga.pos));
+      const base = jogadoresDaEra(t.era);
+      const pool = base.filter((j) => !usados.has(j.id) && j.pos === vaga.pos).sort((a, b) => b.forca - a.forca);
+      const lista = pool.length ? pool : base.filter((j) => !usados.has(j.id)).sort((a, b) => forcaNaVaga(b, vaga.pos) - forcaNaVaga(a, vaga.pos));
       const idx = Math.min(lista.length - 1, Math.floor(t.nivel * (lista.length - 1) + rng() * 1.5));
       const j = lista[idx];
       usados.add(j.id);

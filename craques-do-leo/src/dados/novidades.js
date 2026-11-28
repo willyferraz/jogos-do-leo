@@ -3,6 +3,16 @@
 // Para uma versão nova: acrescente um item no começo da lista e mude a versão no package.json.
 export const NOVIDADES = [
   {
+    versao: '0.9.6',
+    data: '28 de novembro de 2026',
+    itens: [
+      '🏆 Modo Legends: 210 lendas que jogaram entre 1991 e 2020, com muitos craques da Seleção Brasileira.',
+      '⭐ Em "Quem vai jogar?" cada time escolhe: Atuais ou Legends. Dá para jogar Atuais contra Legends!',
+      '🌎 Entrosamento das lendas pela seleção só vale se jogaram juntas na mesma época.',
+      '⚖️ Notas pensadas para Atuais e Legends ficarem equilibrados (testado em milhares de jogos simulados).',
+    ],
+  },
+  {
     versao: '0.9.5',
     data: '28 de novembro de 2026',
     itens: [

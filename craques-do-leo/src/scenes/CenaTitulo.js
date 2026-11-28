@@ -1,7 +1,7 @@
 // Tela de título: a primeira coisa que aparece quando o jogo abre.
 import Phaser from 'phaser';
 import { som } from '../som.js';
-import { JOGADORES } from '../dados/jogadores.js';
+import { TODOS_JOGADORES } from '../dados/jogadores.js';
 import { jogadoresPadrao } from '../estado.js';
 import { NOVIDADES } from '../dados/novidades.js';
 import { TEMA, botao, caixa, corTextoSobre, estilo, estiloForte, fotoJogador, telaHD } from '../ui.js';
@@ -17,7 +17,7 @@ export default class CenaTitulo extends Phaser.Scene {
   preload() {
     const carregando = this.add.text(640, 360, 'Carregando as fotos dos craques...', estilo(28)).setOrigin(0.5);
     this.load.on('complete', () => carregando.destroy());
-    for (const j of JOGADORES) if (j.foto) this.load.image(`foto-${j.id}`, `assets/jogadores/${j.id}.png`);
+    for (const j of TODOS_JOGADORES) if (j.foto) this.load.image(`foto-${j.id}`, `assets/jogadores/${j.id}.png`);
   }
 
   create() {
@@ -25,7 +25,7 @@ export default class CenaTitulo extends Phaser.Scene {
     telaHD(this);
     this.sobre = null;
     // Craques flutuando de enfeite.
-    const comFoto = JOGADORES.filter((j) => j.foto && this.textures.exists(`foto-${j.id}`));
+    const comFoto = TODOS_JOGADORES.filter((j) => j.foto && this.textures.exists(`foto-${j.id}`));
     const escolhidos = Phaser.Utils.Array.Shuffle([...comFoto]).slice(0, 14);
     escolhidos.forEach((j, k) => {
       const emCima = k < 7;

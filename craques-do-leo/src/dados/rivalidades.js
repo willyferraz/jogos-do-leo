@@ -78,11 +78,18 @@ export function setoresSeEntendem(posA, posB) {
   return SETORES_LIGADOS.has(`${a}-${b}`) || SETORES_LIGADOS.has(`${b}-${a}`);
 }
 
+// Lendas só se entendem pela seleção se jogaram nela na mesma época (Maradona e Verón, por exemplo, não).
+// Os Atuais não têm esse campo: da mesma seleção, contam sempre.
+export function mesmaEpocaNaSelecao(a, b) {
+  if (!a.selecao || !b.selecao) return true;
+  return Math.max(a.selecao[0], b.selecao[0]) <= Math.min(a.selecao[1], b.selecao[1]);
+}
+
 // Tipo de entrosamento entre dois jogadores: 'roxo', 'verde', 'laranja' ou null.
 export function motivoEntrosamento(a, b) {
   const juntos = temporadasJuntos(a.id, b.id);
   if (juntos >= TEMPORADAS_MUITO_JUNTOS) return 'roxo';
-  if (a.pais === b.pais) return 'verde';
+  if (a.pais === b.pais && mesmaEpocaNaSelecao(a, b)) return 'verde';
   if (juntos >= TEMPORADAS_JUNTOS) return 'verde';
   if (juntos >= 1) return 'laranja';
   return null;
