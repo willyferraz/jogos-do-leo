@@ -797,10 +797,7 @@ export default class CenaPartida extends Phaser.Scene {
           ficha.addAt(ficha.foto, 0);
           ficha.jogador = e.jogador;
           encaixarNome(ficha.nome, e.jogador.curto, 84);
-          // Carinha da motivação para a partida, no alto à esquerda da bolinha.
-          ficha.humor?.destroy();
-          ficha.humor = e.humor ? icone(this, -17, -15, { motivado: 'humorMotivado', normal: 'humorNormal', desanimado: 'humorDesanimado' }[e.humor], 15) : null;
-          if (ficha.humor) ficha.add(ficha.humor);
+          // A carinha da motivação aparece só na pausa (no campo poluiria as bolinhas).
         }
         ficha.setVisible(!e.expulso);
         this.desenharMarcas(ficha, e.jogador);
