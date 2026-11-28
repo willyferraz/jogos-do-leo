@@ -199,7 +199,7 @@ const GERAIS = {
   },
   // Chuteira (assistência), de lado, com o bico para a direita.
   chuteira(g, s) {
-    g.fillStyle(0x1e88e5, 1);
+    g.fillStyle(0xff6d00, 1);
     g.fillPoints(
       [
         new Phaser.Geom.Point(-s * 0.45, -s * 0.35),

@@ -616,7 +616,9 @@ export default class CenaPartida extends Phaser.Scene {
     }
     if (m.assistencias > 0) {
       const { x, y } = lugares[k++];
-      c.add(icone(this, x, y, 'chuteira', 17));
+      // Chuteira laranja num círculo branco, para aparecer bem em cima do gramado.
+      c.add(this.add.circle(x, y, 8, 0xffffff).setStrokeStyle(1.2, 0x0b1026));
+      c.add(icone(this, x, y + 0.5, 'chuteira', 13));
       numero(m.assistencias, x, y);
     }
     if (m.amarelos > 0) {
