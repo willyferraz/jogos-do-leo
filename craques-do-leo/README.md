@@ -19,7 +19,8 @@ Para pegar a versão nova: pare o jogo, rode `git pull` e depois `npm install` e
 
 0. **Quem vai jogar?**: escreva o nome de cada time (pode ser o Léo, o papai ou um amigo) e
    escolha a cor entre 32 opções. Se um time pega uma cor, o outro não pode usar nenhuma cor
-   da mesma família (por exemplo, nenhum outro tom de azul). A última escolha fica guardada.
+   da mesma família (por exemplo, nenhum outro tom de azul).
+   Sempre começa com Léo (vermelho) e Papai (azul).
 1. **Esquema tático**: cada um escolhe o desenho do time entre 8 opções: 4-3-3, 4-4-2,
    4-2-3-1, 4-1-4-1, 4-3-1-2 (losango), 3-4-3, 5-3-2 e 3-5-2.
 2. **Escalação**: um de cada vez, cada um coloca um craque numa posição do seu campo.

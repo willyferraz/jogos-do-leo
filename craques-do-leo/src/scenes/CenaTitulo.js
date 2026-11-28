@@ -1,7 +1,7 @@
 // Tela de título: a primeira coisa que aparece quando o jogo abre.
 import Phaser from 'phaser';
 import { JOGADORES } from '../dados/jogadores.js';
-import { jogadoresSalvos } from '../estado.js';
+import { jogadoresPadrao } from '../estado.js';
 import { botao, corHex, desenharCampo, estilo, estiloForte } from '../ui.js';
 
 export default class CenaTitulo extends Phaser.Scene {
@@ -25,7 +25,7 @@ export default class CenaTitulo extends Phaser.Scene {
       .text(640, 290, 'Escolha o esquema tático, monte o seu time\ncom os craques e desafie o adversário!', estilo(32, '#ffffff', { align: 'center' }))
       .setOrigin(0.5);
 
-    const times = jogadoresSalvos();
+    const times = jogadoresPadrao();
     this.add.text(500, 400, times[0].nome, estiloForte(48, corHex(times[0].cor))).setOrigin(0.5);
     this.add.text(640, 400, 'x', estiloForte(40)).setOrigin(0.5);
     this.add.text(780, 400, times[1].nome, estiloForte(48, corHex(times[1].cor))).setOrigin(0.5);

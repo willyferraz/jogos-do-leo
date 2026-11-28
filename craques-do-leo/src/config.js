@@ -1,5 +1,5 @@
 // Nomes e cores que aparecem primeiro na tela "Quem vai jogar?".
-// No jogo dá para trocar os nomes e as cores; a última escolha fica guardada no navegador.
+// No jogo dá para trocar os nomes e as cores antes de cada partida.
 export const TIMES = [
   { nome: 'Léo', cor: 0xe53935 }, // vermelho
   { nome: 'Papai', cor: 0x1e88e5 }, // azul
