@@ -11,6 +11,7 @@ export const NOVIDADES = [
       '🏠 Botão Início nas telas de escalação, para voltar e escolher de novo Atuais ou Legends.',
       '🏳️ Botão Abandonar na pausa da partida.',
       '🎲 Aleatório de cada time: completa só o time da vez, até no meio da escolha.',
+      '↩️ Botão "Desfazer último jogador" com o nome certinho.',
     ],
   },
   {

@@ -303,7 +303,7 @@ export default class CenaMontagem extends Phaser.Scene {
       this.camadaFundo.add(b);
       return b;
     });
-    this.botaoDesfazer = botao(this, 1180, 670, 'Desfazer', () => this.desfazer(), { largura: 150, altura: 44, tamanho: 18, cor: 0xdfe6f5, icone: 'voltar' });
+    this.botaoDesfazer = botao(this, 1180, 670, 'Desfazer\núltimo jogador', () => this.desfazer(), { largura: 150, altura: 48, tamanho: 14, cor: 0xdfe6f5, icone: 'voltar' });
     this.camadaFundo.add(this.botaoDesfazer);
     // Antes do primeiro craque do time da vez, ainda dá para mexer no posicionamento.
     this.botaoPosicionamento = botao(this, 1015, 670, 'Posicionamento', () => this.faseEditar(this.vez, vagasDoTime(this.timeDaVez), this.timeDaVez.vagas ? null : this.timeDaVez.formacao), {
@@ -526,7 +526,7 @@ export default class CenaMontagem extends Phaser.Scene {
   }
 
   perguntarApagar() {
-    this.confirmar('Apagar tudo?', 'Tem certeza que deseja apagar os 2 elencos e começar de novo?', 'Apagar', () => this.apagarTudo());
+    this.confirmar('Apagar tudo?', 'Tem certeza? Os 2 times são apagados juntos, para ninguém sair na frente, e a escolha começa de novo.', 'Apagar', () => this.apagarTudo());
   }
 
   apagarTudo() {
@@ -889,7 +889,7 @@ export default class CenaMontagem extends Phaser.Scene {
       });
     });
     this.camadaTopo.add(botao(this, 240, 588, 'Começar o jogo!', () => this.scene.start('CenaPartida', { estado: this.estado }), { icone: 'bola', largura: 300, altura: 60, tamanho: 26 }));
-    this.camadaTopo.add(botao(this, 128, 662, 'Desfazer', () => this.desfazer(), { icone: 'voltar', largura: 200, altura: 44, tamanho: 16, cor: 0xdfe6f5 }));
+    this.camadaTopo.add(botao(this, 128, 662, 'Desfazer\núltimo jogador', () => this.desfazer(), { icone: 'voltar', largura: 200, altura: 48, tamanho: 15, cor: 0xdfe6f5 }));
     this.camadaTopo.add(botao(this, 356, 662, 'Apagar tudo', () => this.perguntarApagar(), { icone: 'voltar', largura: 200, altura: 44, tamanho: 16, cor: 0xffcdd2 }));
     // Uma última troca para cada time: tocar 2 vezes num craque do campo grande.
     const tc = times[this.indiceNoCampo];
