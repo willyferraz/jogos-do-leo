@@ -237,6 +237,14 @@ export class Partida {
     this.expulsos = [[], []];
     this.lances = []; // linha do tempo para a tela final: gols, cartões, pênaltis, trocas, contusões, defesas, quase gols, conversas e reações
     this.marcas = {}; // por id do jogador: { gols, assistencias, amarelos, vermelho }
+    // Para as estatísticas (estatisticas.js): por id do jogador, em que time e posição jogou,
+    // se começou jogando, quantos minutos ficou em campo e quantos gols sofreu no gol.
+    this.registro = {};
+    this.times.forEach((t, ti) => t.campo.forEach((e) => this.registrar(e, ti, true)));
+  }
+
+  registrar(e, ti, titular = false) {
+    return (this.registro[e.jogador.id] ??= { time: ti, pos: e.vaga.pos, titular, minutos: 0, sofridos: 0 });
   }
 
   // Motivação para a partida (veja motivacao.js): sorteada quando o jogo começa, para titulares e reservas.
@@ -358,6 +366,7 @@ export class Partida {
 
     this.minuto++;
     this.minutosJogados++;
+    this.times.forEach((t, ti) => t.campo.forEach((e) => !e.expulso && this.registrar(e, ti).minutos++));
     this.noIntervalo = false;
     const eventos = [];
     this.encerrarConversas(eventos);
@@ -489,6 +498,8 @@ export class Partida {
     if (!penalti && resultado === 'fora') this.lances.push({ tipo: 'quase', time: ti, minuto: this.rotuloMinuto, jogador: e.jogador, grande: pGol >= 0.3 });
     if (resultado === 'gol') {
       this.placar[ti]++;
+      const goleiro = this.times[1 - ti].campo.find((o) => o.vaga.pos === 'GOL' && !o.expulso);
+      if (goleiro) this.registrar(goleiro, 1 - ti).sofridos++;
       // Quem deu o passe: na maioria dos gols (menos pênalti) alguém do time deu a assistência.
       let assistencia = null;
       if (!penalti && this.rng() < 0.75) {

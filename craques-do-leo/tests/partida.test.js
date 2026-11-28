@@ -437,3 +437,18 @@ test('cartões: amarelo desanima o jogador; vermelho abala o setor do expulso', 
     assert.ok(Math.abs(forcaEfetiva(e) - (antes[i] - (mesmoSetor ? 1 : 0))) < 1e-9, e.vaga.pos);
   });
 });
+
+test('estatísticas: resumo da partida bate com o placar e os minutos', async () => {
+  const { resumoDaPartida, somarResumos, rankings } = await import('../src/logica/estatisticas.js');
+  const p = jogar(doisTimes(), 7);
+  const r = resumoDaPartida(p, { versao: 'teste' });
+  for (const ti of [0, 1]) {
+    const doTime = r.jogadores.filter((j) => j.time === ti);
+    assert.equal(doTime.reduce((s, j) => s + j.gols, 0), p.placar[ti], 'gols do time');
+    assert.equal(doTime.filter((j) => j.pos === 'GOL').reduce((s, j) => s + j.sofridos, 0), p.placar[1 - ti], 'gols sofridos');
+    assert.equal(doTime.filter((j) => j.titular).length, 11);
+    assert.ok(doTime.every((j) => j.minutos >= 0 && j.minutos <= p.minutosJogados));
+  }
+  const rk = rankings(somarResumos([r, r, r]));
+  assert.ok(rk.goleirosMaisEscalados.length === 2 && rk.goleirosMaisEscalados[0].jogosNoGol === 3);
+});
