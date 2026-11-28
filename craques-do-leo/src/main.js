@@ -14,6 +14,7 @@ import CenaPartida from './scenes/CenaPartida.js';
 import CenaPausa from './scenes/CenaPausa.js';
 import CenaPenaltis from './scenes/CenaPenaltis.js';
 import CenaFim from './scenes/CenaFim.js';
+import CenaEstatisticas from './scenes/CenaEstatisticas.js';
 import CenaConfig from './scenes/CenaConfig.js';
 
 const config = {
@@ -29,7 +30,7 @@ const config = {
   },
   // A primeira cena da lista é a que abre primeiro.
   // A CenaPausa fica depois da CenaPartida para aparecer por cima dela.
-  scene: [CenaTitulo, CenaJogadores, CenaMontagem, CenaPartida, CenaPausa, CenaPenaltis, CenaFim, CenaConfig], // CenaConfig por último: fica por cima de todas
+  scene: [CenaTitulo, CenaJogadores, CenaMontagem, CenaPartida, CenaPausa, CenaPenaltis, CenaFim, CenaEstatisticas, CenaConfig], // CenaConfig por último: fica por cima de todas
   callbacks: {
     // Rede de segurança: se algum quadro der erro, o Phaser pararia o jogo inteiro (a tela congela).
     // Assim o erro só aparece no console (F12) e o jogo continua no quadro seguinte.

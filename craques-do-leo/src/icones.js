@@ -405,6 +405,19 @@ const GERAIS = {
     g.fillRect(-s * 0.32, -s * 0.06, s * 0.64, s * 0.5);
     g.fillStyle(0xdfe6f5, 1).fillRect(-s * 0.09, s * 0.14, s * 0.18, s * 0.3);
   },
+  // Troféu (estatísticas e rankings).
+  trofeu(g, s) {
+    const OURO = 0xffc107;
+    g.lineStyle(Math.max(2, s * 0.08), PRETO, 1);
+    g.strokeCircle(-s * 0.3, -s * 0.2, s * 0.14);
+    g.strokeCircle(s * 0.3, -s * 0.2, s * 0.14);
+    g.fillStyle(OURO, 1).lineStyle(Math.max(1, s * 0.05), PRETO, 1);
+    const copa = [[-s * 0.32, -s * 0.44], [s * 0.32, -s * 0.44], [s * 0.24, -s * 0.02], [s * 0.08, s * 0.12], [-s * 0.08, s * 0.12], [-s * 0.24, -s * 0.02]].map(([x, y]) => new Phaser.Geom.Point(x, y));
+    g.fillPoints(copa, true);
+    g.strokePoints(copa, true);
+    g.fillRect(-s * 0.06, s * 0.12, s * 0.12, s * 0.16);
+    g.fillStyle(PRETO, 1).fillRect(-s * 0.26, s * 0.28, s * 0.52, s * 0.16);
+  },
   // Bandeira branca (abandonar a partida).
   bandeiraBranca(g, s) {
     g.fillStyle(PRETO, 1).fillRect(-s * 0.34, -s * 0.44, s * 0.08, s * 0.9);

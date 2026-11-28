@@ -1,0 +1,23 @@
+rules_version = '2';
+// Regras do banco das estatísticas do Craques do Léo Ferraz.
+// - usuarios/{uid}: nome e e-mail de quem entrou. Só a própria pessoa lê e escreve.
+// - partidas: qualquer um lê (para os rankings; não tem nome nem e-mail lá dentro).
+//   Só quem entrou grava, sempre em nome de si mesmo, e ninguém altera ou apaga depois.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /usuarios/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nome', 'email', 'ultimoAcesso']);
+    }
+    match /partidas/{id} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'versao', 'data', 'placar', 'penaltis', 'times', 'jogadores', 'criadaEm'])
+        && request.resource.data.jogadores is list && request.resource.data.jogadores.size() <= 60
+        && request.resource.data.criadaEm == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

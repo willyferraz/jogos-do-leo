@@ -5,6 +5,7 @@ import { TODOS_JOGADORES } from '../dados/jogadores.js';
 import { jogadoresPadrao } from '../estado.js';
 import { NOVIDADES } from '../dados/novidades.js';
 import { TEMA, botao, caixa, corTextoSobre, estilo, estiloForte, fotoJogador, telaHD } from '../ui.js';
+import { aoMudarUsuario, entrar, nuvemConfigurada, sair } from '../nuvem.js';
 
 const VERSAO = typeof __VERSAO__ === 'string' ? __VERSAO__ : '';
 
@@ -57,6 +58,7 @@ export default class CenaTitulo extends Phaser.Scene {
     botao(this, 640, 482, 'Começar!', comecar, { largura: 300, altura: 80, tamanho: 36, icone: 'play' });
     this.add.text(640, 540, 'ou aperte ESPAÇO', estilo(16, TEMA.textoSuave)).setOrigin(0.5);
     this.input.keyboard.on('keydown-SPACE', comecar);
+    if (nuvemConfigurada()) this.botoesDaConta();
 
     // Crédito, bem discreto, no pé do quadro.
     this.add
@@ -65,6 +67,30 @@ export default class CenaTitulo extends Phaser.Scene {
       .setAlpha(0.85);
     botao(this, 66, 700, 'Sobre', () => this.abrirSobre(), { largura: 108, altura: 34, tamanho: 15, cor: 0xdfe6f5 });
     this.add.text(1268, 712, `versão ${VERSAO}`, estilo(14, TEMA.textoSuave)).setOrigin(1, 1).setAlpha(0.7);
+  }
+
+  // Entrar com a conta Google (para os jogos contarem nas estatísticas) e ver os rankings.
+  // Dá para jogar sem entrar: só não conta nas estatísticas.
+  botoesDaConta() {
+    let bConta = null;
+    const msg = this.add.text(370, 520, '', estilo(13, TEMA.textoSuave, { align: 'center', wordWrap: { width: 230 } })).setOrigin(0.5, 0);
+    const desenhar = (u) => {
+      if (!this.sys.isActive()) return;
+      bConta?.destroy();
+      const nome = u ? (u.nome || u.email).split(' ')[0] : '';
+      bConta = u
+        ? botao(this, 370, 482, `Sair (${nome})`, () => !this.sobre && sair(), { largura: 200, altura: 56, tamanho: 18, cor: 0xdfe6f5 })
+        : botao(this, 370, 482, 'Entrar com Google', () => !this.sobre && this.entrarComGoogle(msg), { largura: 200, altura: 56, tamanho: 18, cor: 0xffffff });
+      msg.setText(u ? 'Seus jogos contam nas estatísticas.' : 'Sem entrar também dá para jogar.');
+    };
+    const parar = aoMudarUsuario(desenhar);
+    this.events.once('shutdown', parar);
+    botao(this, 910, 482, 'Estatísticas', () => !this.sobre && this.scene.start('CenaEstatisticas'), { largura: 200, altura: 56, tamanho: 18, cor: 0x80deea, icone: 'trofeu' });
+  }
+
+  entrarComGoogle(msg) {
+    msg.setText('Abrindo o Google...');
+    entrar().catch(() => msg.active && msg.setText('Não deu para entrar agora. Tente de novo.'));
   }
 
   // Janelinha "Sobre": como o jogo foi feito, e as novidades de cada versão.

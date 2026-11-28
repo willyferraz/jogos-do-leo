@@ -2,6 +2,8 @@
 import Phaser from 'phaser';
 import { som } from '../som.js';
 import { icone } from '../icones.js';
+import { resumoDaPartida } from '../logica/estatisticas.js';
+import { VERSAO, guardarPartida, nuvemConfigurada, usuario, versaoConta } from '../nuvem.js';
 import { TEMA, botao, caixa, corHex, corTextoSobre, estilo, estiloForte, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
 
 export default class CenaFim extends Phaser.Scene {
@@ -47,12 +49,34 @@ export default class CenaFim extends Phaser.Scene {
       }
     }
 
+    this.guardarNasEstatisticas(estado, partida);
+
     botao(this, 470, 672, 'Revanche', () => this.scene.start('CenaPartida', { estado }), { largura: 280, altura: 60, icone: 'revanche' });
     botao(this, 810, 672, 'Escolher novos times', () => this.scene.start('CenaTitulo'), { largura: 340, altura: 60, cor: TEMA.ciano, tamanho: 22, icone: 'trocar' });
   }
 
   // Lances de um time, na ordem do jogo. Sem barra de rolagem: se não couber tudo,
   // saem primeiro os menos importantes (defesas e quase gols), nunca gols, cartões, trocas ou contusões.
+  // Quem entrou com a conta: o jogo vai para as estatísticas (uma vez só, mesmo se a tela abrir de novo).
+  guardarNasEstatisticas(estado, partida) {
+    if (!nuvemConfigurada() || !versaoConta()) return;
+    const aviso = this.add.text(640, 712, '', estilo(13, TEMA.textoSuave)).setOrigin(0.5, 1);
+    if (!usuario()) {
+      aviso.setText('Jogo sem entrar com a conta: não conta nas estatísticas.');
+      return;
+    }
+    if (partida.guardada) {
+      aviso.setText('📊 Este jogo já está nas estatísticas.');
+      return;
+    }
+    partida.guardada = true;
+    aviso.setText('📊 Guardando nas estatísticas...');
+    const resumo = resumoDaPartida(partida, { versao: VERSAO, eras: estado?.times.map((t) => t.era) ?? [] });
+    guardarPartida(resumo)
+      .then((ok) => aviso.active && aviso.setText(ok ? '📊 Jogo guardado nas estatísticas!' : 'Este jogo não conta nas estatísticas.'))
+      .catch(() => aviso.active && aviso.setText('Sem internet agora: o jogo sobe para as estatísticas quando a conexão voltar.'));
+  }
+
   desenharLances(ti, x0, y0, largura, altura) {
     const t = this.partida.times[ti];
     caixa(this, x0 + largura / 2, y0 + altura / 2, largura, altura, { cor: t.cor, alfa: 0.1, raio: 18, borda: t.cor, bordaAlfa: 0.6, larguraBorda: 2, sombra: 0, brilho: 0 });

@@ -23,6 +23,7 @@ export function resumoDaPartida(partida, { versao = '', eras = [] } = {}) {
     versao,
     data: new Date().toISOString(),
     placar: [...partida.placar],
+    penaltis: partida.penaltis ? [...partida.penaltis.placar] : null,
     times: partida.times.map((t, ti) => ({ nome: t.nome, era: eras[ti] ?? null })),
     jogadores,
   };
@@ -66,6 +67,7 @@ export function rankings(totais, { minJogos = 3, limite = 10 } = {}) {
     artilheiros: top([...totais], 'gols'),
     minutosPorGol: top(comGols.filter((t) => t.jogos >= minJogos), 'minutosPorGol', true),
     assistencias: top([...totais], 'assistencias'),
+    maisEscalados: top([...totais], 'jogos'),
     maisEscaladosPorPosicao: Object.fromEntries(Object.entries(posicoes).map(([pos, l]) => [pos, top(l, 'escalacoes')])),
     amarelos: top([...totais], 'amarelos'),
     vermelhos: top([...totais], 'vermelhos'),
