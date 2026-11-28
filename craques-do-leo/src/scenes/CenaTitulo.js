@@ -30,7 +30,7 @@ export default class CenaTitulo extends Phaser.Scene {
     });
 
     caixa(this, 640, 360, 820, 440, { cor: TEMA.painel, raio: 28, borda: 0xffffff, bordaAlfa: 0.08, sombra: 0.6 });
-    const titulo = this.add.text(640, 205, 'Craques do Léo', estiloForte(92)).setOrigin(0.5);
+    const titulo = this.add.text(640, 205, 'Craques do Léo Ferraz', estiloForte(76)).setOrigin(0.5);
     const grad = titulo.context.createLinearGradient(0, 0, 0, titulo.height);
     grad.addColorStop(0.2, '#ffe066');
     grad.addColorStop(0.9, '#ff8f00');
