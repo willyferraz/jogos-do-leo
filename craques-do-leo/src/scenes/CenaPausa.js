@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 import { corDaPosicao, fatorPosicao, forcaNaVaga } from '../dados/posicoes.js';
 import { MAX_TROCAS, forcaEfetiva } from '../logica/partida.js';
 import { CONVERSAS } from '../dados/treinador.js';
-import { botao, corDoFator, corHex, estilo, estiloForte, fotoJogador, textoQueCabe, telaHD } from '../ui.js';
+import { FONTE_FORTE, TEMA, botao, caixa, clicavel, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
 
 const LINHA_A = 24;
 const Y_CAMPO = 160;
@@ -21,7 +21,6 @@ export default class CenaPausa extends Phaser.Scene {
     this.partida = partida;
     this.sel = null; // { ti, idx } de um jogador em campo
 
-    this.add.rectangle(640, 360, 1280, 720, 0x0d1b3e, 0.96);
     const [a, b] = partida.times;
     this.add.text(640, 26, motivo === 'intervalo' ? 'Intervalo' : 'Jogo pausado', estiloForte(34)).setOrigin(0.5);
     const est = partida.estatisticas;
@@ -31,15 +30,15 @@ export default class CenaPausa extends Phaser.Scene {
         640,
         62,
         `${a.nome} ${partida.placar[0]} x ${partida.placar[1]} ${b.nome}  ·  ${partida.rotuloMinuto}  ·  Posse ${pa}% x ${pb}%  ·  Chutes ${est.chutes[0]} x ${est.chutes[1]}`,
-        estilo(20),
+        estilo(18, '#ffffff'),
       )
       .setOrigin(0.5);
     this.add
-      .text(640, 92, `Clique num jogador do campo e depois num reserva para trocar (até ${MAX_TROCAS}).   👏 gosta de incentivo  📋 de orientação  💢 de bronca`, estilo(18, '#ffe082'))
+      .text(640, 92, `Clique num jogador do campo e depois num reserva para trocar (até ${MAX_TROCAS}).   👏 gosta de incentivo  📋 de orientação  😠 de bronca`, estilo(15, TEMA.textoSuave))
       .setOrigin(0.5);
 
     this.camada = this.add.container(0, 0);
-    this.textoMsg = this.add.text(640, 638, '', estilo(20, '#80deea')).setOrigin(0.5);
+    this.textoMsg = this.add.text(640, 638, '', estilo(18, '#7fe3ff')).setOrigin(0.5);
     botao(this, 640, 688, 'Voltar ao jogo', () => this.voltar(), { largura: 340, altura: 50, tamanho: 20, icone: 'play' });
     this.input.keyboard.on('keydown-SPACE', () => this.voltar());
 
@@ -96,14 +95,14 @@ export default class CenaPausa extends Phaser.Scene {
           corValor: corDoFator(fatorPosicao(e.jogador.pos, e.vaga.pos)),
           energia: e.expulso ? null : e.energia,
           amarelo: e.amarelos > 0 && !e.expulso,
-          fundo: selecionado ? 0xffeb3b : 0x1d2b53,
+          fundo: selecionado ? 0xffd43b : 0x1f2a57,
           escuro: selecionado,
           apagado: e.expulso,
           aoClicar: () => this.clicarCampo(ti, idx),
         });
       });
 
-      this.camada.add(this.add.text(x0, Y_BANCO - 30, 'Reservas', estilo(20, '#ffffff', { fontFamily: '"Arial Black", Arial' })));
+      this.camada.add(this.add.text(x0, Y_BANCO - 38, 'Reservas', estilo(20, '#ffffff', { fontFamily: FONTE_FORTE })));
       const vagaSel = this.sel?.ti === ti ? t.campo[this.sel.idx].vaga : null;
       t.banco.forEach((b, k) => {
         this.linha(x0, Y_BANCO + k * LINHA_A, {
@@ -114,7 +113,7 @@ export default class CenaPausa extends Phaser.Scene {
           valor: vagaSel ? `→ ${forcaNaVaga(b.jogador, vagaSel.pos)}` : String(b.jogador.forca),
           corValor: vagaSel ? corDoFator(fatorPosicao(b.jogador.pos, vagaSel.pos)) : 0xcfd8dc,
           energia: b.energia,
-          fundo: vagaSel ? 0x2e4a8a : 0x13224a,
+          fundo: vagaSel ? 0x2f4a95 : 0x161f45,
           aoClicar: () => this.clicarBanco(ti, k),
         });
       });
@@ -123,25 +122,24 @@ export default class CenaPausa extends Phaser.Scene {
   }
 
   linha(x0, y, o) {
-    const fundo = this.add.rectangle(x0 + 295, y, 590, LINHA_A - 3, o.fundo).setInteractive({ useHandCursor: true });
+    const fundo = clicavel(caixa(this, x0 + 295, y, 590, LINHA_A - 4, { cor: o.fundo, raio: 9, sombra: 0, brilho: 0.06 }));
     fundo.on('pointerdown', o.aoClicar);
     const corTexto = o.escuro ? '#1d2b53' : '#ffffff';
     const itens = [
       fundo,
-      this.add.rectangle(x0 + 26, y, 46, LINHA_A - 6, corDaPosicao(o.pos)),
-      this.add.text(x0 + 26, y, o.pos, estilo(14, '#ffffff', { fontFamily: '"Arial Black", Arial' })).setOrigin(0.5),
-      fotoJogador(this, x0 + 66, y, o.jogador, 10, 0xffffff, 1),
+      etiqueta(this, x0 + 26, y, o.pos, corDaPosicao(o.pos), { largura: 42, altura: LINHA_A - 10, tamanho: 13, corTexto: '#ffffff' }),
+      fotoJogador(this, x0 + 66, y, o.jogador, 11, 0xffffff, 1.5),
       textoQueCabe(this, x0 + 82, y, o.nome, o.extra ? 120 : 210, estilo(16, corTexto)).setOrigin(0, 0.5),
     ];
     if (o.extra) itens.push(this.add.text(x0 + 206, y, o.extra, estilo(11, o.escuro ? '#1d2b53' : '#ffcc80')).setOrigin(0, 0.5));
     if (o.valor) {
-      itens.push(this.add.rectangle(x0 + 330, y, 60, LINHA_A - 6, o.corValor));
-      itens.push(this.add.text(x0 + 330, y, o.valor, estilo(15, '#1d2b53', { fontFamily: '"Arial Black", Arial' })).setOrigin(0.5));
+      itens.push(etiqueta(this, x0 + 330, y, o.valor, o.corValor, { largura: 56, altura: LINHA_A - 10, tamanho: 14 }));
     }
     if (o.energia != null) {
-      itens.push(this.add.rectangle(x0 + 380, y, 120, 10, 0x37474f).setOrigin(0, 0.5));
-      const cor = o.energia > 70 ? 0x66bb6a : o.energia > 45 ? 0xffca28 : 0xef5350;
-      itens.push(this.add.rectangle(x0 + 380, y, 120 * (o.energia / 100), 10, cor).setOrigin(0, 0.5));
+      itens.push(caixa(this, x0 + 440, y, 120, 10, { cor: 0x0b1026, raio: 5, sombra: 0, brilho: 0 }));
+      const cor = o.energia > 70 ? 0x51cf66 : o.energia > 45 ? 0xffd43b : 0xff6b6b;
+      const w = Math.max(10, Math.round(120 * (o.energia / 100)));
+      itens.push(caixa(this, x0 + 380 + w / 2, y, w, 10, { cor, raio: 5, sombra: 0, brilho: 0.3 }));
       itens.push(this.add.text(x0 + 508, y, `${Math.round(o.energia)}%`, estilo(14, corTexto)).setOrigin(0, 0.5));
     }
     if (o.amarelo) itens.push(this.add.rectangle(x0 + 572, y, 12, 16, 0xffeb3b));

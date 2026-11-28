@@ -1,6 +1,6 @@
 // Resultado final, com quem fez os gols.
 import Phaser from 'phaser';
-import { botao, corHex, desenharCampo, estilo, estiloForte, telaHD } from '../ui.js';
+import { TEMA, botao, caixa, corHex, corTextoSobre, estilo, estiloForte, telaHD } from '../ui.js';
 
 export default class CenaFim extends Phaser.Scene {
   constructor() {
@@ -9,8 +9,7 @@ export default class CenaFim extends Phaser.Scene {
 
   create({ estado, partida }) {
     telaHD(this);
-    desenharCampo(this, 40, 40, 1200, 640);
-    this.add.rectangle(640, 360, 1280, 720, 0x0d1b3e, 0.8);
+    caixa(this, 640, 325, 1000, 530, { cor: TEMA.painel, raio: 28, borda: 0xffffff, bordaAlfa: 0.08, sombra: 0.6 });
 
     const [a, b] = partida.times;
     const [ga, gb] = partida.placar;
@@ -18,9 +17,20 @@ export default class CenaFim extends Phaser.Scene {
     this.add
       .text(640, 90, vencedor ? `${vencedor.nome} venceu!` : 'Empate!', estiloForte(72, vencedor ? corHex(vencedor.cor) : '#ffffff'))
       .setOrigin(0.5);
-    this.add.text(400, 210, a.nome, estiloForte(44, corHex(a.cor))).setOrigin(0.5);
-    this.add.text(640, 210, `${ga}  x  ${gb}`, estiloForte(64)).setOrigin(0.5);
-    this.add.text(880, 210, b.nome, estiloForte(44, corHex(b.cor))).setOrigin(0.5);
+    [a, b].forEach((t, i) => {
+      const x = i === 0 ? 400 : 880;
+      caixa(this, x, 200, 260, 64, { cor: t.cor, raio: 32, brilho: 0.25 });
+      this.add.text(x, 200, t.nome, estiloForte(36, corTextoSobre(t.cor))).setOrigin(0.5);
+    });
+    caixa(this, 640, 200, 170, 84, { cor: TEMA.painelEscuro, raio: 20, borda: 0xffffff, bordaAlfa: 0.12 });
+    this.add.text(640, 200, `${ga} x ${gb}`, estiloForte(56)).setOrigin(0.5);
+    if (vencedor) {
+      // Confete!
+      for (let k = 0; k < 60; k++) {
+        const conf = this.add.rectangle(Phaser.Math.Between(80, 1200), -20, 8, 14, Phaser.Utils.Array.GetRandom([vencedor.cor, 0xffd600, 0xffffff])).setAngle(Phaser.Math.Between(0, 180));
+        this.tweens.add({ targets: conf, y: 760, angle: conf.angle + 360, duration: Phaser.Math.Between(2200, 4200), delay: Phaser.Math.Between(0, 1500), repeat: 1 });
+      }
+    }
 
     const est = partida.estatisticas;
     const [pa, pb] = partida.posseEmPorcento;
@@ -29,8 +39,8 @@ export default class CenaFim extends Phaser.Scene {
       ['Chutes', est.chutes[0], est.chutes[1]],
       ['Chutes no gol', est.noGol[0], est.noGol[1]],
     ].forEach(([rotulo, va, vb], k) => {
-      const y = 430 + k * 40;
-      this.add.text(640, y, rotulo, estilo(20, '#b0bec5')).setOrigin(0.5);
+      const y = 420 + k * 40;
+      this.add.text(640, y, rotulo, estilo(18, TEMA.textoSuave)).setOrigin(0.5);
       this.add.text(460, y, String(va), estiloForte(26)).setOrigin(0.5);
       this.add.text(820, y, String(vb), estiloForte(26)).setOrigin(0.5);
     });
@@ -38,11 +48,11 @@ export default class CenaFim extends Phaser.Scene {
     [0, 1].forEach((ti) => {
       const gols = partida.gols.filter((g) => g.time === ti);
       const texto = gols.length ? gols.slice(0, 4).map((g) => `⚽ ${g.minuto} ${g.jogador.curto}${g.penalti ? ' (pênalti)' : ''}`).join('\n') + (gols.length > 4 ? `\n+${gols.length - 4}` : '') : 'Nenhum gol';
-      this.add.text(ti === 0 ? 400 : 880, 255, texto, estilo(20, '#ffffff', { align: 'center', lineSpacing: 6 })).setOrigin(0.5, 0);
+      this.add.text(ti === 0 ? 400 : 880, 250, texto, estilo(20, '#ffffff', { align: 'center', lineSpacing: 6 })).setOrigin(0.5, 0);
     });
 
     botao(this, 470, 640, 'Revanche', () => this.scene.start('CenaPartida', { estado }), { largura: 280, altura: 64, icone: 'revanche' });
-    botao(this, 810, 640, 'Escolher novos times', () => this.scene.start('CenaTitulo'), { largura: 340, altura: 64, cor: 0x80deea, tamanho: 22, icone: 'trocar' });
-    this.add.text(640, 590, 'Na revanche os dois times jogam de novo, com as mesmas escalações.', estilo(18, '#cfd8dc')).setOrigin(0.5);
+    botao(this, 810, 640, 'Escolher novos times', () => this.scene.start('CenaTitulo'), { largura: 340, altura: 64, cor: TEMA.ciano, tamanho: 22, icone: 'trocar' });
+    this.add.text(640, 560, 'Na revanche os dois times jogam de novo, com as mesmas escalações.', estilo(16, TEMA.textoSuave)).setOrigin(0.5);
   }
 }

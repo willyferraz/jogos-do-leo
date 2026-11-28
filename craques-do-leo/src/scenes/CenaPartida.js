@@ -6,7 +6,7 @@ import { montarParaPartida } from '../logica/escalacao.js';
 import { Partida } from '../logica/partida.js';
 import { ORDEM_TATICAS, TATICAS } from '../dados/taticas.js';
 import { CONVERSAS, ORDEM_CONVERSAS } from '../dados/treinador.js';
-import { botao, botaoIcone, corHex, corTextoSobre, desenharCampo, estilo, estiloForte, fotoJogador, telaHD } from '../ui.js';
+import { FONTE_FORTE, TEMA, botao, botaoIcone, caixa, corHex, corTextoSobre, desenharCampo, estilo, estiloForte, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
 
 // Campo na proporção de um campo de verdade (105 x 68 metros).
 const CAMPO = { x: 24, y: 74, w: 862, h: 558 };
@@ -419,20 +419,23 @@ export default class CenaPartida extends Phaser.Scene {
   criarPlacar() {
     const [a, b] = this.partida.times;
     const cx = CAMPO.x + CAMPO.w / 2;
-    this.add.rectangle(cx, 36, 640, 64, 0x0d1b3e).setStrokeStyle(3, 0xffffff);
-    this.add.text(cx - 80, 28, a.nome, estiloForte(30, corHex(a.cor))).setOrigin(1, 0.5);
-    this.add.text(cx + 80, 28, b.nome, estiloForte(30, corHex(b.cor))).setOrigin(0, 0.5);
-    this.textoPlacar = this.add.text(cx, 28, '0  x  0', estiloForte(38)).setOrigin(0.5);
-    this.textoPosse = this.add.text(cx, 58, 'Posse de bola  50%  x  50%', estilo(13, '#b0bec5')).setOrigin(0.5);
-    this.add.rectangle(1087, 36, 150, 52, 0xffffff).setStrokeStyle(3, 0x0d1b3e);
-    this.textoMinuto = this.add.text(1087, 36, "0'", estilo(28, '#1d2b53', { fontFamily: '"Arial Black", Arial' })).setOrigin(0.5);
+    // Placar: nome de cada time numa pílula da sua cor, gols no meio.
+    caixa(this, cx, 36, 600, 62, { cor: TEMA.painel, raio: 31, borda: 0xffffff, bordaAlfa: 0.08 });
+    caixa(this, cx - 175, 30, 210, 40, { cor: a.cor, raio: 20, brilho: 0.25, sombra: 0.2 });
+    caixa(this, cx + 175, 30, 210, 40, { cor: b.cor, raio: 20, brilho: 0.25, sombra: 0.2 });
+    textoQueCabe(this, cx - 175, 30, a.nome, 190, estiloForte(24, corTextoSobre(a.cor))).setOrigin(0.5);
+    textoQueCabe(this, cx + 175, 30, b.nome, 190, estiloForte(24, corTextoSobre(b.cor))).setOrigin(0.5);
+    this.textoPlacar = this.add.text(cx, 28, '0  x  0', estiloForte(36)).setOrigin(0.5);
+    this.textoPosse = this.add.text(cx, 58, 'Posse de bola  50%  x  50%', estilo(12, TEMA.textoSuave)).setOrigin(0.5);
+    caixa(this, 1087, 36, 150, 52, { cor: 0xffffff, cor2: 0xdfe6f5, raio: 26 });
+    this.textoMinuto = this.add.text(1087, 36, "0'", estilo(28, '#1d2b53', { fontFamily: FONTE_FORTE })).setOrigin(0.5);
   }
 
   // Botões de instrução e do treinador para os dois times: dá para usar a qualquer momento.
   criarPainelTaticas() {
     this.botoesTatica = this.partida.times.map((t, ti) => {
       const y0 = 74 + ti * 262;
-      this.add.rectangle(1087, y0 + 125, 370, 252, 0x0d1b3e).setStrokeStyle(3, t.cor);
+      caixa(this, 1087, y0 + 125, 370, 252, { cor: TEMA.painel, raio: 18, borda: t.cor, bordaAlfa: 0.9, larguraBorda: 3 });
       this.add.text(912, y0 + 5, `Instruções: ${t.nome}`, estiloForte(16, corHex(t.cor)));
       const botoes = ORDEM_TATICAS.map((id, k) =>
         botaoIcone(this, 966 + (k % 3) * 121, y0 + 60 + Math.floor(k / 3) * 66, `tatica-${id}`, TATICAS[id].nome, () => this.mudarTatica(ti, id), {
@@ -443,7 +446,7 @@ export default class CenaPartida extends Phaser.Scene {
         }),
       );
       botoes.explicacao = this.add.text(912, y0 + 160, '', estilo(12, '#cfd8dc', { wordWrap: { width: 350 } }));
-      this.add.text(912, y0 + 200, 'Treinador', estilo(13, '#ffffff', { fontFamily: '"Arial Black", Arial' }));
+      this.add.text(912, y0 + 200, 'Treinador', estilo(13, '#ffffff', { fontFamily: FONTE_FORTE }));
       botoes.conversas = ORDEM_CONVERSAS.map((id, k) =>
         botaoIcone(this, 1040 + k * 77, y0 + 222, `treinador-${id}`, CONVERSAS[id].nome, () => this.conversar(ti, id), {
           largura: 73,
@@ -515,7 +518,7 @@ export default class CenaPartida extends Phaser.Scene {
     this.fichas = this.partida.times.map((t, ti) =>
       t.campo.map((e, idx) => {
         const c = this.add.container(0, 0).setDepth(2);
-        const nome = this.add.text(0, 22, '', estilo(11, '#ffffff', { fontFamily: '"Arial Black", Arial', stroke: '#000000', strokeThickness: 3 })).setOrigin(0.5);
+        const nome = this.add.text(0, 27, '', estilo(12, '#ffffff', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 3 })).setOrigin(0.5);
         c.add(nome);
         Object.assign(c, { nome, foto: null, ti, idx, fase: Math.random() * Math.PI * 2, ritmo: 0.7 + Math.random() * 0.6, folego: 1, alvoForcado: null });
         const inicio = this.naTela(ti, Math.min(e.vaga.x * 0.9, 0.45), e.vaga.y);
@@ -532,7 +535,7 @@ export default class CenaPartida extends Phaser.Scene {
         const ficha = this.fichas[ti][idx];
         if (ficha.jogador !== e.jogador) {
           ficha.foto?.destroy();
-          ficha.foto = fotoJogador(this, 0, 0, e.jogador, 15, t.cor, 4, t.cor);
+          ficha.foto = fotoJogador(this, 0, 0, e.jogador, 19, t.cor, 4, t.cor);
           if (e.vaga.pos === 'GOL') ficha.foto.anel.setStrokeStyle(4, 0xffeb3b);
           ficha.addAt(ficha.foto, 0);
           ficha.jogador = e.jogador;
@@ -549,7 +552,7 @@ export default class CenaPartida extends Phaser.Scene {
 
   mostrarCartao(cor, nome) {
     const c = this.add.container(640, 330).setDepth(10);
-    c.add(this.add.rectangle(0, -20, 60, 84, cor).setStrokeStyle(4, 0x1d2b53).setAngle(-8));
+    c.add(caixa(this, 0, -20, 60, 84, { cor, raio: 8, brilho: 0.3 }).setAngle(-8));
     c.add(this.add.text(0, 60, nome, estiloForte(32)).setOrigin(0.5));
     c.setScale(0.4);
     this.tweens.add({ targets: c, scale: 1, duration: 250, ease: 'Back.easeOut' });
@@ -558,8 +561,11 @@ export default class CenaPartida extends Phaser.Scene {
 
   mostrarAviso(texto, cor, subtitulo = '') {
     const c = this.add.container(640, 320).setDepth(10);
-    c.add(this.add.text(0, 0, texto, estiloForte(84, cor)).setOrigin(0.5));
-    if (subtitulo) c.add(this.add.text(0, 70, subtitulo, estiloForte(34)).setOrigin(0.5));
+    const t = this.add.text(0, 0, texto, estiloForte(76, cor)).setOrigin(0.5);
+    const largura = Math.max(t.width, subtitulo ? 420 : 0) + 90;
+    c.add(caixa(this, 0, subtitulo ? 28 : 0, Math.round(largura), subtitulo ? 170 : 116, { cor: TEMA.painelEscuro, raio: 30, alfa: 0.9, borda: 0xffffff, bordaAlfa: 0.15, sombra: 0.6 }));
+    c.add(t);
+    if (subtitulo) c.add(this.add.text(0, 70, subtitulo, estiloForte(32)).setOrigin(0.5));
     c.setScale(0.4);
     this.tweens.add({ targets: c, scale: 1, duration: 300, ease: 'Back.easeOut' });
     this.tweens.add({ targets: c, alpha: 0, delay: 1300, duration: 400, onComplete: () => c.destroy() });

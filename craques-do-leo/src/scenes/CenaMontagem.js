@@ -9,7 +9,7 @@ import { FORMACOES, POSICOES, corDaPosicao, fatorPosicao, forcaNaVaga } from '..
 import { calcularEntrosamento } from '../dados/rivalidades.js';
 import { calcularSetores } from '../logica/partida.js';
 import { escolherReservas, mediaDosSetores } from '../logica/reservas.js';
-import { AZUL_ESCURO, FONTE_FORTE, botao, corDoFator, corHex, estilo, estiloForte, fotoJogador, textoQueCabe, telaHD } from '../ui.js';
+import { FONTE_FORTE, TEMA, botao, caixa, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
 
 // Abas da lista de craques. O meio-campo fica numa aba só (volantes, meio-campistas e meias).
 const ABAS = [
@@ -66,13 +66,14 @@ export default class CenaMontagem extends Phaser.Scene {
     const ti = this.estado.times.findIndex((t) => !t.formacao);
     const t = this.estado.times[ti];
     this.camadaTopo.add(this.add.text(640, 50, `${t.nome}, escolha o seu esquema tático`, estiloForte(40, corHex(t.cor))).setOrigin(0.5));
-    this.camadaTopo.add(this.add.text(640, 100, 'É o desenho do time em campo. Depois vocês escolhem os craques para cada posição.', estilo(22, '#ffe082')).setOrigin(0.5));
+    this.camadaTopo.add(this.add.text(640, 98, 'É o desenho do time em campo. Depois vocês escolhem os craques para cada posição.', estilo(20, TEMA.textoSuave)).setOrigin(0.5));
     Object.keys(FORMACOES).forEach((f, i) => {
       const x = 170 + (i % 4) * 313;
       const y = 175 + Math.floor(i / 4) * 272 + 125;
-      const fundo = this.add.rectangle(x, y, 290, 260, 0x0d1b3e).setStrokeStyle(4, 0xffffff).setInteractive({ useHandCursor: true });
-      fundo.on('pointerover', () => fundo.setStrokeStyle(6, 0xffeb3b));
-      fundo.on('pointerout', () => fundo.setStrokeStyle(4, 0xffffff));
+      const fundo = caixa(this, x, y, 290, 260, { cor: TEMA.painel, raio: 20, borda: 0xffffff, bordaAlfa: 0.1 });
+      fundo.setInteractive({ useHandCursor: true });
+      fundo.on('pointerover', () => fundo.mudar({ borda: TEMA.amarelo, bordaAlfa: 1, larguraBorda: 4 }));
+      fundo.on('pointerout', () => fundo.mudar({ borda: 0xffffff, bordaAlfa: 0.1, larguraBorda: 2 }));
       fundo.on('pointerdown', () => {
         t.formacao = f;
         if (this.estado.times.every((tt) => tt.formacao)) this.faseJogadores();
@@ -80,8 +81,8 @@ export default class CenaMontagem extends Phaser.Scene {
       });
       this.camadaTopo.add(fundo);
       this.camadaTopo.add(this.add.text(x - 130, y - 12, f, estiloForte(28)).setOrigin(0, 0.5));
-      const c = { x: x + 5, y: y - 117, w: 150, h: 234 };
-      this.desenharGramado(this.camadaTopo, c, 0xffffff);
+      const c = { x: x - 8, y: y - 110, w: 142, h: 220 };
+      this.desenharGramado(this.camadaTopo, c, t.cor);
       for (const v of FORMACOES[f]) {
         const p = this.naTela(c, v);
         this.camadaTopo.add(this.add.circle(p.x, p.y, 8, t.cor).setStrokeStyle(2, 0xffffff));
@@ -94,15 +95,15 @@ export default class CenaMontagem extends Phaser.Scene {
   faseJogadores() {
     this.limparTudo();
     this.titulo = this.add.text(LISTA_X, 8, '', estiloForte(30));
-    this.dica = this.add.text(LISTA_X, 48, '', estilo(15, '#ffe082', { wordWrap: { width: 470 } }));
+    this.dica = this.add.text(LISTA_X, 50, '', estilo(15, TEMA.textoSuave, { wordWrap: { width: 470 } }));
     this.camadaFundo.add([this.titulo, this.dica]);
     this.abas = ABAS.map((aba, i) => {
       const cor = aba.id === 'MEIO' ? corDaPosicao('MC') : corDaPosicao(aba.posicoes[0]);
-      const b = botao(this, LISTA_X + 28 + i * 59, 106, aba.nome, () => this.mudarAba(aba.id), { largura: 56, altura: 30, cor, corTexto: '#ffffff', tamanho: 13 });
+      const b = botao(this, LISTA_X + 28 + i * 59, 106, aba.nome, () => this.mudarAba(aba.id), { largura: 56, altura: 30, cor, corTexto: '#ffffff', tamanho: 14 });
       this.camadaFundo.add(b);
       return b;
     });
-    this.botaoDesfazer = botao(this, 1180, 670, 'Desfazer', () => this.desfazer(), { largura: 150, altura: 44, tamanho: 18, cor: 0xcfd8dc, icone: 'voltar' });
+    this.botaoDesfazer = botao(this, 1180, 670, 'Desfazer', () => this.desfazer(), { largura: 150, altura: 44, tamanho: 18, cor: 0xdfe6f5, icone: 'voltar' });
     this.camadaFundo.add(this.botaoDesfazer);
     this.atualizar();
   }
@@ -241,21 +242,27 @@ export default class CenaMontagem extends Phaser.Scene {
     c.idJogador = j.id;
     const dono = this.donoDe(j.id);
     const marcada = this.selecionado === j.id;
-    const fundo = this.add.rectangle(0, 0, CARTA_L, CARTA_A, dono >= 0 ? 0x37474f : 0xffffff).setStrokeStyle(marcada ? 4 : 2, marcada ? 0xffeb3b : AZUL_ESCURO);
+    const fundo = caixa(this, 0, 0, CARTA_L, CARTA_A, {
+      cor: dono >= 0 ? 0x2a3563 : 0xffffff,
+      cor2: dono >= 0 ? 0x222b52 : 0xe6ebf7,
+      raio: 12,
+      sombra: 0.35,
+      brilho: 0,
+      borda: marcada ? TEMA.amarelo : null,
+      larguraBorda: 4,
+    });
     c.add(fundo);
     // Faixa colorida na esquerda mostra a posição (no meio-campo, tons de azul).
-    c.add(this.add.rectangle(-CARTA_L / 2 + 3, 0, 6, CARTA_A, corDaPosicao(j.pos)));
+    c.add(caixa(this, -CARTA_L / 2 + 4, 0, 5, CARTA_A - 16, { cor: corDaPosicao(j.pos), raio: 3, sombra: 0, brilho: 0 }));
     c.add(fotoJogador(this, -CARTA_L / 2 + 28, 0, j, 20, dono >= 0 ? this.estado.times[dono].cor : corDaPosicao(j.pos), 3));
     const corNome = dono >= 0 ? '#ffffff' : '#1d2b53';
     c.add(textoQueCabe(this, -CARTA_L / 2 + 52, -18, j.curto, 70, estilo(13, corNome, { fontFamily: FONTE_FORTE })));
-    c.add(this.add.rectangle(-CARTA_L / 2 + 67, 9, 30, 15, corDaPosicao(j.pos)));
-    c.add(this.add.text(-CARTA_L / 2 + 67, 9, j.pos, estilo(10, '#ffffff', { fontFamily: FONTE_FORTE })).setOrigin(0.5));
+    c.add(etiqueta(this, -CARTA_L / 2 + 67, 10, j.pos, corDaPosicao(j.pos), { corTexto: '#ffffff' }));
     if (dono >= 0) c.add(textoQueCabe(this, -CARTA_L / 2 + 86, 9, this.estado.times[dono].nome, 40, estilo(10, '#ffffff')).setOrigin(0, 0.5));
     c.add(this.add.text(CARTA_L / 2 - 6, -8, String(j.forca), estilo(20, corNome, { fontFamily: FONTE_FORTE })).setOrigin(1, 0.5));
     if (this.vagaSelecionada != null && dono < 0) {
       const vaga = FORMACOES[this.timeDaVez.formacao][this.vagaSelecionada];
-      c.add(this.add.rectangle(CARTA_L / 2 - 18, 14, 30, 15, corDoFator(fatorPosicao(j.pos, vaga.pos))));
-      c.add(this.add.text(CARTA_L / 2 - 18, 14, String(forcaNaVaga(j, vaga.pos)), estilo(11, '#1d2b53', { fontFamily: FONTE_FORTE })).setOrigin(0.5));
+      c.add(etiqueta(this, CARTA_L / 2 - 20, 14, String(forcaNaVaga(j, vaga.pos)), corDoFator(fatorPosicao(j.pos, vaga.pos)), { tamanho: 11 }));
     }
     if (dono >= 0) {
       c.setAlpha(0.5);
@@ -268,10 +275,11 @@ export default class CenaMontagem extends Phaser.Scene {
   }
 
   desenharGramado(camada, c, corBorda, larguraBorda = 2) {
+    camada.add(caixa(this, c.x + c.w / 2, c.y + c.h / 2, c.w + 10, c.h + 10, { cor: corBorda, raio: 10, brilho: 0, sombra: 0.55 }));
     const g = this.add.graphics();
     const faixas = 8;
     for (let i = 0; i < faixas; i++) {
-      g.fillStyle(i % 2 ? 0x43a047 : 0x4caf50).fillRect(c.x, c.y + (c.h / faixas) * i, c.w, c.h / faixas);
+      g.fillStyle(i % 2 ? 0x2f9e44 : 0x37b24d).fillRect(c.x, c.y + (c.h / faixas) * i, c.w, c.h / faixas);
     }
     g.lineStyle(2, 0xffffff, 0.75);
     g.strokeRect(c.x, c.y, c.w, c.h);
@@ -279,7 +287,6 @@ export default class CenaMontagem extends Phaser.Scene {
     g.strokeCircle(c.x + c.w / 2, c.y + c.h / 2, c.w * 0.13);
     g.strokeRect(c.x + c.w * 0.2, c.y, c.w * 0.6, c.h * 0.16);
     g.strokeRect(c.x + c.w * 0.2, c.y + c.h * 0.84, c.w * 0.6, c.h * 0.16);
-    g.lineStyle(larguraBorda, corBorda).strokeRect(c.x - 1, c.y - 1, c.w + 2, c.h + 2);
     camada.add(g);
   }
 
@@ -318,7 +325,8 @@ export default class CenaMontagem extends Phaser.Scene {
 
     // Força dos dois times
     const y0 = 395;
-    this.camadaCampos.add(this.add.text(1098, y0, 'Força dos times', estilo(18, '#ffffff', { fontFamily: FONTE_FORTE })).setOrigin(0.5));
+    this.camadaCampos.add(caixa(this, 1098, 502, 330, 262, { cor: TEMA.painel, raio: 18, borda: 0xffffff, bordaAlfa: 0.07 }));
+    this.camadaCampos.add(this.add.text(1098, y0, 'Força dos times', estiloForte(20)).setOrigin(0.5));
     this.estado.times.forEach((tt, k) => {
       const cp = FORMACOES[tt.formacao].map((vaga, i) => ({ jogador: JOGADOR_POR_ID[tt.titulares[i]], vaga }));
       const ent = calcularEntrosamento(cp);
@@ -329,7 +337,7 @@ export default class CenaMontagem extends Phaser.Scene {
       this.camadaCampos.add(this.add.text(940, y + 26, `Def ${Math.round(s.def)}   Meio ${Math.round(s.meio)}   Ata ${Math.round(s.ata)}`, estilo(16)));
     });
     this.camadaCampos.add(
-      this.add.text(940, 560, 'Linha verde: jogadores da mesma\nseleção, perto um do outro (+2).\nNota: verde = posição certa,\namarelo = parecida, vermelho = longe.', estilo(14, '#b0bec5', { lineSpacing: 3 })),
+      this.add.text(940, 548, 'Linha verde: jogadores da mesma\nseleção, perto um do outro (+2).\nNota: verde = posição certa,\namarelo = parecida, vermelho = longe.', estilo(13, TEMA.textoSuave, { lineSpacing: 3 })),
     );
   }
 
@@ -339,13 +347,14 @@ export default class CenaMontagem extends Phaser.Scene {
     if (j) {
       this.camadaCampos.add(fotoJogador(this, x, y, j, 26, t.cor, 4));
       this.camadaCampos.add(
-        textoQueCabe(this, x, y + 37, j.curto, 88, estilo(13, '#ffffff', { fontFamily: FONTE_FORTE, stroke: '#000000', strokeThickness: 4 })).setOrigin(0.5),
+        textoQueCabe(this, x, y + 37, j.curto, 88, estilo(13, '#ffffff', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 4 })).setOrigin(0.5),
       );
       this.badge(x + 28, y - 20, forcaNaVaga(j, vaga.pos) + bonus, corDoFator(fatorPosicao(j.pos, vaga.pos)));
       return;
     }
     const marcada = this.vagaSelecionada === i;
-    const circulo = this.add.circle(x, y, 26, 0xffffff, 0.8).setStrokeStyle(marcada ? 6 : 3, marcada ? 0xffeb3b : AZUL_ESCURO);
+    this.camadaCampos.add(this.add.circle(x, y + 3, 27, 0x000000, 0.25));
+    const circulo = this.add.circle(x, y, 26, 0xffffff, 0.9).setStrokeStyle(marcada ? 6 : 3, marcada ? TEMA.amarelo : 0xffffff, marcada ? 1 : 0.5);
     if (!this.completo()) circulo.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.clicarVaga(i));
     this.camadaCampos.add(circulo);
     this.camadaCampos.add(this.add.text(x, y, vaga.pos, estilo(14, '#1d2b53', { fontFamily: FONTE_FORTE })).setOrigin(0.5));
@@ -357,8 +366,7 @@ export default class CenaMontagem extends Phaser.Scene {
   }
 
   badge(x, y, valor, cor) {
-    this.camadaCampos.add(this.add.rectangle(x, y, 32, 20, cor).setStrokeStyle(2, AZUL_ESCURO));
-    this.camadaCampos.add(this.add.text(x, y, String(valor), estilo(14, '#1d2b53', { fontFamily: FONTE_FORTE })).setOrigin(0.5));
+    this.camadaCampos.add(etiqueta(this, x, y, String(valor), cor, { largura: 34, altura: 20, tamanho: 13 }));
   }
 
   // ---------- fase 3: reservas automáticos ----------
@@ -368,10 +376,10 @@ export default class CenaMontagem extends Phaser.Scene {
     const reservas = escolherReservas(times, JOGADOR_POR_ID);
     times.forEach((t, ti) => (t.reservas = reservas[ti]));
 
-    this.camadaTopo.add(this.add.rectangle(240, 365, 476, 710, 0x0d1b3e, 0.98).setStrokeStyle(3, 0xffffff));
+    this.camadaTopo.add(caixa(this, 240, 362, 470, 700, { cor: TEMA.painel, raio: 24, borda: 0xffffff, bordaAlfa: 0.1, sombra: 0.7 }));
     this.camadaTopo.add(this.add.text(240, 34, 'Reservas', estiloForte(30)).setOrigin(0.5));
     this.camadaTopo.add(
-      this.add.text(240, 76, 'Escolhidos sozinhos: sempre mais fracos que\na média dos titulares de cada setor.', estilo(15, '#ffe082', { align: 'center' })).setOrigin(0.5),
+      this.add.text(240, 76, 'Escolhidos sozinhos: sempre mais fracos que\na média dos titulares de cada setor.', estilo(15, TEMA.textoSuave, { align: 'center' })).setOrigin(0.5),
     );
     times.forEach((t, ti) => {
       const x0 = 14 + ti * 234;
@@ -382,10 +390,10 @@ export default class CenaMontagem extends Phaser.Scene {
         this.camadaTopo.add(fotoJogador(this, x0 + 22, y, j, 21, corDaPosicao(j.pos), 3));
         this.camadaTopo.add(textoQueCabe(this, x0 + 50, y - 18, j.curto, 160, estilo(16)));
         const grupo = POSICOES[j.pos].grupo;
-        this.camadaTopo.add(this.add.text(x0 + 50, y + 3, `${j.pos} · nota ${j.forca} (média ${Math.round(medias[grupo])})`, estilo(12, '#90a4ae')));
+        this.camadaTopo.add(this.add.text(x0 + 50, y + 3, `${j.pos} · nota ${j.forca} (média ${Math.round(medias[grupo])})`, estilo(12, TEMA.textoSuave)));
       });
     });
     this.camadaTopo.add(botao(this, 240, 588, 'Começar o jogo!', () => this.scene.start('CenaPartida', { estado: this.estado }), { icone: 'bola', largura: 300, altura: 60, tamanho: 26 }));
-    this.camadaTopo.add(botao(this, 240, 662, 'Desfazer a última escolha', () => this.desfazer(), { icone: 'voltar', largura: 300, altura: 44, tamanho: 16, cor: 0xcfd8dc }));
+    this.camadaTopo.add(botao(this, 240, 662, 'Desfazer a última escolha', () => this.desfazer(), { icone: 'voltar', largura: 300, altura: 44, tamanho: 16, cor: 0xdfe6f5 }));
   }
 }
