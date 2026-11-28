@@ -34,7 +34,9 @@ export default class CenaEstatisticas extends Phaser.Scene {
     this.camada = this.add.container(0, 0);
     this.abas = this.add.container(0, 0);
     this.mensagem(dados.partidas ? '' : 'Buscando os jogos...');
-    const carregar = dados.partidas ? Promise.resolve(dados.partidas) : buscarPartidas();
+    // Sem internet a busca pode ficar esperando: depois de 15 segundos, desiste e avisa.
+    const espera = new Promise((_, falhar) => this.time.delayedCall(15000, () => falhar(new Error('demorou'))));
+    const carregar = dados.partidas ? Promise.resolve(dados.partidas) : Promise.race([buscarPartidas(), espera]);
     carregar
       .then((partidas) => {
         if (!this.sys.isActive()) return;

@@ -3,6 +3,20 @@
 // Para uma versão nova: acrescente um item no começo da lista e mude a versão no package.json.
 export const NOVIDADES = [
   {
+    versao: '1.0.0',
+    data: '28 de novembro de 2026',
+    itens: [
+      '🏆 Estatísticas! Entre com a conta Google e cada jogo terminado conta nos rankings: goleiros, artilheiros, assistências, mais escalados por posição e cartões.',
+      '🙋 Dá para jogar sem entrar também, só que esses jogos não contam nas estatísticas.',
+      '🟨 Cartão amarelo deixa o craque desanimado; 🟥 no vermelho, os companheiros do mesmo setor sentem o desfalque.',
+      '🧱 Defesa furada (só 1 zagueiro, sem laterais...) agora leva muito mais gols, e aparece um aviso na hora de montar.',
+      '↕️ Pontas mais à frente ajudam mais no ataque; mais recuadas, ajudam mais no meio. Quem manda no meio cria mais jogadas.',
+      '🖼️ Todas as lendas com foto, e as bolinhas do campo com borda preta e anel da cor do time mais grosso.',
+      '😃 A carinha da motivação só aparece na pausa, e as frases dizem se o craque está animado ou desanimado e por quê.',
+      '🚑 Aviso para trocar o machucado antes de voltar ao jogo, e os nomes e cores dos times ficam guardados.',
+    ],
+  },
+  {
     versao: '0.9.8',
     data: '28 de novembro de 2026',
     itens: [
