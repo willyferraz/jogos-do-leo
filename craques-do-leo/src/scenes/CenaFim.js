@@ -47,8 +47,8 @@ export default class CenaFim extends Phaser.Scene {
 
     [0, 1].forEach((ti) => {
       const gols = partida.gols.filter((g) => g.time === ti);
-      const texto = gols.length ? gols.slice(0, 4).map((g) => `⚽ ${g.minuto} ${g.jogador.curto}${g.penalti ? ' (pênalti)' : ''}`).join('\n') + (gols.length > 4 ? `\n+${gols.length - 4}` : '') : 'Nenhum gol';
-      this.add.text(ti === 0 ? 400 : 880, 250, texto, estilo(20, '#ffffff', { align: 'center', lineSpacing: 6 })).setOrigin(0.5, 0);
+      const texto = gols.length ? gols.slice(0, 4).map((g) => `⚽ ${g.minuto} ${g.jogador.curto}${g.penalti ? ' (pênalti)' : ''}${g.assistencia ? `  (passe: ${g.assistencia.curto})` : ''}`).join('\n') + (gols.length > 4 ? `\n+${gols.length - 4}` : '') : 'Nenhum gol';
+      this.add.text(ti === 0 ? 400 : 880, 250, texto, estilo(17, '#ffffff', { align: 'center', lineSpacing: 6 })).setOrigin(0.5, 0);
     });
 
     botao(this, 470, 640, 'Revanche', () => this.scene.start('CenaPartida', { estado }), { largura: 280, altura: 64, icone: 'revanche' });

@@ -2,6 +2,7 @@
 // e esta cena mostra na tela, com os jogadores sempre se mexendo.
 // ESPAÇO pausa o jogo e abre a tela de substituições.
 import Phaser from 'phaser';
+import { icone } from '../icones.js';
 import { montarParaPartida } from '../logica/escalacao.js';
 import { Partida } from '../logica/partida.js';
 import { ORDEM_TATICAS, TATICAS } from '../dados/taticas.js';
@@ -163,10 +164,14 @@ export default class CenaPartida extends Phaser.Scene {
     if (falta.cartao === 'amarelo') {
       this.adicionarMensagem(`🟨 Cartão amarelo para ${falta.jogador.curto} (${nomeTime}).`);
       this.mostrarCartao(0xffeb3b, falta.jogador.curto);
+      this.atualizarFichas();
     } else if (falta.cartao === 'vermelho') {
       this.adicionarMensagem(`🟥 ${falta.jogador.curto} (${nomeTime}) foi expulso${falta.segundoAmarelo ? ' com o segundo amarelo' : ''}!`);
       this.mostrarCartao(0xe53935, falta.jogador.curto);
-      this.depois(700, () => this.atualizarFichas());
+      this.depois(700, () => {
+        this.atualizarFichas();
+        this.mostrarExpulsos();
+      });
     } else {
       this.adicionarMensagem(`Falta de ${falta.jogador.curto}.`);
     }
@@ -203,7 +208,8 @@ export default class CenaPartida extends Phaser.Scene {
       if (ev.resultado === 'gol') {
         this.textoPlacar.setText(`${p.placar[0]}  x  ${p.placar[1]}`);
         this.mostrarAviso('GOOOL!', corHex(p.times[ti].cor), `${ev.jogador.curto} (${p.times[ti].nome})`);
-        this.adicionarMensagem(`⚽ GOL de ${p.times[ti].nome}! ${ev.jogador.curto} marcou${ev.penalti ? ' de pênalti' : ''}!`);
+        this.adicionarMensagem(`⚽ GOL de ${p.times[ti].nome}! ${ev.jogador.curto} marcou${ev.penalti ? ' de pênalti' : ''}!${ev.assistencia ? ` Passe de ${ev.assistencia.curto}.` : ''}`);
+        this.atualizarFichas();
         this.cameras.main.shake(250, 0.004);
         for (const r of ev.reacoes) {
           const motivo = r.motivo === 'clássico' ? 'clássico' : r.motivo === 'seleções' ? 'rivalidade de seleções' : 'duelo';
@@ -558,10 +564,59 @@ export default class CenaPartida extends Phaser.Scene {
           encaixarNome(ficha.nome, e.jogador.curto, 84);
         }
         ficha.setVisible(!e.expulso);
+        this.desenharMarcas(ficha, e.jogador);
         ficha.folego = 0.6 + 0.4 * (e.energia / 100); // cansado corre menos
         if (e.expulso && this.portador === ficha) this.portador = null;
       }),
     );
+  }
+
+  // Marquinhas ao lado da bolinha: gols (bola), assistências (chuteira) e cartão amarelo.
+  desenharMarcas(ficha, jogador) {
+    const m = this.partida.marcasDe(jogador);
+    const chave = `${jogador.id}-${m.gols}-${m.assistencias}-${m.amarelos}`;
+    if (ficha.chaveMarcas === chave) return;
+    ficha.chaveMarcas = chave;
+    ficha.marcas?.destroy();
+    const c = this.add.container(25, -16);
+    let y = 0;
+    const numero = (n) => {
+      if (n < 2) return;
+      c.add(this.add.text(8, y + 5, String(n), estilo(10, '#ffffff', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 3 })).setOrigin(0.5));
+    };
+    if (m.gols > 0) {
+      const g = this.add.graphics();
+      const hatTrick = m.gols >= 3;
+      g.fillStyle(hatTrick ? 0xff1744 : 0xffffff, 1).fillCircle(0, y, 6.5);
+      g.lineStyle(1.2, 0x0b1026, 1).strokeCircle(0, y, 6.5);
+      g.fillStyle(0x0b1026, 1).fillCircle(0, y, 2.4);
+      c.add(g);
+      numero(m.gols);
+      y += 16;
+    }
+    if (m.assistencias > 0) {
+      c.add(icone(this, 0, y, 'chuteira', 18));
+      numero(m.assistencias);
+      y += 16;
+    }
+    if (m.amarelos > 0) {
+      c.add(this.add.rectangle(0, y, 8, 11, 0xffd600).setStrokeStyle(1.2, 0x0b1026));
+      y += 16;
+    }
+    ficha.marcas = c;
+    ficha.add(c);
+  }
+
+  // Expulsos somem do campo e ficam anotados embaixo do nome do time, no placar.
+  mostrarExpulsos() {
+    const cx = CAMPO.x + CAMPO.w / 2;
+    this.textosExpulsos ??= [0, 1].map((ti) =>
+      this.add.text(cx + (ti === 0 ? -175 : 175), 62, '', estilo(11, '#ffffff', { fontFamily: FONTE_FORTE })).setOrigin(0.5).setDepth(3),
+    );
+    this.partida.expulsos.forEach((lista, ti) => {
+      this.textosExpulsos[ti].setText(lista.map((x) => `🟥 ${x.jogador.curto} ${x.minuto}`).join('   '));
+      if (this.textosExpulsos[ti].width > 200) this.textosExpulsos[ti].setScale(200 / this.textosExpulsos[ti].width);
+    });
   }
 
   mostrarCartao(cor, nome) {

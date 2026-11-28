@@ -6,6 +6,7 @@ import { BONUS_GOSTOU, DURACAO_CONVERSA, ESPERA_CONVERSA, PENALIDADE_BRONCA } fr
 import { ABALO, LIMITE_MORAL, MOTIVACAO, calcularEntrosamento, motivoRivalidade, reacaoAoGol } from '../dados/rivalidades.js';
 
 export const MAX_TROCAS = 5;
+const MORAL_GOL = 2; // ânimo de quem fez o gol ou deu a assistência
 
 // Quanto cada posição ajuda em cada parte do jogo.
 const PESOS = {
@@ -128,6 +129,18 @@ export class Partida {
     this.encerrada = false;
     this.minutosJogados = 0; // conta todos os minutos, inclusive acréscimos
     this.estatisticas = { posse: [0, 0], chutes: [0, 0], noGol: [0, 0] };
+    this.expulsos = [[], []];
+    this.marcas = {}; // por id do jogador: { gols, assistencias, amarelos, vermelho }
+  }
+
+  marcar(jogador, tipo) {
+    const m = (this.marcas[jogador.id] ??= { gols: 0, assistencias: 0, amarelos: 0, vermelho: false });
+    if (tipo === 'vermelho') m.vermelho = true;
+    else m[tipo]++;
+  }
+
+  marcasDe(jogador) {
+    return this.marcas[jogador.id] ?? { gols: 0, assistencias: 0, amarelos: 0, vermelho: false };
   }
 
   inteiro(n) {
@@ -262,7 +275,19 @@ export class Partida {
     const ev = { tipo: 'chute', time: ti, idx, jogador: e.jogador, resultado, penalti, goleiro: this.goleiro(1 - ti)?.jogador ?? null, reacoes: [] };
     if (resultado === 'gol') {
       this.placar[ti]++;
-      this.gols.push({ time: ti, jogador: e.jogador, minuto: this.rotuloMinuto, penalti });
+      // Quem deu o passe: na maioria dos gols (menos pênalti) alguém do time deu a assistência.
+      let assistencia = null;
+      if (!penalti && this.rng() < 0.75) {
+        const outros = candidatos.filter((c) => c.idx !== idx);
+        const pesoPasse = ({ e: o }) => (peso('ata', o.vaga.pos) + peso('meio', o.vaga.pos) + 0.05) * forcaEfetiva(o);
+        if (outros.length) assistencia = sortearComPeso(outros, pesoPasse, this.rng).e;
+      }
+      this.gols.push({ time: ti, jogador: e.jogador, assistencia: assistencia?.jogador ?? null, minuto: this.rotuloMinuto, penalti });
+      this.marcar(e.jogador, 'gols');
+      if (assistencia) this.marcar(assistencia.jogador, 'assistencias');
+      // Quem fez o gol ou deu o passe fica um pouquinho mais animado.
+      for (const x of [e, assistencia]) if (x) x.moral = limitar(x.moral + MORAL_GOL, -LIMITE_MORAL, LIMITE_MORAL);
+      ev.assistencia = assistencia?.jogador ?? null;
       ev.reacoes = this.reagirAoGol(e.jogador, 1 - ti);
     }
     return ev;
@@ -292,11 +317,14 @@ export class Partida {
       ev.cartao = 'vermelho';
     } else if (c < 0.24) {
       e.amarelos++;
+      this.marcar(e.jogador, 'amarelos');
       ev.cartao = e.amarelos >= 2 ? 'vermelho' : 'amarelo';
       ev.segundoAmarelo = e.amarelos >= 2;
     }
     if (ev.cartao === 'vermelho') {
       e.expulso = true;
+      this.marcar(e.jogador, 'vermelho');
+      this.expulsos[ti].push({ jogador: e.jogador, minuto: this.rotuloMinuto });
       this.atualizarEntrosamento(ti);
     }
     const eventos = [ev];

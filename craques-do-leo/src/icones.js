@@ -197,6 +197,28 @@ const GERAIS = {
     seta(g, -s * 0.4, -s * 0.18, s * 0.42, -s * 0.18, 0x2e7d32, s * 0.1);
     seta(g, s * 0.4, s * 0.2, -s * 0.42, s * 0.2, VERMELHO, s * 0.1);
   },
+  // Chuteira (assistência), de lado, com o bico para a direita.
+  chuteira(g, s) {
+    g.fillStyle(0x1e88e5, 1);
+    g.fillPoints(
+      [
+        new Phaser.Geom.Point(-s * 0.45, -s * 0.35),
+        new Phaser.Geom.Point(-s * 0.1, -s * 0.35),
+        new Phaser.Geom.Point(-s * 0.05, -s * 0.05),
+        new Phaser.Geom.Point(s * 0.35, s * 0.02),
+        new Phaser.Geom.Point(s * 0.5, s * 0.2),
+        new Phaser.Geom.Point(s * 0.45, s * 0.3),
+        new Phaser.Geom.Point(-s * 0.45, s * 0.3),
+      ],
+      true,
+    );
+    g.fillStyle(0xffffff, 1);
+    g.fillRect(-s * 0.45, s * 0.22, s * 0.9, s * 0.08);
+    g.fillStyle(PRETO, 1);
+    for (const x of [-0.35, -0.15, 0.15, 0.35]) g.fillRect(s * x - s * 0.04, s * 0.3, s * 0.08, s * 0.1);
+    g.lineStyle(Math.max(1, s * 0.06), 0xffffff, 1);
+    g.lineBetween(-s * 0.05, -s * 0.12, s * 0.12, -s * 0.06);
+  },
   lapis(g, s) {
     // Lápis inclinado, para "toque para escrever".
     const pts = (lista) => lista.map(([x, y]) => {
