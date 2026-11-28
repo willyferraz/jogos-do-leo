@@ -379,13 +379,16 @@ export default class CenaMontagem extends Phaser.Scene {
     FORMACOES[outro.formacao].forEach((vaga, i) => {
       const p = this.naTela(MINI, vaga);
       const j = JOGADOR_POR_ID[outro.titulares[i]];
-      if (j) this.camadaCampos.add(fotoJogador(this, p.x, p.y, j, 13, outro.cor, 2));
-      if (j && entOutro.bonus[i] > 0) {
+      if (!j) {
+        this.camadaCampos.add(this.add.circle(p.x, p.y, 7, 0xffffff, 0.6)); // vaga ainda vazia
+        return;
+      }
+      this.camadaCampos.add(fotoJogador(this, p.x, p.y, j, 13, outro.cor, 2));
+      if (entOutro.bonus[i] > 0) {
         this.camadaCampos.add(
           this.add.text(p.x + 11, p.y - 12, `+${entOutro.bonus[i]}`, estilo(11, '#69f0ae', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 3 })).setOrigin(0, 0.5),
         );
       }
-      else this.camadaCampos.add(this.add.circle(p.x, p.y, 7, 0xffffff, 0.6));
     });
 
     // Força dos dois times

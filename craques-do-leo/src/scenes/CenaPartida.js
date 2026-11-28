@@ -105,7 +105,7 @@ export default class CenaPartida extends Phaser.Scene {
   // ---------- a cada minuto de jogo ----------
 
   tick() {
-    if (this.comemorando) return; // o relógio espera a comemoração do gol acabar
+    if (this.comemorando || this.aguardandoPenalti) return; // o relógio espera a comemoração do gol ou a escolha do batedor
     if (this.espera > 0) {
       this.espera--;
       return;
@@ -126,7 +126,7 @@ export default class CenaPartida extends Phaser.Scene {
     const falta = eventos.find((e) => e.tipo === 'falta');
     const penalti = eventos.find((e) => e.tipo === 'penalti');
 
-    if (penalti) this.jogadaDePenalti(falta, chute);
+    if (penalti) this.jogadaDePenalti(falta, penalti.time);
     else if (falta) this.jogadaDeFalta(posse.time, falta);
     else if (posse) this.jogadaNormal(posse.time, chute);
 
@@ -186,19 +186,57 @@ export default class CenaPartida extends Phaser.Scene {
     }
   }
 
-  jogadaDePenalti(falta, chute) {
-    this.jogadaDeFalta(chute.time, falta);
-    const nome = this.partida.times[chute.time].nome;
+  // Pênalti: o jogo para, o time escolhe quem vai bater, e aí acontece a cobrança.
+  jogadaDePenalti(falta, ti) {
+    this.jogadaDeFalta(ti, falta);
+    const nome = this.partida.times[ti].nome;
     this.mostrarAviso('Pênalti!', '#ffeb3b', `para ${nome}`);
     this.adicionarMensagem(`Pênalti para ${nome}!`);
-    this.espera = 1;
-    const cobrador = this.fichas[chute.time][chute.idx];
-    const marca = this.pontoDeChute(chute.time, true);
-    cobrador.alvoForcado = marca;
+    this.aguardandoPenalti = true;
     this.portador = null;
     this.voo = null;
-    this.depois(500, () => this.bola.setPosition(marca.x + (chute.time === 0 ? 10 : -10), marca.y));
-    this.depois(1300, () => this.chutar(chute, cobrador));
+    const marca = this.pontoDeChute(ti, true);
+    this.bola.setPosition(marca.x + (ti === 0 ? 10 : -10), marca.y);
+    this.time.delayedCall(1500, () => this.escolherCobrador(ti));
+  }
+
+  escolherCobrador(ti) {
+    const t = this.partida.times[ti];
+    const c = this.add.container(CAMPO.x + CAMPO.w / 2, CAMPO.y + CAMPO.h / 2).setDepth(12);
+    c.add(caixa(this, 0, 0, 780, 440, { cor: TEMA.painelEscuro, raio: 30, alfa: 0.96, borda: t.cor, bordaAlfa: 0.9, larguraBorda: 5, sombra: 0.6 }));
+    c.add(this.add.text(0, -180, `Pênalti para ${t.nome}!`, estiloForte(40, corHex(t.cor))).setOrigin(0.5));
+    c.add(this.add.text(0, -138, 'Quem vai bater? Toque no craque.', estilo(20, '#ffffff')).setOrigin(0.5));
+    const lista = this.partida.emCampo(ti);
+    lista.forEach(({ e, idx }, k) => {
+      const linha = Math.floor(k / 6);
+      const naLinha = Math.min(6, lista.length - linha * 6);
+      const x = (k % 6 - (naLinha - 1) / 2) * 118;
+      const y = -55 + linha * 118;
+      const foto = fotoJogador(this, x, y, e.jogador, 36, e.vaga.pos === 'GOL' ? corDoGoleiro(t.cor) : t.cor, 4);
+      const alvo = this.add.circle(x, y + 14, 50, 0xffffff, 0.001).setInteractive({ useHandCursor: true });
+      alvo.on('pointerover', () => foto.setScale(1.12));
+      alvo.on('pointerout', () => foto.setScale(1));
+      alvo.on('pointerdown', () => {
+        c.destroy();
+        this.baterPenalti(ti, idx);
+      });
+      c.add([foto, textoQueCabe(this, x, y + 50, e.jogador.curto, 112, estiloForte(16)).setOrigin(0.5), alvo]);
+    });
+    c.setScale(0.5);
+    this.tweens.add({ targets: c, scale: 1, duration: 250, ease: 'Back.easeOut' });
+  }
+
+  baterPenalti(ti, idx) {
+    const chute = this.partida.cobrarPenalti(idx);
+    this.aguardandoPenalti = false;
+    if (!chute) return;
+    this.espera = 3; // dá tempo da cobrança acontecer, mesmo na velocidade rápida
+    const cobrador = this.fichas[ti][chute.idx];
+    const marca = this.pontoDeChute(ti, true);
+    cobrador.alvoForcado = { x: marca.x + (ti === 0 ? -14 : 14), y: marca.y };
+    cobrador.corrida = true;
+    this.adicionarMensagem(`${chute.jogador.curto} vai bater o pênalti...`);
+    this.time.delayedCall(1400, () => this.chutar(chute, cobrador));
   }
 
   chutar(ev, atirador) {

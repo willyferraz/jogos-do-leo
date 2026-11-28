@@ -5,8 +5,8 @@
 // - ninguém bate a segunda vez antes de todos do time (até o goleiro) terem batido;
 // - se um time terminou com menos jogadores, o outro também só usa essa quantidade antes de repetir.
 import { forcaEfetiva } from './partida.js';
+import { chanceDeGolPenalti } from '../dados/penaltis.js';
 
-const limitar = (v, min, max) => Math.max(min, Math.min(max, v));
 
 export class DisputaPenaltis {
   constructor(partida, rng = Math.random) {
@@ -49,9 +49,8 @@ export class DisputaPenaltis {
     const e = t.emCampo.find((x) => x.jogador.id === jogador.id);
     if (!e || this.vencedor != null) return null;
     t.jaBateram.add(jogador.id);
-    const forca = forcaEfetiva(e);
     const forcaGoleiro = forcaEfetiva(this.goleiro(1 - ti));
-    const pGol = limitar(0.75 * Math.sqrt(forca / forcaGoleiro), 0.55, 0.9);
+    const pGol = chanceDeGolPenalti(jogador, forcaGoleiro);
     const x = this.rng();
     const resultado = x < pGol ? 'gol' : x < pGol + (1 - pGol) * 0.6 ? 'defesa' : 'fora';
     t.cobrancas.push({ jogador, resultado });

@@ -2,6 +2,7 @@
 // Não desenha nada na tela, só faz as contas. A cena CenaPartida mostra o resultado.
 
 import { FORMACOES, forcaNaVaga } from '../dados/posicoes.js';
+import { aproveitamentoPenalti, chanceDeGolPenalti } from '../dados/penaltis.js';
 import { BONUS_GOSTOU, DURACAO_CONVERSA, ESPERA_CONVERSA, PENALIDADE_BRONCA } from '../dados/treinador.js';
 import { ABALO, LIMITE_MORAL, MOTIVACAO, calcularEntrosamento, motivoRivalidade, reacaoAoGol } from '../dados/rivalidades.js';
 
@@ -218,6 +219,8 @@ export class Partida {
   // Avança um minuto e devolve a lista do que aconteceu.
   passo() {
     if (this.encerrada) return [];
+    // Pênalti que ninguém escolheu quem bate (ex.: no simulador): bate o melhor batedor em campo.
+    if (this.penaltiPendente) return [this.cobrarPenalti(this.melhorCobrador(this.penaltiPendente.time))];
     if (this.tempo === 1 && this.minuto >= 45 + this.acrescimo[0]) {
       this.tempo = 2;
       this.minuto = 45;
@@ -259,15 +262,30 @@ export class Partida {
     return eventos;
   }
 
-  chute(ti, forcaGoleiro, penalti) {
+  // Melhor batedor de pênalti em campo (usado quando ninguém escolhe, como no simulador).
+  melhorCobrador(ti) {
+    return this.emCampo(ti).reduce((m, c) => (aproveitamentoPenalti(c.e.jogador) > aproveitamentoPenalti(m.e.jogador) ? c : m)).idx;
+  }
+
+  // Bate o pênalti que está esperando, com o jogador escolhido (idx na lista do campo).
+  cobrarPenalti(idx) {
+    const p = this.penaltiPendente;
+    if (!p) return null;
+    this.penaltiPendente = null;
+    const e = this.times[p.time].campo[idx];
+    const escolhido = e && !e.expulso ? idx : this.melhorCobrador(p.time);
+    return this.chute(p.time, p.forcaGoleiro, true, escolhido);
+  }
+
+  chute(ti, forcaGoleiro, penalti, idxCobrador) {
     const candidatos = this.emCampo(ti).filter(({ e }) => e.vaga.pos !== 'GOL');
     const pesoChute = ({ e }) => (peso('ata', e.vaga.pos) + 0.05) * forcaEfetiva(e);
     const escolhido = penalti
-      ? candidatos.reduce((melhor, c) => (pesoChute(c) > pesoChute(melhor) ? c : melhor))
+      ? this.emCampo(ti).find((c) => c.idx === idxCobrador) ?? this.emCampo(ti).find((c) => c.idx === this.melhorCobrador(ti))
       : sortearComPeso(candidatos, pesoChute, this.rng);
     const { e, idx } = escolhido;
     const f = forcaEfetiva(e);
-    const pGol = penalti ? limitar(0.75 * Math.sqrt(f / forcaGoleiro), 0.6, 0.92) : limitar(0.28 * (f / forcaGoleiro) ** 1.5, 0.1, 0.5);
+    const pGol = penalti ? chanceDeGolPenalti(e.jogador, forcaGoleiro) : limitar(0.28 * (f / forcaGoleiro) ** 1.5, 0.1, 0.5);
     const x = this.rng();
     const resultado = x < pGol ? 'gol' : x < pGol + (1 - pGol) * 0.55 ? 'defesa' : 'fora';
     this.estatisticas.chutes[ti]++;
@@ -329,8 +347,9 @@ export class Partida {
     }
     const eventos = [ev];
     if (this.rng() < 0.04) {
+      // O pênalti fica esperando alguém escolher o batedor (veja cobrarPenalti).
+      this.penaltiPendente = { time: adversario, forcaGoleiro };
       eventos.push({ tipo: 'penalti', time: adversario });
-      eventos.push(this.chute(adversario, forcaGoleiro, true));
     }
     return eventos;
   }

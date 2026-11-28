@@ -266,3 +266,17 @@ test('pênaltis: empate depois de 5 vai para a morte súbita', async () => {
   d.cobrar(1, d.podeBater(1)[0]);
   assert.equal(d.vencedor, 0);
 });
+
+test('pênalti na partida: espera escolher o batedor e bate com quem foi escolhido', () => {
+  const p = new Partida(doisTimes().map(montarParaPartida), rngFixo(3));
+  p.penaltiPendente = { time: 0, forcaGoleiro: 88 };
+  const ev = p.cobrarPenalti(10);
+  assert.equal(ev.tipo, 'chute');
+  assert.ok(ev.penalti);
+  assert.equal(ev.idx, 10);
+  assert.equal(p.penaltiPendente, null);
+  // Sem ninguém escolher, o próximo passo bate com o melhor batedor.
+  p.penaltiPendente = { time: 1, forcaGoleiro: 88 };
+  const [auto] = p.passo();
+  assert.equal(auto.idx, p.melhorCobrador(1));
+});
