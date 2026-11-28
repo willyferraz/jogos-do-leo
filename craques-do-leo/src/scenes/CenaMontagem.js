@@ -9,7 +9,7 @@ import { FORMACOES, POSICOES, corDaPosicao, fatorDoJogador, forcaNaVaga } from '
 import { calcularEntrosamento } from '../dados/rivalidades.js';
 import { calcularSetores } from '../logica/partida.js';
 import { escolherReservas, mediaDosSetores } from '../logica/reservas.js';
-import { FONTE_FORTE, TEMA, botao, caixa, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, linhaEntrosamento, telaHD, textoNome, textoQueCabe } from '../ui.js';
+import { COR_ENTROSAMENTO, FONTE_FORTE, TEMA, botao, caixa, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, linhaEntrosamento, telaHD, textoNome, textoQueCabe } from '../ui.js';
 
 // Abas da lista de craques, uma por posição. O meio-campo usa tons de azul (volante escuro, meia claro).
 const ABAS = [
@@ -369,7 +369,8 @@ export default class CenaMontagem extends Phaser.Scene {
     const vagasOutro = FORMACOES[outro.formacao];
     const campoOutro = vagasOutro.map((vaga, i) => ({ jogador: JOGADOR_POR_ID[outro.titulares[i]], vaga }));
     const linhasOutro = this.add.graphics();
-    for (const [a, b, motivo] of calcularEntrosamento(campoOutro).pares) {
+    const entOutro = calcularEntrosamento(campoOutro);
+    for (const [a, b, motivo] of entOutro.pares) {
       const pa = this.naTela(MINI, vagasOutro[a]);
       const pb = this.naTela(MINI, vagasOutro[b]);
       linhaEntrosamento(linhasOutro, pa.x, pa.y, pb.x, pb.y, motivo, 3);
@@ -379,6 +380,11 @@ export default class CenaMontagem extends Phaser.Scene {
       const p = this.naTela(MINI, vaga);
       const j = JOGADOR_POR_ID[outro.titulares[i]];
       if (j) this.camadaCampos.add(fotoJogador(this, p.x, p.y, j, 13, outro.cor, 2));
+      if (j && entOutro.bonus[i] > 0) {
+        this.camadaCampos.add(
+          this.add.text(p.x + 11, p.y - 12, `+${entOutro.bonus[i]}`, estilo(11, '#69f0ae', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 3 })).setOrigin(0, 0.5),
+        );
+      }
       else this.camadaCampos.add(this.add.circle(p.x, p.y, 7, 0xffffff, 0.6));
     });
 
@@ -454,7 +460,9 @@ export default class CenaMontagem extends Phaser.Scene {
       this.camadaCampos.add(
         textoNome(this, x, y + 28, j.curto, 90, estilo(14, '#ffffff', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 4, align: 'center' })).setOrigin(0.5, 0),
       );
-      this.badge(x + 28, y - 20, forcaNaVaga(j, vaga.pos) + bonus, corDoFator(fatorDoJogador(j, vaga.pos)));
+      this.badge(x + 28, y - 20, forcaNaVaga(j, vaga.pos), corDoFator(fatorDoJogador(j, vaga.pos)));
+      // Bônus de entrosamento ao lado da nota (a nota em si não muda).
+      if (bonus > 0) this.camadaCampos.add(etiqueta(this, x + 30, y + 1, `+${bonus}`, COR_ENTROSAMENTO.verde, { largura: 30, altura: 18, tamanho: 12, corTexto: '#0b1026' }));
       return;
     }
     const marcada = this.vagaSelecionada === i;
