@@ -95,7 +95,7 @@ for (let n = 0; n < N; n++) {
       // Robôs fazem coisas aleatórias
       for (const ti of [0, 1]) {
         const t = p.times[ti];
-        if (rng() < 0.02) p.mudarTatica(ti, sorteio(TATICAS), sorteio(['ataque', 'defesa']));
+        if (rng() < 0.02) p.mudarTatica(ti, sorteio(TATICAS));
         if (rng() < 0.03) p.conversar(ti, sorteio(CONVERSAS));
         if (rng() < 0.015 && t.banco.length) {
           const r = p.substituir(ti, Math.floor(rng() * 11), Math.floor(rng() * t.banco.length));

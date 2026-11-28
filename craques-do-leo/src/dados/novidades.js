@@ -3,10 +3,18 @@
 // Para uma versão nova: acrescente um item no começo da lista e mude a versão no package.json.
 export const NOVIDADES = [
   {
+    versao: '1.0.3',
+    data: '28 de novembro de 2026',
+    itens: [
+      '📋 As 8 instruções agora são uma escolha só: o time segue uma de cada vez, sem misturar ataque e defesa.',
+      '🎨 Botões das táticas com desenhos novos, com sombra, brilho e volume.',
+    ],
+  },
+  {
     versao: '1.0.2',
     data: '28 de novembro de 2026',
     itens: [
-      '📋 Táticas novas: agora são 8, separadas em Ataque e Defesa. Chegaram Contra-ataque, Trabalhar a bola, Pressão na saída e Marcação por zona.',
+      '📋 Táticas novas: agora são 8. Chegaram Contra-ataque, Trabalhar a bola, Pressão na saída e Marcação por zona.',
       '⭐ Os craques (os melhores de cada posição) fazem diferença em algumas táticas.',
       '📊 Estatísticas com mais listas: minutos por gol, gols sofridos por jogo, cartões por jogo e muito mais.',
       '✅ Selo de parabéns na tela inicial para quem entrou com a conta Google.',

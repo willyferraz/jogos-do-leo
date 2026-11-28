@@ -1,6 +1,6 @@
-// Instruções que cada time pode dar durante o jogo: uma para quando ataca e outra para quando defende.
+// Instruções que cada time pode dar durante o jogo (uma por vez).
 // Cada uma ajuda numa situação e deixa o time mais fraco em outra.
-// O contra-ataque é um jeito de jogar do time inteiro: vale para o ataque e para a defesa ao mesmo tempo.
+// Algumas mexem no ataque, outras na defesa; normal e contra-ataque mexem nos dois.
 import { TODOS_JOGADORES } from './jogadores.js';
 
 export const TATICAS = {
@@ -16,6 +16,7 @@ export const TATICAS = {
 
 export const TATICAS_ATAQUE = ['normal', 'contra', 'tudo', 'trabalhar', 'lados'];
 export const TATICAS_DEFESA = ['normal', 'contra', 'pressao', 'zona', 'retranca'];
+export const ORDEM_TATICAS = ['normal', 'contra', 'tudo', 'trabalhar', 'lados', 'pressao', 'zona', 'retranca'];
 
 // Craques (classe mundial): os 15% mais fortes de cada posição, entre todos os jogadores do jogo.
 const PARTE_CRAQUES = 0.15;

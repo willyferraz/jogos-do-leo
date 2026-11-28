@@ -320,20 +320,18 @@ export class Partida {
     return this.times[ti].campo.find((e) => e.vaga.pos === 'GOL' && !e.expulso) ?? null;
   }
 
-  // bloco: 'ataque' ou 'defesa'. O contra-ataque vale para os dois; trocar um bloco tira o contra-ataque do outro.
-  mudarTatica(ti, tatica, bloco = 'ataque') {
+  // Uma instrução por vez. As de ataque deixam a defesa normal e vice-versa;
+  // normal e contra-ataque valem para o ataque e a defesa ao mesmo tempo.
+  mudarTatica(ti, tatica) {
     const t = this.times[ti];
-    if (!TATICAS_ATAQUE.includes(tatica)) bloco = 'defesa';
-    if (!TATICAS_DEFESA.includes(tatica)) bloco = 'ataque';
-    if (tatica === 'contra') {
-      t.taticaAtaque = t.taticaDefesa = 'contra';
-    } else {
-      if (bloco === 'ataque') t.taticaAtaque = tatica;
-      else t.taticaDefesa = tatica;
-      if (t.taticaAtaque === 'contra') t.taticaAtaque = 'normal';
-      if (t.taticaDefesa === 'contra') t.taticaDefesa = 'normal';
-    }
-    if (t.taticaDefesa === 'retranca' && bloco === 'defesa' && tatica === 'retranca') t.retrancaDesde = this.minutosJogados;
+    t.taticaAtaque = TATICAS_ATAQUE.includes(tatica) ? tatica : 'normal';
+    t.taticaDefesa = TATICAS_DEFESA.includes(tatica) ? tatica : 'normal';
+    if (tatica === 'retranca') t.retrancaDesde = this.minutosJogados;
+  }
+
+  tatica(ti) {
+    const t = this.times[ti];
+    return t.taticaAtaque !== 'normal' ? t.taticaAtaque : t.taticaDefesa;
   }
 
   taticas(ti) {

@@ -2,6 +2,7 @@
 // Cada função desenha o ícone centrado em (0, 0), cabendo num quadrado de lado "s".
 
 import Phaser from 'phaser';
+import { texturaTatica } from './iconesTatica.js';
 
 const BRANCO = 0xffffff;
 const PRETO = 0x1d2b53;
@@ -503,6 +504,10 @@ export const NOMES_ICONES = Object.keys(TODOS);
 
 // Cria o ícone como um objeto Graphics na posição (x, y).
 export function icone(cena, x, y, nome, s) {
+  if (nome.startsWith('tatica-')) {
+    const chave = texturaTatica(cena, nome.slice(7));
+    if (chave) return cena.add.image(x, y, chave).setDisplaySize(s * 1.08, s * 1.08);
+  }
   const g = cena.add.graphics({ x, y });
   TODOS[nome]?.(g, s);
   return g;

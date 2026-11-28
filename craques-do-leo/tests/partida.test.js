@@ -179,14 +179,15 @@ test('táticas: contra retranca, atacar pelos lados é melhor que normal', () =>
   assert.ok(lados[0] > normal[0] * 1.1, `lados ${lados} vs normal ${normal}`);
 });
 
-test('táticas: o contra-ataque vale para ataque e defesa; trocar um bloco tira o contra-ataque', () => {
+test('táticas: uma instrução por vez (ataque deixa a defesa normal e vice-versa)', () => {
   const p = new Partida(doisTimes().map(montarParaPartida), rngFixo(3));
   p.mudarTatica(0, 'contra');
   assert.deepEqual(p.taticas(0), { ataque: 'contra', defesa: 'contra' });
   p.mudarTatica(0, 'zona');
   assert.deepEqual(p.taticas(0), { ataque: 'normal', defesa: 'zona' });
   p.mudarTatica(0, 'lados');
-  assert.deepEqual(p.taticas(0), { ataque: 'lados', defesa: 'zona' });
+  assert.deepEqual(p.taticas(0), { ataque: 'lados', defesa: 'normal' });
+  assert.equal(p.tatica(0), 'lados');
 });
 
 test('pressionar cansa mais o time', () => {
