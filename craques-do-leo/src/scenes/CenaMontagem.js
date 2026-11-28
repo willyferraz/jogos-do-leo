@@ -9,7 +9,7 @@ import { FORMACOES, POSICOES, corDaPosicao, fatorDoJogador, forcaNaVaga } from '
 import { calcularEntrosamento } from '../dados/rivalidades.js';
 import { calcularSetores } from '../logica/partida.js';
 import { escolherReservas, mediaDosSetores } from '../logica/reservas.js';
-import { FONTE_FORTE, TEMA, botao, caixa, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, linhaEntrosamento, telaHD, textoQueCabe } from '../ui.js';
+import { FONTE_FORTE, TEMA, botao, caixa, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, linhaEntrosamento, telaHD, textoNome, textoQueCabe } from '../ui.js';
 
 // Abas da lista de craques, uma por posição. O meio-campo usa tons de azul (volante escuro, meia claro).
 const ABAS = [
@@ -271,13 +271,13 @@ export default class CenaMontagem extends Phaser.Scene {
     c.add(caixa(this, -CARTA_L / 2 + 4, 0, 5, CARTA_A - 16, { cor: corDaPosicao(j.pos), raio: 3, sombra: 0, brilho: 0 }));
     c.add(fotoJogador(this, -CARTA_L / 2 + 28, 0, j, 20, dono >= 0 ? this.estado.times[dono].cor : corDaPosicao(j.pos), 3));
     const corNome = dono >= 0 ? '#ffffff' : '#1d2b53';
-    c.add(textoQueCabe(this, -CARTA_L / 2 + 52, -18, j.curto, 62, estilo(13, corNome, { fontFamily: FONTE_FORTE })));
-    c.add(etiqueta(this, -CARTA_L / 2 + 67, 10, j.pos, corDaPosicao(j.pos), { corTexto: '#ffffff' }));
-    if (dono >= 0) c.add(textoQueCabe(this, -CARTA_L / 2 + 86, 9, this.estado.times[dono].nome, 40, estilo(10, '#ffffff')).setOrigin(0, 0.5));
+    c.add(textoNome(this, -CARTA_L / 2 + 52, -8, j.curto, 64, estilo(14, corNome, { fontFamily: FONTE_FORTE })).setOrigin(0, 0.5));
+    c.add(etiqueta(this, -CARTA_L / 2 + 67, 16, j.pos, corDaPosicao(j.pos), { corTexto: '#ffffff' }));
+    if (dono >= 0) c.add(textoQueCabe(this, -CARTA_L / 2 + 86, 16, this.estado.times[dono].nome, 40, estilo(10, '#ffffff')).setOrigin(0, 0.5));
     c.add(this.add.text(CARTA_L / 2 - 6, -8, String(j.forca), estilo(20, corNome, { fontFamily: FONTE_FORTE })).setOrigin(1, 0.5));
     if (this.vagaSelecionada != null && dono < 0) {
       const vaga = FORMACOES[this.timeDaVez.formacao][this.vagaSelecionada];
-      c.add(etiqueta(this, CARTA_L / 2 - 20, 14, String(forcaNaVaga(j, vaga.pos)), corDoFator(fatorDoJogador(j, vaga.pos)), { tamanho: 11 }));
+      c.add(etiqueta(this, CARTA_L / 2 - 20, 16, String(forcaNaVaga(j, vaga.pos)), corDoFator(fatorDoJogador(j, vaga.pos)), { tamanho: 11 }));
     }
     if (dono >= 0) {
       c.setAlpha(0.5);
@@ -361,7 +361,7 @@ export default class CenaMontagem extends Phaser.Scene {
     if (j) {
       this.camadaCampos.add(fotoJogador(this, x, y, j, 26, t.cor, 4));
       this.camadaCampos.add(
-        textoQueCabe(this, x, y + 37, j.curto, 88, estilo(13, '#ffffff', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 4 })).setOrigin(0.5),
+        textoNome(this, x, y + 28, j.curto, 90, estilo(14, '#ffffff', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 4, align: 'center' })).setOrigin(0.5, 0),
       );
       this.badge(x + 28, y - 20, forcaNaVaga(j, vaga.pos) + bonus, corDoFator(fatorDoJogador(j, vaga.pos)));
       return;

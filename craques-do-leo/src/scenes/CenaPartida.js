@@ -6,7 +6,7 @@ import { montarParaPartida } from '../logica/escalacao.js';
 import { Partida } from '../logica/partida.js';
 import { ORDEM_TATICAS, TATICAS } from '../dados/taticas.js';
 import { CONVERSAS, ORDEM_CONVERSAS } from '../dados/treinador.js';
-import { FONTE_FORTE, TEMA, botao, botaoIcone, caixa, corHex, corTextoSobre, desenharCampo, estilo, estiloForte, fotoJogador, linhaEntrosamento, telaHD, textoQueCabe } from '../ui.js';
+import { FONTE_FORTE, TEMA, botao, botaoIcone, caixa, corHex, corTextoSobre, desenharCampo, encaixarNome, estilo, estiloForte, fotoJogador, linhaEntrosamento, telaHD, textoQueCabe } from '../ui.js';
 
 // Campo na proporção de um campo de verdade (105 x 68 metros).
 const CAMPO = { x: 24, y: 74, w: 862, h: 558 };
@@ -534,7 +534,7 @@ export default class CenaPartida extends Phaser.Scene {
     this.fichas = this.partida.times.map((t, ti) =>
       t.campo.map((e, idx) => {
         const c = this.add.container(0, 0).setDepth(2);
-        const nome = this.add.text(0, 27, '', estilo(12, '#ffffff', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 3 })).setOrigin(0.5);
+        const nome = this.add.text(0, 19, '', estilo(12, '#ffffff', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 3, align: 'center', lineSpacing: -3 })).setOrigin(0.5, 0);
         c.add(nome);
         Object.assign(c, { nome, foto: null, ti, idx, fase: Math.random() * Math.PI * 2, ritmo: 0.7 + Math.random() * 0.6, folego: 1, alvoForcado: null });
         const inicio = this.naTela(ti, Math.min(e.vaga.x * 0.9, 0.45), e.vaga.y);
@@ -555,9 +555,7 @@ export default class CenaPartida extends Phaser.Scene {
           if (e.vaga.pos === 'GOL') ficha.foto.anel.setStrokeStyle(4, 0xffeb3b);
           ficha.addAt(ficha.foto, 0);
           ficha.jogador = e.jogador;
-          ficha.nome.setText(e.jogador.curto);
-          if (ficha.nome.width > 90) ficha.nome.setScale(90 / ficha.nome.width);
-          else ficha.nome.setScale(1);
+          encaixarNome(ficha.nome, e.jogador.curto, 84);
         }
         ficha.setVisible(!e.expulso);
         ficha.folego = 0.6 + 0.4 * (e.energia / 100); // cansado corre menos

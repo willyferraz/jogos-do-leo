@@ -390,6 +390,31 @@ export function fotoJogador(cena, x, y, jogador, raio, corAnel = 0xffffff, largu
   return c;
 }
 
+// Nome de jogador: se não cabe numa linha e é composto ("Gabriel Magalhães", "Alexander-Arnold"),
+// quebra em duas linhas para a letra continuar grande. Se ainda não couber, encolhe.
+export function quebrarNome(nome) {
+  const cortes = [];
+  for (let i = 0; i < nome.length; i++) if (nome[i] === ' ' || nome[i] === '-') cortes.push(i);
+  if (!cortes.length) return null;
+  const meio = nome.length / 2;
+  const i = cortes.sort((a, b) => Math.abs(a - meio) - Math.abs(b - meio))[0];
+  return nome[i] === '-' ? [nome.slice(0, i + 1), nome.slice(i + 1)] : [nome.slice(0, i), nome.slice(i + 1)];
+}
+
+export function encaixarNome(t, nome, largura) {
+  t.setScale(1).setText(nome);
+  if (t.width > largura) {
+    const linhas = quebrarNome(nome);
+    if (linhas) t.setText(linhas.join('\n'));
+  }
+  if (t.width > largura) t.setScale(largura / t.width);
+  return t;
+}
+
+export function textoNome(cena, x, y, nome, largura, est) {
+  return encaixarNome(cena.add.text(x, y, '', { lineSpacing: -3, ...est }), nome, largura);
+}
+
 // Texto que encolhe para caber na largura indicada.
 export function textoQueCabe(cena, x, y, texto, largura, est) {
   const t = cena.add.text(x, y, texto, est);
