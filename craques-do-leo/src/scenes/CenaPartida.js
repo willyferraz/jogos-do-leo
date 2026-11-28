@@ -775,7 +775,7 @@ export default class CenaPartida extends Phaser.Scene {
     this.fichas = this.partida.times.map((t, ti) =>
       t.campo.map((e, idx) => {
         const c = this.add.container(0, 0).setDepth(2);
-        const nome = this.add.text(0, 19, '', estilo(12, '#ffffff', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 3, align: 'center', lineSpacing: -3 })).setOrigin(0.5, 0);
+        const nome = this.add.text(0, 24, '', estilo(12, '#ffffff', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 3, align: 'center', lineSpacing: -3 })).setOrigin(0.5, 0);
         c.add(nome);
         Object.assign(c, { nome, foto: null, ti, idx, fase: Math.random() * Math.PI * 2, ritmo: 0.7 + Math.random() * 0.6, folego: 1, alvoForcado: null });
         const inicio = this.naTela(ti, Math.min(e.vaga.x * 0.9, 0.45), e.vaga.y);
@@ -792,8 +792,9 @@ export default class CenaPartida extends Phaser.Scene {
         const ficha = this.fichas[ti][idx];
         if (ficha.jogador !== e.jogador) {
           ficha.foto?.destroy();
-          ficha.foto = fotoJogador(this, 0, 0, e.jogador, 19, t.cor, 4, t.cor);
-          if (e.vaga.pos === 'GOL') ficha.foto.anel.setStrokeStyle(4, corDoGoleiro(t.cor));
+          // Bolinha do campo: foto, anel grosso na cor do time e borda preta por fora.
+          ficha.foto = fotoJogador(this, 0, 0, e.jogador, 16, t.cor, 6, t.cor, { contorno: true });
+          if (e.vaga.pos === 'GOL') ficha.foto.anel.setStrokeStyle(6, corDoGoleiro(t.cor));
           ficha.addAt(ficha.foto, 0);
           ficha.jogador = e.jogador;
           encaixarNome(ficha.nome, e.jogador.curto, 84);

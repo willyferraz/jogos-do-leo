@@ -163,6 +163,8 @@ export default class CenaJogadores extends Phaser.Scene {
         if (bloqueada) this.camada.add(this.add.text(x0 + 450, y, 'do outro time', estilo(12, '#6f7fae')).setOrigin(0, 0.5));
       });
     });
+    // Guarda na hora cada mudança (nome, cor, época), mesmo sem apertar "Pronto".
+    ultimos = this.jogadores.map((j) => ({ ...j }));
     const ok = this.jogadores.every((j) => j.nome.trim().length > 0);
     this.botaoPronto.setAtivo(ok);
   }

@@ -374,9 +374,17 @@ export const iniciais = (j) =>
     .slice(0, 2)
     .toUpperCase();
 
-export function fotoJogador(cena, x, y, jogador, raio, corAnel = 0xffffff, larguraAnel = 3, corFundo = null) {
+// contorno: anel de cor todo por fora da foto (sem cobrir o rosto) e uma borda preta em volta,
+// para os dois times se distinguirem bem no campo, mesmo com cores parecidas com a grama.
+export function fotoJogador(cena, x, y, jogador, raio, corAnel = 0xffffff, larguraAnel = 3, corFundo = null, { contorno = false } = {}) {
   const c = cena.add.container(x, y);
-  c.add(cena.add.circle(0, raio * 0.12, raio + 1, 0x000000, 0.35));
+  if (contorno) {
+    const fora = raio + larguraAnel;
+    c.add(cena.add.circle(0, fora * 0.12, fora + 3, 0x000000, 0.35));
+    c.add(cena.add.circle(0, 0, fora + 2, 0x000000));
+  } else {
+    c.add(cena.add.circle(0, raio * 0.12, raio + 1, 0x000000, 0.35));
+  }
   c.add(cena.add.circle(0, 0, raio, corFundo ?? corDaPosicao(jogador.pos)));
   const chave = `foto-${jogador.id}`;
   if (jogador.foto && cena.textures.exists(chave)) {
@@ -384,7 +392,7 @@ export function fotoJogador(cena, x, y, jogador, raio, corAnel = 0xffffff, largu
   } else {
     c.add(cena.add.text(0, 0, iniciais(jogador), estilo(Math.max(9, Math.round(raio * 0.75)), '#ffffff', { fontFamily: FONTE_FORTE })).setOrigin(0.5));
   }
-  c.anel = cena.add.circle(0, 0, raio).setStrokeStyle(larguraAnel, corAnel);
+  c.anel = cena.add.circle(0, 0, contorno ? raio + larguraAnel / 2 : raio).setStrokeStyle(larguraAnel, corAnel);
   c.add(c.anel);
   return c;
 }
