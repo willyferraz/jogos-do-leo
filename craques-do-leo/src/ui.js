@@ -151,7 +151,7 @@ export function clicavel(img) {
 }
 
 // Cores das linhas de entrosamento.
-export const COR_ENTROSAMENTO = { verde: 0x69f0ae, laranja: 0xff9100 };
+export const COR_ENTROSAMENTO = { roxo: 0xe040fb, verde: 0x69f0ae, laranja: 0xff9100 };
 
 // Linha tracejada de entrosamento entre dois jogadores.
 export function linhaEntrosamento(g, x1, y1, x2, y2, motivo, espessura = 4, alfa = 0.9) {

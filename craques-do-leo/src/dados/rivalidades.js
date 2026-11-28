@@ -58,16 +58,18 @@ export function reacaoAoGol(rival) {
   return grupo === 'GOL' || grupo === 'DEF' ? 'abalado' : 'motivado';
 }
 
-// Entrosamento: +2 para cada companheiro entrosado (no máximo +4).
+// Entrosamento: +2 para cada companheiro entrosado (no máximo +6).
 // Entrosado = mesma seleção OU jogaram juntos no mesmo clube por pelo menos 1 temporada completa.
 // Só vale entre setores que jogam perto, pela vaga onde cada um está jogando:
 // goleiro com defesa; defesa com defesa e meio; meio com todo mundo menos o goleiro; ataque com meio e ataque.
-// Linha verde (+2): mesma seleção, ou 3 temporadas completas (ou mais) juntos no mesmo clube.
+// Linha roxa (+4): 5 temporadas completas (ou mais) juntos no mesmo clube. É raro e vale muito.
+// Linha verde (+2): mesma seleção, ou 3 ou 4 temporadas completas juntos no mesmo clube.
 // Linha laranja (+1): 1 ou 2 temporadas completas juntos no mesmo clube.
 // Menos de 1 temporada completa juntos não conta.
-export const BONUS_ENTROSAMENTO = { verde: 2, laranja: 1 };
-export const MAX_ENTROSAMENTO = 4;
+export const BONUS_ENTROSAMENTO = { roxo: 4, verde: 2, laranja: 1 };
+export const MAX_ENTROSAMENTO = 6;
 export const TEMPORADAS_JUNTOS = 3;
+export const TEMPORADAS_MUITO_JUNTOS = 5;
 const SETORES_LIGADOS = new Set(['GOL-DEF', 'DEF-DEF', 'DEF-MEI', 'MEI-MEI', 'MEI-ATA', 'ATA-ATA']);
 
 export function setoresSeEntendem(posA, posB) {
@@ -76,10 +78,11 @@ export function setoresSeEntendem(posA, posB) {
   return SETORES_LIGADOS.has(`${a}-${b}`) || SETORES_LIGADOS.has(`${b}-${a}`);
 }
 
-// Tipo de entrosamento entre dois jogadores: 'verde', 'laranja' ou null.
+// Tipo de entrosamento entre dois jogadores: 'roxo', 'verde', 'laranja' ou null.
 export function motivoEntrosamento(a, b) {
-  if (a.pais === b.pais) return 'verde';
   const juntos = temporadasJuntos(a.id, b.id);
+  if (juntos >= TEMPORADAS_MUITO_JUNTOS) return 'roxo';
+  if (a.pais === b.pais) return 'verde';
   if (juntos >= TEMPORADAS_JUNTOS) return 'verde';
   if (juntos >= 1) return 'laranja';
   return null;

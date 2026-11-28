@@ -477,7 +477,7 @@ export default class CenaMontagem extends Phaser.Scene {
       this.camadaCampos.add(g);
     });
     this.camadaCampos.add(
-      this.add.text(940, 564, 'Tracejado verde (+2): mesma seleção ou 3 anos\njuntos num clube. Laranja (+1): 1 ou 2 anos.\nNota: verde = posição certa, amarelo =\nparecida, vermelho = longe.', estilo(12, TEMA.textoSuave, { lineSpacing: 2 })),
+      this.add.text(940, 564, 'Roxo (+4): 5 anos ou mais juntos num clube.\nVerde (+2): seleção ou 3-4 anos. Laranja (+1): 1-2.\nNota: verde = posição certa, amarelo =\nparecida, vermelho = longe.', estilo(12, TEMA.textoSuave, { lineSpacing: 2 })),
     );
   }
 

@@ -1,6 +1,6 @@
 // Por onde cada craque jogou: [clube, primeira temporada, última temporada].
 // A temporada é marcada pelo ano em que começou (2023 = temporada 2023/24).
-// Serve para o entrosamento: 3 temporadas completas juntos no mesmo clube = linha verde (+2); 1 ou 2 temporadas = linha laranja (+1).
+// Serve para o entrosamento: 5+ temporadas completas juntos no mesmo clube = linha roxa (+4); 3 ou 4 = verde (+2); 1 ou 2 = laranja (+1).
 // Empréstimos contam no clube onde o jogador estava jogando.
 export const CARREIRAS = {
   1: [['Genk', 2009, 2010], ['Atlético de Madrid', 2011, 2013], ['Chelsea', 2014, 2017], ['Real Madrid', 2018, 2025]],

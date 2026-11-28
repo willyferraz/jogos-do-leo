@@ -48,11 +48,12 @@ Para pegar a versão nova: pare o jogo, rode `git pull` e depois `npm install` e
   parecidas perdem pouco (meio-campista de volante perde 6%); muito diferentes perdem
   bastante (centroavante na lateral perde 40%). A tabela completa está em `src/dados/posicoes.js`.
 - **Entrosamento** (tracejado entre os dois no campo):
+  - **linha roxa (+4 cada)**: jogaram juntos no mesmo clube por **5 temporadas completas ou mais** (é raro);
   - **linha verde (+2 cada)**: jogadores da **mesma seleção**, ou que jogaram juntos no mesmo clube
-    por **3 temporadas completas ou mais**;
+    por **3 ou 4 temporadas completas**;
   - **linha laranja (+1 cada)**: jogaram juntos no mesmo clube por **1 ou 2 temporadas completas**;
   - menos de 1 temporada completa juntos: nada.
-  Cada jogador ganha no máximo +4. Só vale entre setores vizinhos: goleiro com defesa,
+  Cada jogador ganha no máximo +6. Só vale entre setores vizinhos: goleiro com defesa,
   defesa com defesa e meio, meio com todos (menos o goleiro), ataque com meio e ataque.
 - **Como manter as carreiras (refazer sempre que entrar um craque novo)**: em
   `src/dados/carreiras.js` cada craque tem a lista `[clube, primeira temporada, última temporada]`

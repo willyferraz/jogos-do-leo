@@ -179,7 +179,7 @@ test('entrosamento: 3 temporadas juntos = verde, 1 ou 2 = laranja, e só entre s
   assert.equal(motivoEntrosamento(j('Messi'), j('De Jong')), 'laranja'); // Barcelona 2019/20 e 2020/21: 2 temporadas
   assert.equal(motivoEntrosamento(j('Messi'), j('Pedri')), 'laranja'); // só 1 temporada juntos
   assert.equal(motivoEntrosamento(j('Saka'), j('Rice')), 'verde'); // Arsenal desde 2023/24: 3 temporadas
-  assert.equal(motivoEntrosamento(j('Van Dijk'), j('Salah')), 'verde'); // Liverpool desde 2018/19
+  assert.equal(motivoEntrosamento(j('Van Dijk'), j('Salah')), 'roxo'); // Liverpool desde 2018/19: 5 temporadas ou mais vale +4
   assert.equal(motivoEntrosamento(j('Courtois'), j('Haaland')), null); // nunca jogaram juntos
   assert.ok(setoresSeEntendem('GOL', 'ZAG'));
   assert.ok(setoresSeEntendem('LE', 'MC'));
