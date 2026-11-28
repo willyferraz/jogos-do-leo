@@ -24,9 +24,16 @@ for i in sys.argv[1:]:
     c = re.search(r"^\| %s \| \[[^\]]*\]\(https://commons\.wikimedia\.org/wiki/(File:[^)\s]+)\)" % re.escape(nome), creditos, re.M)
     if not c: print("sem crédito:", i, nome, flush=True); continue
     titulo = urllib.parse.unquote(c.group(1))
-    d = json.loads(get("https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode({"action": "query", "titles": titulo, "prop": "imageinfo", "iiprop": "url", "iiurlwidth": "1000", "format": "json", "formatversion": "2"})))
-    ii = d["query"]["pages"][0]["imageinfo"][0]
+    ii = None
+    for host in ("commons.wikimedia.org", "en.wikipedia.org"):
+        try:
+            d = json.loads(get(f"https://{host}/w/api.php?" + urllib.parse.urlencode({"action": "query", "titles": titulo, "prop": "imageinfo", "iiprop": "url", "iiurlwidth": "1000", "format": "json", "formatversion": "2"})))
+            ii = d["query"]["pages"][0]["imageinfo"][0]; break
+        except Exception as e:
+            print("não achou em", host, titulo, repr(e)[:200], flush=True)
+    if not ii: continue
     dados = get(ii.get("thumburl") or ii["url"])
+    if not dados: print("não baixou", i, flush=True); continue
     open(os.path.join(JOGO, "fotos-originais", f"{i}.jpg"), "wb").write(dados)
     print("ok", i, nome, flush=True)
     time.sleep(2)
