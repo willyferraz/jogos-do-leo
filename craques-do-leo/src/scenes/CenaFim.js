@@ -1,6 +1,6 @@
 // Resultado final, com quem fez os gols.
 import Phaser from 'phaser';
-import { botao, corHex, desenharCampo, estilo, estiloForte } from '../ui.js';
+import { botao, corHex, desenharCampo, estilo, estiloForte, telaHD } from '../ui.js';
 
 export default class CenaFim extends Phaser.Scene {
   constructor() {
@@ -8,6 +8,7 @@ export default class CenaFim extends Phaser.Scene {
   }
 
   create({ estado, partida }) {
+    telaHD(this);
     desenharCampo(this, 40, 40, 1200, 640);
     this.add.rectangle(640, 360, 1280, 720, 0x0d1b3e, 0.8);
 

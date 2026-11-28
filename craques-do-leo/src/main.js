@@ -10,9 +10,10 @@ import CenaFim from './scenes/CenaFim.js';
 const config = {
   type: Phaser.AUTO,
   parent: 'jogo',
-  width: 1280,
-  height: 720,
+  width: 1920, // Full HD; as cenas usam medidas de 1280x720 e a câmera aumenta (veja telaHD em ui.js)
+  height: 1080,
   backgroundColor: '#1d2b53',
+  render: { antialias: true, roundPixels: false },
   dom: { createContainer: true }, // permite caixas de texto (nomes dos times)
   scale: {
     mode: Phaser.Scale.FIT, // o jogo se ajusta ao tamanho da tela (bom para celular no futuro)

@@ -6,7 +6,7 @@ import { montarParaPartida } from '../logica/escalacao.js';
 import { Partida } from '../logica/partida.js';
 import { ORDEM_TATICAS, TATICAS } from '../dados/taticas.js';
 import { CONVERSAS, ORDEM_CONVERSAS } from '../dados/treinador.js';
-import { botao, botaoIcone, corHex, corTextoSobre, desenharCampo, estilo, estiloForte, fotoJogador } from '../ui.js';
+import { botao, botaoIcone, corHex, corTextoSobre, desenharCampo, estilo, estiloForte, fotoJogador, telaHD } from '../ui.js';
 
 // Campo na proporção de um campo de verdade (105 x 68 metros).
 const CAMPO = { x: 24, y: 74, w: 862, h: 558 };
@@ -29,6 +29,7 @@ export default class CenaPartida extends Phaser.Scene {
   }
 
   create({ estado }) {
+    telaHD(this);
     this.estado = estado;
     this.partida = new Partida(estado.times.map(montarParaPartida));
     this.velocidade = 1;

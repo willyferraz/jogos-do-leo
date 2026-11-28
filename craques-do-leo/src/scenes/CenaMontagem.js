@@ -9,7 +9,7 @@ import { FORMACOES, POSICOES, corDaPosicao, fatorPosicao, forcaNaVaga } from '..
 import { calcularEntrosamento } from '../dados/rivalidades.js';
 import { calcularSetores } from '../logica/partida.js';
 import { escolherReservas, mediaDosSetores } from '../logica/reservas.js';
-import { AZUL_ESCURO, FONTE_FORTE, botao, corDoFator, corHex, estilo, estiloForte, fotoJogador, textoQueCabe } from '../ui.js';
+import { AZUL_ESCURO, FONTE_FORTE, botao, corDoFator, corHex, estilo, estiloForte, fotoJogador, textoQueCabe, telaHD } from '../ui.js';
 
 // Abas da lista de craques. O meio-campo fica numa aba só (volantes, meio-campistas e meias).
 const ABAS = [
@@ -37,6 +37,7 @@ export default class CenaMontagem extends Phaser.Scene {
   }
 
   create({ estado }) {
+    telaHD(this);
     this.estado = estado;
     this.vez = 0;
     this.aba = 'GOL';
@@ -51,7 +52,7 @@ export default class CenaMontagem extends Phaser.Scene {
 
     this.input.dragDistanceThreshold = 8;
     this.input.on('dragstart', (ponteiro, carta) => this.comecarArrastar(ponteiro, carta));
-    this.input.on('drag', (ponteiro) => this.fantasma?.setPosition(ponteiro.x, ponteiro.y));
+    this.input.on('drag', (ponteiro) => this.fantasma?.setPosition(ponteiro.worldX, ponteiro.worldY));
     this.input.on('dragend', (ponteiro, carta) => this.soltar(ponteiro, carta));
 
     if (this.estado.times.every((t) => t.formacao)) this.faseJogadores();
@@ -159,7 +160,7 @@ export default class CenaMontagem extends Phaser.Scene {
     this.selecionado = carta.idJogador;
     this.vagaSelecionada = null;
     carta.setAlpha(0.5);
-    this.fantasma = fotoJogador(this, ponteiro.x, ponteiro.y, JOGADOR_POR_ID[carta.idJogador], 28, 0xffeb3b, 4).setDepth(200);
+    this.fantasma = fotoJogador(this, ponteiro.worldX, ponteiro.worldY, JOGADOR_POR_ID[carta.idJogador], 28, 0xffeb3b, 4).setDepth(200);
     this.desenharCampos();
   }
 
@@ -172,7 +173,7 @@ export default class CenaMontagem extends Phaser.Scene {
     FORMACOES[this.timeDaVez.formacao].forEach((vaga, i) => {
       if (this.timeDaVez.titulares[i] != null) return;
       const p = this.naTela(CAMPO, vaga);
-      const d = Phaser.Math.Distance.Between(p.x, p.y, ponteiro.x, ponteiro.y);
+      const d = Phaser.Math.Distance.Between(p.x, p.y, ponteiro.worldX, ponteiro.worldY);
       if (d < 60 && (!melhor || d < melhor.d)) melhor = { i, d };
     });
     if (melhor) this.colocar(melhor.i, carta.idJogador);

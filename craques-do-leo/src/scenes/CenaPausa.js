@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 import { corDaPosicao, fatorPosicao, forcaNaVaga } from '../dados/posicoes.js';
 import { MAX_TROCAS, forcaEfetiva } from '../logica/partida.js';
 import { CONVERSAS } from '../dados/treinador.js';
-import { botao, corDoFator, corHex, estilo, estiloForte, fotoJogador, textoQueCabe } from '../ui.js';
+import { botao, corDoFator, corHex, estilo, estiloForte, fotoJogador, textoQueCabe, telaHD } from '../ui.js';
 
 const LINHA_A = 24;
 const Y_CAMPO = 160;
@@ -17,6 +17,7 @@ export default class CenaPausa extends Phaser.Scene {
   }
 
   create({ partida, motivo }) {
+    telaHD(this);
     this.partida = partida;
     this.sel = null; // { ti, idx } de um jogador em campo
 

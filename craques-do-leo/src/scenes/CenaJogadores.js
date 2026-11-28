@@ -3,7 +3,7 @@
 import Phaser from 'phaser';
 import { FAMILIAS_DE_CORES, TAMANHO_MAXIMO_NOME, familiaDaCor } from '../config.js';
 import { jogadoresPadrao, novoEstado } from '../estado.js';
-import { AZUL_ESCURO, botao, corHex, estilo, estiloForte } from '../ui.js';
+import { AZUL_ESCURO, botao, corHex, estilo, estiloForte, telaHD } from '../ui.js';
 
 const TAMANHO = 44;
 
@@ -13,6 +13,7 @@ export default class CenaJogadores extends Phaser.Scene {
   }
 
   create() {
+    telaHD(this);
     this.jogadores = jogadoresPadrao();
     this.add.text(640, 44, 'Quem vai jogar?', estiloForte(44)).setOrigin(0.5);
     this.add.text(640, 92, 'Escreva o nome de cada um e escolha a cor do time.', estilo(20, '#ffe082')).setOrigin(0.5);

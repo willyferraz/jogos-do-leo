@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { JOGADORES } from '../dados/jogadores.js';
 import { jogadoresPadrao } from '../estado.js';
-import { botao, corHex, desenharCampo, estilo, estiloForte } from '../ui.js';
+import { botao, corHex, desenharCampo, estilo, estiloForte, telaHD } from '../ui.js';
 
 export default class CenaTitulo extends Phaser.Scene {
   constructor() {
@@ -17,6 +17,7 @@ export default class CenaTitulo extends Phaser.Scene {
   }
 
   create() {
+    telaHD(this);
     desenharCampo(this, 40, 40, 1200, 640);
     this.add.rectangle(640, 360, 1280, 720, 0x0d1b3e, 0.55);
 

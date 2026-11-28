@@ -7,8 +7,19 @@ export const AZUL_ESCURO = 0x1d2b53;
 
 export const corHex = (n) => `#${n.toString(16).padStart(6, '0')}`;
 
+// O jogo é desenhado em Full HD (1920x1080), mas as telas usam medidas de 1280x720.
+// A câmera aumenta tudo 1,5 vez, e os textos são feitos com o dobro de pontos para ficarem nítidos.
+export const LARGURA = 1280;
+export const ALTURA = 720;
+export const ZOOM = 1.5;
+export const NITIDEZ_TEXTO = 2;
+
+export function telaHD(cena) {
+  cena.cameras.main.setZoom(ZOOM).centerOn(LARGURA / 2, ALTURA / 2);
+}
+
 export function estilo(tamanho, cor = '#ffffff', extra = {}) {
-  return { fontFamily: FONTE, fontSize: `${tamanho}px`, color: cor, ...extra };
+  return { fontFamily: FONTE, fontSize: `${tamanho}px`, color: cor, resolution: NITIDEZ_TEXTO, ...extra };
 }
 
 export function estiloForte(tamanho, cor = '#ffffff', extra = {}) {
