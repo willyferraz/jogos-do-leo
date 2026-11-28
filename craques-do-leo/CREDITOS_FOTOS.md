@@ -340,7 +340,6 @@ If you want to use the photo without credit, please contact me. | CC BY 3.0 (htt
 | Diego Simeone | [25th Laureus World Sports Awards - Red Carpet - Diego Simeone - 240422 192621-2 (cropped).jpg](https://commons.wikimedia.org/wiki/File:25th_Laureus_World_Sports_Awards_-_Red_Carpet_-_Diego_Simeone_-_240422_192621-2_(cropped).jpg) | Barcex | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) |
 | César Sampaio | [Cesar-Sampaio-Palmeiras-2018.jpg](https://commons.wikimedia.org/wiki/File:Cesar-Sampaio-Palmeiras-2018.jpg) | Governo do Estado de São Paulo | CC BY 2.0 (https://creativecommons.org/licenses/by/2.0) |
 | Xavi Hernández | [Xavi, Persepolis vs. Al Sadd, 20190520 02 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Xavi,_Persepolis_vs._Al_Sadd,_20190520_02_(cropped).jpg) | Meysam Mehabadi | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0) |
-| Andrés Iniesta | [Andrés Iniesta Argentina v Spain 19 July 2026-034 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Andr%C3%A9s_Iniesta_Argentina_v_Spain_19_July_2026-034_(cropped).jpg) | Bryan Berlin | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0) |
 | Andrea Pirlo | [20150616 - Portugal - Italie - Genève - Andrea Pirlo (cropped).jpg](https://commons.wikimedia.org/wiki/File:20150616_-_Portugal_-_Italie_-_Gen%C3%A8ve_-_Andrea_Pirlo_(cropped).jpg) | Clément Bucco-Lechat | CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0) |
 | Toni Kroos | [Toni Kroos Real Madrid 2021.jpg](https://commons.wikimedia.org/wiki/File:Toni_Kroos_Real_Madrid_2021.jpg) | https://www.youtube.com/@realmadrid | CC BY 3.0 (https://creativecommons.org/licenses/by/3.0) |
 | Steven Gerrard | [Steven Gerrard 2018.jpg](https://commons.wikimedia.org/wiki/File:Steven_Gerrard_2018.jpg) | Эдгар Брещанов | CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0) |
@@ -457,3 +456,4 @@ Estas não vieram do Wikimedia Commons: foram enviadas para o jogo (uso pessoal,
 - Paulo Sérgio
 - Luis Suárez
 - Adriano
+- Andrés Iniesta
