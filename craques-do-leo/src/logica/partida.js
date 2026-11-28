@@ -66,16 +66,23 @@ function sortearComPeso(itens, pesoDe, rng) {
 // Efeito das táticas. "ataque" e "defesa" são a força que o time leva para a jogada.
 // "chance" multiplica a chance de criar uma jogada de gol.
 function confronto(s, tAtaque, tDefesa) {
-  let ataque = s.ata.ata;
-  let defesa = s.def.def;
+  // Força "normal": média entre o jeito de atacar pelo meio e pelos lados (e o mesmo na defesa).
+  const ataque0 = Math.sqrt(s.ata.ataMeio * Math.max(1, s.ata.ataLados));
+  const defesa0 = Math.sqrt(s.def.defMeio * Math.max(1, s.def.defLados));
+  let ataque = ataque0;
+  let defesa = defesa0;
   let chance = 1;
+  // Atacar pelo meio ou pelos lados só ajuda quando o time é mais forte daquele jeito
+  // e o adversário é mais fraco ali. O efeito é limitado para nenhuma formação ficar imbatível.
+  const jeitoAtaque = (s.ata.ataMeio / Math.max(1, s.ata.ataLados)) ** 0.25; // > 1: forte pelo meio
+  const jeitoDefesa = (s.def.defMeio / Math.max(1, s.def.defLados)) ** 0.25; // > 1: fecha bem o meio
   if (tAtaque === 'meio') {
-    ataque = s.ata.ataMeio * 1.04;
-    defesa = s.def.defMeio;
+    ataque = ataque0 * jeitoAtaque;
+    defesa = defesa0 * jeitoDefesa;
     if (tDefesa === 'retranca') chance *= 0.8; // o meio fica entupido de defensores
   } else if (tAtaque === 'laterais') {
-    ataque = s.ata.ataLados * 1.04;
-    defesa = s.def.defLados;
+    ataque = ataque0 / jeitoAtaque;
+    defesa = defesa0 / jeitoDefesa;
     if (tDefesa === 'retranca') chance *= 1.15; // a retranca fecha o meio e deixa os lados
   } else if (tAtaque === 'tudo') {
     ataque *= 1.1;

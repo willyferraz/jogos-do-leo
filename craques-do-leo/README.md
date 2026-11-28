@@ -78,9 +78,9 @@ Embaixo das instruções ficam três botões do treinador, cada um com um desenh
 | Dar bronca | carinha brava | chama a atenção do time |
 
 Cada jogador tem um jeito: uns gostam de incentivo, outros de orientação, outros de bronca (aparece na tela de pausa: 👏, 📋 ou 😠).
-Quem gosta do jeito escolhido joga um pouco melhor (+4, uns 4 a 5%) por 6 minutos e ganha um **+** verde no campo.
-Quem não gosta de bronca e leva bronca joga um pouco pior (−2) e ganha um **−** vermelho.
-Depois de conversar, o treinador espera 12 minutos para conversar de novo.
+Quem gosta do jeito escolhido joga um pouquinho melhor por alguns minutos e ganha um **+** verde no campo.
+Bronca em quem não gosta atrapalha um pouco (**−** vermelho). Depois de conversar, o treinador precisa esperar um tempo para falar de novo.
+Qual é a melhor hora de usar cada coisa? Isso vocês descobrem jogando!
 
 ## Onde fica cada coisa
 
@@ -104,6 +104,7 @@ craques-do-leo/
 │   │   └── escalacao.js        prepara o time para a partida
 │   └── scenes/                 as telas do jogo
 ├── tests/                      testes automáticos do motor (npm test)
+├── ferramentas/simular.js      técnicos robôs jogam milhares de partidas para conferir o equilíbrio
 ├── CREDITOS_FOTOS.md           autores e licenças das fotos
 └── public/assets/
     ├── jogadores/              fotos dos craques (<id>.png)
@@ -134,3 +135,25 @@ npm test
 ```
 Roda milhares de partidas de mentira para conferir o motor: se o jogo termina, se times
 iguais ficam equilibrados, se as instruções funcionam e se os reservas seguem a regra.
+
+## Conferir o equilíbrio
+
+`npm run simular` faz técnicos robôs jogarem milhares de partidas entre si e mostra quantas cada um ganhou.
+Serve para conferir que nenhuma estratégia fica imbatível depois de mudar alguma regra.
+(O resultado mostra os segredos do jogo: se não quiser saber, não leia!)
+
+## Ideias para quando o jogo for online
+
+Lembrar o Willy disto quando formos colocar o jogo na internet.
+
+- **Histórico das partidas**: guardar o resultado de cada jogo, a data, os times, quem fez os gols e quem deu as **assistências**, e os cartões.
+- **Estatísticas dos craques**, que vão crescendo conforme vocês jogam:
+  - artilheiros e gols por minuto jogado;
+  - assistências;
+  - cartões amarelos e vermelhos;
+  - goleiros com menos gols sofridos por jogo e por minuto jogado;
+  - craques mais escolhidos.
+- **Onde guardar**: no Firebase (Firestore), com login só da conta do Willy. Ninguém mais acessa por enquanto.
+- O GitHub não serve bem como banco de dados (cada jogo viraria um "commit"); o Firebase tem um plano grátis que dá e sobra para isso.
+- Até lá dá para guardar no próprio navegador como teste, mas some se trocar de computador.
+
