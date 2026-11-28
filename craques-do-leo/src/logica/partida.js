@@ -4,6 +4,7 @@
 import { FORMACOES, POSICOES, forcaNaVaga } from '../dados/posicoes.js';
 import { aproveitamentoPenalti, chanceDeGolPenalti } from '../dados/penaltis.js';
 import { chanceDeContusao } from '../dados/lesoes.js';
+import { TATICAS_ATAQUE, TATICAS_DEFESA, ehCraque } from '../dados/taticas.js';
 import { EFEITO_MOTIVACAO, sortearMotivacao } from './motivacao.js';
 import { BONUS_GOSTOU, DURACAO_CONVERSA, ESPERA_CONVERSA, PENALIDADE_BRONCA } from '../dados/treinador.js';
 import { ABALO, LIMITE_MORAL, MOTIVACAO, calcularEntrosamento, motivoRivalidade, reacaoAoGol } from '../dados/rivalidades.js';
@@ -169,42 +170,64 @@ function sortearComPeso(itens, pesoDe, rng) {
 
 // Efeito das táticas. "ataque" e "defesa" são a força que o time leva para a jogada.
 // "chance" multiplica a chance de criar uma jogada de gol.
-function confronto(s, tAtaque, tDefesa) {
-  // Força "normal": média entre o jeito de atacar pelo meio e pelos lados (e o mesmo na defesa).
+// Efeito das instruções (táticas). Cada time tem uma para atacar e outra para defender.
+// Pouco ≈ 5%, médio ≈ 12%, muito ≈ 25%.
+export const EFEITO_TATICA = {
+  tudoChance: 1.18, // tudo ao ataque: mais chances
+  tudoAberto: 1.25, // ... e o adversário chega muito mais
+  trabalharChance: 0.88, // trabalhar a bola: chuta menos...
+  trabalharGol: 1.05, // ... mas em lance melhor
+  trabalharCansa: 1.12, // ... e cansa o adversário
+  ladosPeso: 1.7, // pelos lados: laterais e pontas chutam mais
+  ladosGol: 1.1,
+  ladosAtacantesSoltos: 1.12, // ... e os atacantes do outro time ficam soltos
+  contraCraque: 1.12, // contra-ataque: craques decidem mais (dos dois lados)
+  pressaoChance: 0.93, // pressão: o adversário chega um pouco menos
+  pressaoCansa: 1.5, // ... e meio, pontas e atacantes cansam muito
+  zonaComum: 0.88, // zona: segura jogadores comuns
+  zonaCraque: 1.06, // ... e os craques acham espaço
+  retrancaChance: 0.65, // retranca: o adversário chega bem menos...
+  retrancaSemAtaque: 0.55, // ... o time quase não ataca
+  retrancaCansa: 1.25, // ... e cansa todo mundo
+  retrancaFolego: 10, // minutos que a retranca aguenta antes de ceder
+  retrancaCede: 0.025, // por minuto depois disso (até 1.15)
+  // Quando uma tática anula ou supera a outra:
+  ladosContraRetranca: 1.2, // a retranca fecha o meio e deixa os lados
+  contraContraTudo: 1.15, // quem joga no contra-ataque castiga quem foi todo para frente
+};
+const E = EFEITO_TATICA;
+const SETOR_PRESSAO = new Set(['MC', 'MEI', 'VOL', 'PE', 'PD', 'ATA']);
+const DOS_LADOS = new Set(['LE', 'LD', 'PE', 'PD']);
+
+// Atacar pelo meio ou pelos lados conforme o formato dos dois esquemas.
+function confronto(s, ata, def, minutoRetranca) {
   const ataque0 = Math.sqrt(s.ata.ataMeio * Math.max(1, s.ata.ataLados));
   const defesa0 = Math.sqrt(s.def.defMeio * Math.max(1, s.def.defLados));
   let ataque = ataque0;
   let defesa = defesa0;
   let chance = 1;
-  // Atacar pelo meio ou pelos lados só ajuda quando o time é mais forte daquele jeito
-  // e o adversário é mais fraco ali. O efeito é limitado para nenhuma formação ficar imbatível.
-  const jeitoAtaque = limitar((s.ata.ataMeio / Math.max(1, s.ata.ataLados)) ** 0.25, 1 / JEITO_MAXIMO, JEITO_MAXIMO); // > 1: forte pelo meio
-  const jeitoDefesa = limitar((s.def.defMeio / Math.max(1, s.def.defLados)) ** 0.25, 1 / JEITO_MAXIMO, JEITO_MAXIMO); // > 1: fecha bem o meio
-  if (tAtaque === 'meio') {
-    ataque = ataque0 * jeitoAtaque;
-    defesa = defesa0 * jeitoDefesa;
-    if (tDefesa === 'retranca') chance *= 0.8; // o meio fica entupido de defensores
-  } else if (tAtaque === 'laterais') {
+  // Pelos lados só ajuda quando o time é mais forte pelos lados e o adversário é mais fraco ali.
+  if (ata.ataque === 'lados') {
+    const jeitoAtaque = limitar((s.ata.ataMeio / Math.max(1, s.ata.ataLados)) ** 0.25, 1 / JEITO_MAXIMO, JEITO_MAXIMO);
+    const jeitoDefesa = limitar((s.def.defMeio / Math.max(1, s.def.defLados)) ** 0.25, 1 / JEITO_MAXIMO, JEITO_MAXIMO);
     ataque = ataque0 / jeitoAtaque;
     defesa = defesa0 / jeitoDefesa;
-    if (tDefesa === 'retranca') chance *= 1.15; // a retranca fecha o meio e deixa os lados
-  } else if (tAtaque === 'tudo') {
-    ataque *= 1.1;
-    chance *= 1.3;
-  } else if (tAtaque === 'retranca') {
-    chance *= 0.55;
   }
-  if (tDefesa === 'retranca' && tAtaque !== 'laterais') defesa *= 1.15;
-  if (tDefesa === 'tudo') {
-    defesa *= 0.85; // contra-ataque com o campo aberto
-    chance *= 1.3;
+  if (ata.ataque === 'tudo') chance *= E.tudoChance;
+  if (ata.ataque === 'trabalhar') chance *= E.trabalharChance;
+  if (ata.defesa === 'retranca') chance *= E.retrancaSemAtaque;
+  // Quem defende
+  if (def.ataque === 'tudo') chance *= E.tudoAberto * (ata.ataque === 'contra' ? E.contraContraTudo : 1);
+  if (def.defesa === 'pressao' && ata.ataque !== 'trabalhar') chance *= E.pressaoChance; // trocar passes escapa da pressão
+  if (def.defesa === 'retranca') {
+    const cede = Math.max(0, minutoRetranca - E.retrancaFolego) * E.retrancaCede;
+    chance *= Math.min(1.15, E.retrancaChance + cede) * (ata.ataque === 'lados' ? E.ladosContraRetranca : 1);
   }
-  if (tDefesa === 'pressao') chance *= 1.15; // quem passa da pressão encontra espaço
   return { ataque, defesa, chance };
 }
 
-const GASTO_TATICA = { normal: 1, meio: 1, laterais: 1.05, pressao: 1.5, tudo: 1.3, retranca: 0.9 };
-const MEIO_TATICA = { normal: 1, meio: 1.02, laterais: 1, pressao: 1.1, tudo: 1.03, retranca: 0.93 };
+// Quanto cada tática mexe na posse de bola (quem tem o meio mais forte fica mais com a bola).
+const MEIO_TATICA = { normal: 1, contra: 1, tudo: 1.03, trabalhar: 1.03, lados: 1, pressao: 1.06, zona: 1, retranca: 0.97 };
 
 export class Partida {
   // times: [{ nome, cor, titulares: [{ jogador, vaga }] (11), reservas: [jogador] }]
@@ -218,7 +241,9 @@ export class Partida {
       trocas: 0,
       paradas: [], // momentos do jogo em que o time parou para trocar (veja momentoDaTroca)
       sairam: [],
-      tatica: 'normal',
+      taticaAtaque: 'normal',
+      taticaDefesa: 'normal',
+      retrancaDesde: 0,
       pares: [],
       conversa: null, // { tipo, ate } enquanto a conversa do treinador faz efeito
       podeConversarEm: 0,
@@ -295,8 +320,24 @@ export class Partida {
     return this.times[ti].campo.find((e) => e.vaga.pos === 'GOL' && !e.expulso) ?? null;
   }
 
-  mudarTatica(ti, tatica) {
-    this.times[ti].tatica = tatica;
+  // bloco: 'ataque' ou 'defesa'. O contra-ataque vale para os dois; trocar um bloco tira o contra-ataque do outro.
+  mudarTatica(ti, tatica, bloco = 'ataque') {
+    const t = this.times[ti];
+    if (!TATICAS_ATAQUE.includes(tatica)) bloco = 'defesa';
+    if (!TATICAS_DEFESA.includes(tatica)) bloco = 'ataque';
+    if (tatica === 'contra') {
+      t.taticaAtaque = t.taticaDefesa = 'contra';
+    } else {
+      if (bloco === 'ataque') t.taticaAtaque = tatica;
+      else t.taticaDefesa = tatica;
+      if (t.taticaAtaque === 'contra') t.taticaAtaque = 'normal';
+      if (t.taticaDefesa === 'contra') t.taticaDefesa = 'normal';
+    }
+    if (t.taticaDefesa === 'retranca' && bloco === 'defesa' && tatica === 'retranca') t.retrancaDesde = this.minutosJogados;
+  }
+
+  taticas(ti) {
+    return { ataque: this.times[ti].taticaAtaque, defesa: this.times[ti].taticaDefesa };
   }
 
   // O treinador conversa com o time. Devolve quem gostou e quem não gostou.
@@ -381,9 +422,9 @@ export class Partida {
     }
 
     const s = [calcularSetores(this.times[0].campo), calcularSetores(this.times[1].campo)];
-    const tat = [this.times[0].tatica, this.times[1].tatica];
+    const tat = [this.taticas(0), this.taticas(1)];
     // Quem tem o meio-campo mais forte fica mais com a bola.
-    const m = [0, 1].map((ti) => s[ti].meio * MEIO_TATICA[tat[ti]]);
+    const m = [0, 1].map((ti) => s[ti].meio * MEIO_TATICA[tat[ti].ataque] * (tat[ti].defesa === tat[ti].ataque ? 1 : MEIO_TATICA[tat[ti].defesa]));
     const pA = limitar(m[0] ** 3 / (m[0] ** 3 + m[1] ** 3), 0.3, 0.7);
     const ataca = this.rng() < pA ? 0 : 1;
     const defende = 1 - ataca;
@@ -392,11 +433,11 @@ export class Partida {
     eventos.push({ tipo: 'posse', time: ataca });
 
     // Ataque forte contra defesa fraca cria mais chances de gol.
-    const c = confronto({ ata: s[ataca], def: s[defende] }, tat[ataca], tat[defende]);
+    const c = confronto({ ata: s[ataca], def: s[defende] }, tat[ataca], tat[defende], this.minutosJogados - this.times[defende].retrancaDesde);
     // Quem manda no meio-campo, além de ficar mais com a bola, troca passes melhor e cria jogadas mais perigosas.
     const dominio = limitar((m[ataca] / Math.max(1, m[defende])) ** DOMINIO_MEIO, 0.85, 1.2);
     const pChance = limitar(0.105 * (c.ataque / c.defesa) ** 2 * c.chance * dominio, 0.03, CHANCE_MAXIMA);
-    const pFalta = 0.1 * (tat[defende] === 'pressao' ? 1.4 : 1);
+    const pFalta = 0.1 * (tat[defende].defesa === 'pressao' ? 1.4 : 1);
     const r = this.rng();
     if (r < pChance) eventos.push(this.chute(ataca, s[defende].gol, false));
     else if (r < pChance + pFalta) eventos.push(...this.falta(defende, ataca, s[defende].gol));
@@ -457,6 +498,18 @@ export class Partida {
     return limitar(CONTRA_ATAQUE * (1 / Math.max(defesa, 0.1) - FOLGA_CONTRA_ATAQUE), 0, 0.2);
   }
 
+  // Quanto as táticas dos dois times mudam a chance de um chute virar gol.
+  efeitoTaticoNoChute(e, meu, outro) {
+    const craque = ehCraque(e.jogador);
+    let x = 1;
+    if (meu.ataque === 'trabalhar' && outro.defesa !== 'zona') x *= E.trabalharGol; // a zona fecha os espaços do toque de bola
+    if (meu.ataque === 'lados' && DOS_LADOS.has(e.vaga.pos)) x *= E.ladosGol;
+    if (outro.ataque === 'lados' && e.vaga.pos === 'ATA') x *= E.ladosAtacantesSoltos;
+    if (craque && (meu.ataque === 'contra' || outro.defesa === 'contra')) x *= E.contraCraque;
+    if (outro.defesa === 'zona') x *= craque ? E.zonaCraque : E.zonaComum;
+    return x;
+  }
+
   // Melhor batedor de pênalti em campo (usado quando ninguém escolhe, como no simulador).
   melhorCobrador(ti) {
     return this.emCampo(ti).reduce((m, c) => (aproveitamentoPenalti(c.e.jogador) > aproveitamentoPenalti(m.e.jogador) ? c : m)).idx;
@@ -474,7 +527,9 @@ export class Partida {
 
   chute(ti, forcaGoleiro, penalti, idxCobrador) {
     const candidatos = this.emCampo(ti).filter(({ e }) => e.vaga.pos !== 'GOL');
-    const pesoChute = ({ e }) => (peso('ata', e.vaga) + 0.05) * forcaEfetiva(e);
+    const meu = this.taticas(ti);
+    const outro = this.taticas(1 - ti);
+    const pesoChute = ({ e }) => (peso('ata', e.vaga) + 0.05) * forcaEfetiva(e) * (meu.ataque === 'lados' && DOS_LADOS.has(e.vaga.pos) ? E.ladosPeso : 1);
     const escolhido = penalti
       ? this.emCampo(ti).find((c) => c.idx === idxCobrador) ?? this.emCampo(ti).find((c) => c.idx === this.melhorCobrador(ti))
       : sortearComPeso(candidatos, pesoChute, this.rng);
@@ -486,7 +541,8 @@ export class Partida {
     const furo = penalti ? 1 : 1 + EXPOSICAO_GOLEIRO * (1 - buracosNaDefesa(this.times[1 - ti].campo.map((o) => o.vaga)).total);
     // Mais gente na área (atacantes e pontas bem à frente): quem chuta chega em posição melhor.
     const naArea = penalti ? 1 : this.presencaNaArea(ti);
-    const pGol = penalti ? chanceDeGolPenalti(e.jogador, forcaGoleiro) : limitar(0.28 * (f / forcaGoleiro) ** 1.5 * furo * naArea, 0.1, 0.6) * relaxo;
+    const tatica = penalti ? 1 : this.efeitoTaticoNoChute(e, meu, outro);
+    const pGol = penalti ? chanceDeGolPenalti(e.jogador, forcaGoleiro) : limitar(0.28 * (f / forcaGoleiro) ** 1.5 * furo * naArea * tatica, 0.1, 0.6) * relaxo;
     const x = this.rng();
     const resultado = x < pGol ? 'gol' : x < pGol + (1 - pGol) * 0.55 ? 'defesa' : 'fora';
     this.estatisticas.chutes[ti]++;
@@ -579,11 +635,13 @@ export class Partida {
   }
 
   cansar() {
-    for (const t of this.times) {
-      const fator = GASTO_TATICA[t.tatica];
+    for (const [ti, t] of this.times.entries()) {
+      const outro = this.times[1 - ti];
+      const fator = (t.taticaAtaque === 'tudo' ? 1.3 : 1) * (t.taticaDefesa === 'retranca' ? E.retrancaCansa : 1) * (outro.taticaAtaque === 'trabalhar' ? E.trabalharCansa : 1);
       for (const e of t.campo) {
         if (e.expulso) continue;
-        const gasto = e.vaga.pos === 'GOL' ? 0.12 : (0.5 + this.rng() * 0.3) * fator;
+        const pressao = t.taticaDefesa === 'pressao' && SETOR_PRESSAO.has(e.vaga.pos) ? E.pressaoCansa : 1;
+        const gasto = e.vaga.pos === 'GOL' ? 0.12 : (0.5 + this.rng() * 0.3) * fator * pressao;
         e.energia = Math.max(0, e.energia - gasto);
       }
     }

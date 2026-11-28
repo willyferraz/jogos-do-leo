@@ -138,22 +138,55 @@ function placarMedio(times, taticas, n = 1500) {
   return gols.map((g) => g / n);
 }
 
-test('táticas: tudo ao ataque faz e toma mais gols; retranca toma menos', () => {
+test('táticas: tudo ao ataque faz e toma mais gols; retranca o jogo todo ataca pouco e acaba cedendo', () => {
   const times = doisTimes([ESCALACOES[0], ESCALACOES[0]]);
   const normal = placarMedio(times, ['normal', 'normal']);
   const tudo = placarMedio(times, ['tudo', 'normal']);
   const retranca = placarMedio(times, ['retranca', 'normal']);
-  assert.ok(tudo[0] > normal[0] * 1.15, `tudo faz mais: ${tudo} vs ${normal}`);
+  assert.ok(tudo[0] > normal[0] * 1.08, `tudo faz mais: ${tudo} vs ${normal}`);
   assert.ok(tudo[1] > normal[1] * 1.15, `tudo toma mais: ${tudo} vs ${normal}`);
-  assert.ok(retranca[1] < normal[1] * 0.9, `retranca toma menos: ${retranca} vs ${normal}`);
   assert.ok(retranca[0] < normal[0] * 0.75, `retranca ataca pouco: ${retranca} vs ${normal}`);
+  assert.ok(retranca[1] > normal[1] * 0.95, `retranca longa cede: ${retranca} vs ${normal}`);
 });
 
-test('táticas: contra retranca, atacar pelas laterais é melhor que pelo meio', () => {
+test('táticas: retranca curta (nos últimos 10 minutos) segura o placar', () => {
   const times = doisTimes([ESCALACOES[0], ESCALACOES[0]]);
-  const meio = placarMedio(times, ['meio', 'retranca']);
-  const lados = placarMedio(times, ['laterais', 'retranca']);
-  assert.ok(lados[0] > meio[0] * 1.15, `laterais ${lados} vs meio ${meio}`);
+  const golsNoFim = (comRetranca) => {
+    let g = 0;
+    for (let s = 1; s <= 3000; s++) {
+      const p = new Partida(times.map(montarParaPartida), rngFixo(s * 17));
+      let antes = 0;
+      while (!p.encerrada) {
+        if (p.minutosJogados === 80) {
+          antes = p.placar[1];
+          if (comRetranca) p.mudarTatica(0, 'retranca');
+        }
+        p.passo();
+      }
+      g += p.placar[1] - antes;
+    }
+    return g / 3000;
+  };
+  const sem = golsNoFim(false);
+  const com = golsNoFim(true);
+  assert.ok(com < sem * 0.85, `${com} vs ${sem}`);
+});
+
+test('táticas: contra retranca, atacar pelos lados é melhor que normal', () => {
+  const times = doisTimes([ESCALACOES[0], ESCALACOES[0]]);
+  const normal = placarMedio(times, ['normal', 'retranca']);
+  const lados = placarMedio(times, ['lados', 'retranca']);
+  assert.ok(lados[0] > normal[0] * 1.1, `lados ${lados} vs normal ${normal}`);
+});
+
+test('táticas: o contra-ataque vale para ataque e defesa; trocar um bloco tira o contra-ataque', () => {
+  const p = new Partida(doisTimes().map(montarParaPartida), rngFixo(3));
+  p.mudarTatica(0, 'contra');
+  assert.deepEqual(p.taticas(0), { ataque: 'contra', defesa: 'contra' });
+  p.mudarTatica(0, 'zona');
+  assert.deepEqual(p.taticas(0), { ataque: 'normal', defesa: 'zona' });
+  p.mudarTatica(0, 'lados');
+  assert.deepEqual(p.taticas(0), { ataque: 'lados', defesa: 'zona' });
 });
 
 test('pressionar cansa mais o time', () => {

@@ -6,7 +6,7 @@ import { som } from '../som.js';
 import { icone } from '../icones.js';
 import { montarParaPartida } from '../logica/escalacao.js';
 import { Partida } from '../logica/partida.js';
-import { ORDEM_TATICAS, TATICAS } from '../dados/taticas.js';
+import { TATICAS, TATICAS_ATAQUE, TATICAS_DEFESA } from '../dados/taticas.js';
 import { CONVERSAS, ORDEM_CONVERSAS } from '../dados/treinador.js';
 import { FONTE_FORTE, TEMA, botao, botaoIcone, caixa, corHex, corTextoSobre, desenharCampo, encaixarNome, estilo, estiloForte, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
 
@@ -18,10 +18,10 @@ const VELOCIDADE_COM_BOLA = 95;
 
 // Quanto cada posição avança quando o time está atacando.
 // Quanto o time sobe ou recua conforme a instrução.
-const AJUSTE_TATICA_ATAQUE = { normal: 0, meio: 0, laterais: 0, pressao: 0.03, tudo: 0.07, retranca: -0.08 };
-const AJUSTE_TATICA_DEFESA = { normal: 0, meio: 0, laterais: 0, pressao: 0.15, tudo: 0.08, retranca: -0.1 };
+const AJUSTE_TATICA_ATAQUE = { normal: 0, contra: 0.02, tudo: 0.07, trabalhar: 0.02, lados: 0 };
+const AJUSTE_TATICA_DEFESA = { normal: 0, contra: -0.06, pressao: 0.15, zona: 0, retranca: -0.1 };
 // Para onde a bola vai mais nos passes, conforme a instrução.
-const PREFERIDOS = { meio: ['MC', 'MEI', 'ATA', 'VOL'], laterais: ['LE', 'LD', 'PE', 'PD'] };
+const PREFERIDOS = { trabalhar: ['MC', 'MEI', 'VOL'], lados: ['LE', 'LD', 'PE', 'PD'] };
 
 const AVANCO_NO_ATAQUE = { GOL: 0, ZAG: 0.03, LE: 0.22, LD: 0.22, VOL: 0.03, MC: 0.06, MEI: 0.07, PE: 0.09, PD: 0.09, ATA: 0.05 };
 
@@ -521,7 +521,7 @@ export default class CenaPartida extends Phaser.Scene {
     const vagaAtual = this.vagaDe(atual);
     const opcoes = this.fichas[ti].filter((f) => f !== atual && f !== exceto && f.visible && this.vagaDe(f).pos !== 'GOL' && this.vagaDe(f).x >= vagaAtual.x - 0.08);
     if (!opcoes.length) return;
-    const preferidos = PREFERIDOS[this.partida.times[ti].tatica];
+    const preferidos = PREFERIDOS[this.partida.times[ti].taticaAtaque];
     const doJeito = preferidos ? opcoes.filter((f) => preferidos.includes(this.vagaDe(f).pos)) : [];
     this.passar(Phaser.Utils.Array.GetRandom(doJeito.length && Math.random() < 0.8 ? doJeito : opcoes));
   }
@@ -610,10 +610,10 @@ export default class CenaPartida extends Phaser.Scene {
       l = 0.5 + (bolaT.l - 0.5) * 0.25;
     } else {
       const atacando = this.posse === ti;
-      const tatica = this.partida.times[ti].tatica;
+      const { taticaAtaque, taticaDefesa } = this.partida.times[ti];
       d += atacando ? 0.12 + AVANCO_NO_ATAQUE[vaga.pos] : -0.06;
-      d += (atacando ? AJUSTE_TATICA_ATAQUE : AJUSTE_TATICA_DEFESA)[tatica];
-      if (tatica === 'retranca') l += (0.5 - l) * 0.2; // time bem fechado
+      d += atacando ? AJUSTE_TATICA_ATAQUE[taticaAtaque] : AJUSTE_TATICA_DEFESA[taticaDefesa] + (taticaAtaque === 'tudo' ? 0.08 : 0);
+      if (taticaDefesa === 'retranca') l += (0.5 - l) * 0.2; // time bem fechado
       d += (bolaT.d - 0.5) * 0.3; // o time todo acompanha a bola
       if (atacando && ['LE', 'LD', 'PE', 'PD'].includes(vaga.pos)) l += l < 0.5 ? -0.05 : 0.05; // abre o campo
       l += (bolaT.l - l) * (atacando ? 0.15 : 0.35); // na defesa, fecha os espaços perto da bola
@@ -690,19 +690,25 @@ export default class CenaPartida extends Phaser.Scene {
 
   // Botões de instrução e do treinador para os dois times: dá para usar a qualquer momento.
   criarPainelTaticas() {
+    this.ultimaTatica = [null, null];
     this.botoesTatica = this.partida.times.map((t, ti) => {
       const y0 = 74 + ti * 262;
       caixa(this, 1087, y0 + 125, 370, 252, { cor: TEMA.painel, raio: 18, borda: t.cor, bordaAlfa: 0.9, larguraBorda: 3 });
-      this.add.text(912, y0 + 5, `Instruções: ${t.nome}`, estiloForte(16, corHex(t.cor)));
-      const botoes = ORDEM_TATICAS.map((id, k) =>
-        botaoIcone(this, 966 + (k % 3) * 121, y0 + 60 + Math.floor(k / 3) * 66, `tatica-${id}`, TATICAS[id].nome, () => this.mudarTatica(ti, id), {
-          largura: 116,
-          altura: 62,
-          tamanho: 11,
-          ladoIcone: 39,
-        }),
-      );
-      botoes.explicacao = this.add.text(912, y0 + 160, '', estilo(12, '#cfd8dc', { wordWrap: { width: 350 } }));
+      this.add.text(912, y0 + 3, `Instruções: ${t.nome}`, estiloForte(16, corHex(t.cor)));
+      // Duas fileiras: como o time ataca e como defende.
+      const fileira = (ids, bloco, y, titulo) => {
+        this.add.text(912, y - 43, titulo, estilo(11, '#b0bec5', { fontFamily: FONTE_FORTE }));
+        return ids.map((id, k) =>
+          botaoIcone(this, 948 + k * 70, y, `tatica-${id}`, TATICAS[id].rotulo, () => this.mudarTatica(ti, id, bloco), {
+            largura: 66,
+            altura: 54,
+            tamanho: 9,
+            ladoIcone: 24,
+          }),
+        );
+      };
+      const botoes = { ataque: fileira(TATICAS_ATAQUE, 'ataque', y0 + 67, 'ATAQUE'), defesa: fileira(TATICAS_DEFESA, 'defesa', y0 + 139, 'DEFESA') };
+      botoes.explicacao = this.add.text(912, y0 + 169, '', estilo(11, '#cfd8dc', { wordWrap: { width: 350 } }));
       this.add.text(912, y0 + 200, 'Treinador', estilo(13, '#ffffff', { fontFamily: FONTE_FORTE }));
       botoes.conversas = ORDEM_CONVERSAS.map((id, k) =>
         botaoIcone(this, 1040 + k * 77, y0 + 222, `treinador-${id}`, CONVERSAS[id].nome, () => this.conversar(ti, id), {
@@ -737,22 +743,28 @@ export default class CenaPartida extends Phaser.Scene {
     this.mostrarTatica(ti);
   }
 
-  mudarTatica(ti, id) {
-    if (this.encerrado || this.partida.times[ti].tatica === id) return;
-    this.partida.mudarTatica(ti, id);
+  mudarTatica(ti, id, bloco) {
+    const t = this.partida.times[ti];
+    if (this.encerrado || (bloco === 'ataque' ? t.taticaAtaque : t.taticaDefesa) === id) return;
+    this.partida.mudarTatica(ti, id, bloco);
+    this.ultimaTatica[ti] = id;
     this.mostrarTatica(ti);
-    this.adicionarMensagem(`📣 ${this.partida.times[ti].nome} mandou: ${TATICAS[id].nome}!`);
+    const onde = id === 'contra' ? '' : bloco === 'ataque' ? ' no ataque' : ' na defesa';
+    this.adicionarMensagem(`📣 ${t.nome} mandou${onde}: ${TATICAS[id].nome}!`);
   }
 
   mostrarTatica(ti) {
     const t = this.partida.times[ti];
     const botoes = this.botoesTatica[ti];
-    ORDEM_TATICAS.forEach((id, k) => {
-      const ativa = id === t.tatica;
-      botoes[k].setCor(ativa ? t.cor : 0xffffff, ativa ? corTextoSobre(t.cor) : '#1d2b53');
-      botoes[k].setDestaque(ativa);
-    });
-    botoes.explicacao.setText(TATICAS[t.tatica].explicacao);
+    for (const [bloco, ids, atual] of [['ataque', TATICAS_ATAQUE, t.taticaAtaque], ['defesa', TATICAS_DEFESA, t.taticaDefesa]]) {
+      ids.forEach((id, k) => {
+        const ativa = id === atual;
+        botoes[bloco][k].setCor(ativa ? t.cor : 0xffffff, ativa ? corTextoSobre(t.cor) : '#1d2b53');
+        botoes[bloco][k].setDestaque(ativa);
+      });
+    }
+    const explicar = this.ultimaTatica?.[ti];
+    botoes.explicacao.setText(explicar && explicar !== 'normal' ? `${TATICAS[explicar].nome}: ${TATICAS[explicar].explicacao}` : 'Escolha como o time ataca e como defende.');
     const espera = Math.max(0, t.podeConversarEm - this.partida.minutosJogados);
     botoes.conversas.forEach((b) => b.setAtivo(espera === 0 && !this.encerrado));
     botoes.espera.setText(espera > 0 ? `de novo em ${espera} min` : t.conversa ? 'fazendo efeito' : '');

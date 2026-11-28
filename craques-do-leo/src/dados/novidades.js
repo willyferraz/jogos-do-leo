@@ -3,6 +3,19 @@
 // Para uma versão nova: acrescente um item no começo da lista e mude a versão no package.json.
 export const NOVIDADES = [
   {
+    versao: '1.0.2',
+    data: '28 de novembro de 2026',
+    itens: [
+      '📋 Táticas novas: agora são 8, separadas em Ataque e Defesa. Chegaram Contra-ataque, Trabalhar a bola, Pressão na saída e Marcação por zona.',
+      '⭐ Os craques (os melhores de cada posição) fazem diferença em algumas táticas.',
+      '📊 Estatísticas com mais listas: minutos por gol, gols sofridos por jogo, cartões por jogo e muito mais.',
+      '✅ Selo de parabéns na tela inicial para quem entrou com a conta Google.',
+      '🖼️ Fotos novas de 40 lendas, com o rosto inteiro.',
+      '📈 Os sinais + e − da conversa do treinador acompanham o jogador.',
+      '🏁 Tela final arrumada, com o botão "Números do jogo".',
+    ],
+  },
+  {
     versao: '1.0.1',
     data: '28 de novembro de 2026',
     itens: [

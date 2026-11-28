@@ -151,11 +151,38 @@ const TATICAS = {
     campinho(g, s);
     bola(g, 0, 0, s * 0.13);
   },
-  meio(g, s) {
-    const { h } = campinho(g, s);
-    seta(g, 0, h * 0.4, 0, -h * 0.42, AMARELO, s * 0.09);
+  contra(g, s) {
+    // Bola lá atrás e uma flecha rápida até o gol do outro lado.
+    const { w, h } = campinho(g, s);
+    bola(g, -w * 0.15, h * 0.32, s * 0.09);
+    seta(g, -w * 0.05, h * 0.2, w * 0.18, -h * 0.4, 0x00e5ff, s * 0.075);
+    g.lineStyle(Math.max(1, s * 0.03), 0x00e5ff, 0.7);
+    g.lineBetween(-w * 0.38, h * 0.05, -w * 0.2, h * 0.05);
+    g.lineBetween(-w * 0.4, -h * 0.05, -w * 0.18, -h * 0.05);
   },
-  laterais(g, s) {
+  trabalhar(g, s) {
+    // Muitos passes curtos: bolinhas ligadas em zigue-zague.
+    const { w, h } = campinho(g, s);
+    const pts = [[-w * 0.25, h * 0.38], [w * 0.22, h * 0.18], [-w * 0.22, -h * 0.02], [w * 0.22, -h * 0.2], [0, -h * 0.38]];
+    g.lineStyle(Math.max(1, s * 0.045), AMARELO, 1);
+    for (let i = 1; i < pts.length; i++) g.lineBetween(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+    for (const [x, y] of pts.slice(0, -1)) {
+      g.fillStyle(AMARELO, 1);
+      g.fillCircle(x, y, s * 0.05);
+    }
+    bola(g, pts[4][0], pts[4][1], s * 0.08);
+  },
+  zona(g, s) {
+    // O campo dividido em quadrados: cada um cuida do seu pedaço.
+    const { w, h } = campinho(g, s);
+    const cores = [0x42a5f5, 0x66bb6a, 0xffca28];
+    for (let i = 0; i < 3; i++)
+      for (let j = 0; j < 2; j++) {
+        g.fillStyle(cores[(i + j) % 3], 0.55);
+        g.fillRect(-w / 2 + (i * w) / 3 + s * 0.02, h * 0.02 + (j * h) / 4.4, w / 3 - s * 0.04, h / 4.4 - s * 0.03);
+      }
+  },
+  lados(g, s) {
     const { w, h } = campinho(g, s);
     seta(g, -w * 0.33, h * 0.4, -w * 0.33, -h * 0.3, AMARELO, s * 0.075);
     seta(g, w * 0.33, h * 0.4, w * 0.33, -h * 0.3, AMARELO, s * 0.075);

@@ -47,7 +47,7 @@ export function forcaMedia(t) {
 // ---------- técnicos robôs ----------
 const grupo = (pos) => POSICOES[pos].grupo;
 const passivo = () => {};
-const fixo = (tatica) => (p, ti) => p.times[ti].tatica !== tatica && p.mudarTatica(ti, tatica);
+const fixo = (tatica) => (p, ti) => p.times[ti].taticaAtaque !== tatica && p.times[ti].taticaDefesa !== tatica && p.mudarTatica(ti, tatica);
 const conversaSempre = (tipo) => (p, ti) => p.minutosJogados >= p.times[ti].podeConversarEm && p.conversar(ti, tipo);
 
 function melhorConversa(t) {
@@ -86,19 +86,22 @@ function esperto(p, ti) {
   const sEu = calcularSetores(t.campo);
   const sOutro = calcularSetores(o.campo);
   const leitura = (sEu.ataMeio / sEu.ataLados) / (sOutro.defMeio / sOutro.defLados);
-  let tatica = leitura > 1.15 ? 'meio' : leitura < 0.87 ? 'laterais' : 'normal';
-  if (o.tatica === 'retranca') tatica = 'laterais';
-  if (saldo < 0 && min > 70) tatica = 'tudo';
-  if (saldo > 0 && min > 78) tatica = 'retranca';
-  if (saldo === 0 && min > 82) tatica = 'tudo';
-  if (o.tatica === 'tudo' && saldo >= 0) tatica = 'normal';
-  if (t.tatica !== tatica) p.mudarTatica(ti, tatica);
+  let ataque = leitura < 0.87 ? 'lados' : 'normal';
+  let defesa = 'normal';
+  if (o.taticaDefesa === 'retranca') ataque = 'lados';
+  if (saldo < 0 && min > 70) ataque = 'tudo';
+  if (saldo > 0 && min > 82) defesa = 'retranca';
+  if (saldo === 0 && min > 82) ataque = 'tudo';
+  if (o.taticaAtaque === 'tudo' && saldo >= 0) ataque = 'contra';
+  if (ataque === 'contra') defesa = 'contra';
+  if (t.taticaAtaque !== ataque) p.mudarTatica(ti, ataque, 'ataque');
+  if (t.taticaDefesa !== defesa) p.mudarTatica(ti, defesa, 'defesa');
   if (min > 55) substituicoesEspertas(p, ti, min > 75 ? 70 : 60);
 }
 
 // Técnico "bobo": faz coisas sem pensar, nas horas erradas.
 function bobo(p, ti) {
-  if (rng() < 0.03) p.mudarTatica(ti, sorteio(['normal', 'meio', 'laterais', 'pressao', 'tudo', 'retranca']));
+  if (rng() < 0.03) p.mudarTatica(ti, sorteio(['normal', 'contra', 'tudo', 'trabalhar', 'lados', 'pressao', 'zona', 'retranca']), sorteio(['ataque', 'defesa']));
   if (rng() < 0.05 && p.minutosJogados >= p.times[ti].podeConversarEm) p.conversar(ti, sorteio(['incentivo', 'orientacao', 'bronca']));
   if (p.minutosJogados === 30 && p.times[ti].trocas === 0) p.substituir(ti, 1 + Math.floor(rng() * 10), 0);
 }
@@ -110,8 +113,11 @@ export const BOTS = {
   semprePressao: fixo('pressao'),
   sempreTudo: fixo('tudo'),
   sempreRetranca: fixo('retranca'),
-  sempreMeio: fixo('meio'),
-  sempreLaterais: fixo('laterais'),
+  sempreZona: fixo('zona'),
+  sempreLados: fixo('lados'),
+  sempreTrabalhar: fixo('trabalhar'),
+  sempreContra: fixo('contra'),
+  retrancaNoFim: (p, ti) => p.minutosJogados >= 80 && p.times[ti].taticaDefesa !== 'retranca' && p.mudarTatica(ti, 'retranca'),
   soBronca: conversaSempre('bronca'),
   soIncentivo: conversaSempre('incentivo'),
 };
@@ -149,8 +155,9 @@ if (principal) {
 L(`=== ${N} partidas por confronto ===`);
 L('-- Times parecidos --');
 for (const b of Object.keys(BOTS)) L(confronto(b, 'passivo', 0.15, 0.15));
+if (process.argv[3] === 'rapido') process.exit(0);
 L('-- Estratégias fixas contra o esperto (times parecidos) --');
-for (const b of ['semprePressao', 'sempreTudo', 'sempreRetranca', 'sempreMeio', 'sempreLaterais', 'soBronca', 'soIncentivo', 'bobo']) L(confronto(b, 'esperto', 0.15, 0.15));
+for (const b of ['semprePressao', 'sempreTudo', 'sempreRetranca', 'sempreZona', 'sempreLados', 'sempreTrabalhar', 'sempreContra', 'retrancaNoFim', 'soBronca', 'soIncentivo', 'bobo']) L(confronto(b, 'esperto', 0.15, 0.15));
 L('-- Esperto com time mais fraco contra passivo com time mais forte --');
 for (const [na, nb] of [[0.25, 0.15], [0.35, 0.15], [0.45, 0.15], [0.6, 0.1]]) L(confronto('esperto', 'passivo', na, nb));
 L('-- Passivo com time mais fraco contra passivo (referência) --');
