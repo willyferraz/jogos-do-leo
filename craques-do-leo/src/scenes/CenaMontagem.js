@@ -330,6 +330,15 @@ export default class CenaMontagem extends Phaser.Scene {
     // Campo pequeno do adversário
     this.camadaCampos.add(this.add.text(MINI.x + MINI.w / 2, 30, `Adversário: ${outro.nome}`, estiloForte(18, corHex(outro.cor))).setOrigin(0.5));
     this.desenharGramado(this.camadaCampos, MINI, outro.cor);
+    const vagasOutro = FORMACOES[outro.formacao];
+    const campoOutro = vagasOutro.map((vaga, i) => ({ jogador: JOGADOR_POR_ID[outro.titulares[i]], vaga }));
+    const linhasOutro = this.add.graphics();
+    for (const [a, b, motivo] of calcularEntrosamento(campoOutro).pares) {
+      const pa = this.naTela(MINI, vagasOutro[a]);
+      const pb = this.naTela(MINI, vagasOutro[b]);
+      linhaEntrosamento(linhasOutro, pa.x, pa.y, pb.x, pb.y, motivo, 3);
+    }
+    this.camadaCampos.add(linhasOutro);
     FORMACOES[outro.formacao].forEach((vaga, i) => {
       const p = this.naTela(MINI, vaga);
       const j = JOGADOR_POR_ID[outro.titulares[i]];
@@ -349,6 +358,13 @@ export default class CenaMontagem extends Phaser.Scene {
       const y = y0 + 34 + k * 62;
       this.camadaCampos.add(this.add.text(940, y, tt.nome, estiloForte(18, corHex(tt.cor))));
       this.camadaCampos.add(this.add.text(940, y + 26, `Def ${Math.round(s.def)}   Meio ${Math.round(s.meio)}   Ata ${Math.round(s.ata)}`, estilo(16)));
+      // Quantos entrosamentos cada time já tem.
+      const n = ent.pares.length;
+      const xe = 1250;
+      const ge = this.add.graphics();
+      linhaEntrosamento(ge, xe - 70, y + 13, xe - 44, y + 13, 'selecao', 4);
+      this.camadaCampos.add(ge);
+      this.camadaCampos.add(this.add.text(xe, y + 13, String(n), estiloForte(20, n ? '#69f0ae' : TEMA.textoSuave)).setOrigin(1, 0.5));
     });
     this.camadaCampos.add(
       this.add.text(940, 538, 'Tracejado: entrosamento (+2).\nVerde = mesma seleção, amarelo =\njogaram juntos num clube.\nNota: verde = posição certa,\namarelo = parecida, vermelho = longe.', estilo(13, TEMA.textoSuave, { lineSpacing: 3 })),
