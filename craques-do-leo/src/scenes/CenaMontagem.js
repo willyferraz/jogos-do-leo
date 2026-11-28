@@ -256,7 +256,7 @@ export default class CenaMontagem extends Phaser.Scene {
     c.add(caixa(this, -CARTA_L / 2 + 4, 0, 5, CARTA_A - 16, { cor: corDaPosicao(j.pos), raio: 3, sombra: 0, brilho: 0 }));
     c.add(fotoJogador(this, -CARTA_L / 2 + 28, 0, j, 20, dono >= 0 ? this.estado.times[dono].cor : corDaPosicao(j.pos), 3));
     const corNome = dono >= 0 ? '#ffffff' : '#1d2b53';
-    c.add(textoQueCabe(this, -CARTA_L / 2 + 52, -18, j.curto, 70, estilo(13, corNome, { fontFamily: FONTE_FORTE })));
+    c.add(textoQueCabe(this, -CARTA_L / 2 + 52, -18, j.curto, 62, estilo(13, corNome, { fontFamily: FONTE_FORTE })));
     c.add(etiqueta(this, -CARTA_L / 2 + 67, 10, j.pos, corDaPosicao(j.pos), { corTexto: '#ffffff' }));
     if (dono >= 0) c.add(textoQueCabe(this, -CARTA_L / 2 + 86, 9, this.estado.times[dono].nome, 40, estilo(10, '#ffffff')).setOrigin(0, 0.5));
     c.add(this.add.text(CARTA_L / 2 - 6, -8, String(j.forca), estilo(20, corNome, { fontFamily: FONTE_FORTE })).setOrigin(1, 0.5));

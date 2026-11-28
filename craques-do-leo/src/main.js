@@ -20,7 +20,6 @@ const config = {
   height: 1080,
   backgroundColor: '#070b1f',
   render: { antialias: true, roundPixels: false },
-  dom: { createContainer: true }, // permite caixas de texto (nomes dos times)
   scale: {
     mode: Phaser.Scale.FIT, // o jogo se ajusta ao tamanho da tela (bom para celular no futuro)
     autoCenter: Phaser.Scale.CENTER_BOTH,

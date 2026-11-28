@@ -1,6 +1,8 @@
 // Ícones desenhados (sem depender de fontes), para quem ainda não sabe ler.
 // Cada função desenha o ícone centrado em (0, 0), cabendo num quadrado de lado "s".
 
+import Phaser from 'phaser';
+
 const BRANCO = 0xffffff;
 const PRETO = 0x1d2b53;
 const AMARELO = 0xffd600;
@@ -194,6 +196,21 @@ const GERAIS = {
   trocar(g, s) {
     seta(g, -s * 0.4, -s * 0.18, s * 0.42, -s * 0.18, 0x2e7d32, s * 0.1);
     seta(g, s * 0.4, s * 0.2, -s * 0.42, s * 0.2, VERMELHO, s * 0.1);
+  },
+  lapis(g, s) {
+    // Lápis inclinado, para "toque para escrever".
+    const pts = (lista) => lista.map(([x, y]) => {
+      const a = -Math.PI / 4;
+      return new Phaser.Geom.Point(x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a));
+    });
+    g.fillStyle(0xffd600, 1);
+    g.fillPoints(pts([[-s * 0.45, -s * 0.12], [s * 0.22, -s * 0.12], [s * 0.22, s * 0.12], [-s * 0.45, s * 0.12]]), true);
+    g.fillStyle(0xf5d0a9, 1);
+    g.fillPoints(pts([[s * 0.22, -s * 0.12], [s * 0.45, 0], [s * 0.22, s * 0.12]]), true);
+    g.fillStyle(PRETO, 1);
+    g.fillPoints(pts([[s * 0.37, -s * 0.04], [s * 0.45, 0], [s * 0.37, s * 0.04]]), true);
+    g.fillStyle(0xff8a80, 1);
+    g.fillPoints(pts([[-s * 0.55, -s * 0.12], [-s * 0.45, -s * 0.12], [-s * 0.45, s * 0.12], [-s * 0.55, s * 0.12]]), true);
   },
   revanche(g, s) {
     g.lineStyle(s * 0.12, PRETO, 1);
