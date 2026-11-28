@@ -103,6 +103,35 @@ export function bolaDeEstrelas(g, x, y, r, corFundo = BRANCO, corEstrela = PRETO
   g.strokeCircle(x, y, r);
 }
 
+// Marca de assistência: chuteira dentro de um círculo, no mesmo estilo da marca de gol
+// (dourada; vermelha com a chuteira amarela para quem deu 3 assistências ou mais).
+export function chuteiraDeAssistencia(g, x, y, r, corFundo = 0xffd600, corBota = PRETO) {
+  g.fillStyle(corFundo, 1);
+  g.fillCircle(x, y, r);
+  const k = r * 1.12;
+  const dy = -0.02;
+  const P = (px, py) => new Phaser.Geom.Point(x + px * k, y + (py + dy) * k);
+  // Corpo da chuteira, com o bico arredondado para a direita (cano baixo, língua levantada).
+  const pts = [P(-0.66, 0.18), P(-0.67, -0.08), P(-0.62, -0.3), P(-0.54, -0.36), P(-0.45, -0.32), P(-0.36, -0.2), P(-0.22, -0.14), P(-0.1, -0.19), P(-0.06, -0.34), P(0.02, -0.38), P(0.1, -0.31), P(0.3, -0.16), P(0.46, -0.07)];
+  for (let a = -80; a <= 90; a += 17) {
+    const t = (a * Math.PI) / 180;
+    pts.push(P(0.48 + Math.cos(t) * 0.16, 0.06 + Math.sin(t) * 0.12));
+  }
+  g.fillStyle(corBota, 1);
+  g.fillPoints(pts, true);
+  // Travas embaixo da sola.
+  for (const px of [-0.55, -0.37, 0.12, 0.3, 0.48]) g.fillRoundedRect(x + (px - 0.055) * k, y + (0.15 + dy) * k, 0.11 * k, 0.16 * k, 0.02 * k);
+  // Cadarços: três risquinhos na cor do fundo, atravessando o peito do pé.
+  g.lineStyle(Math.max(1, r * 0.09), corFundo, 1);
+  for (const t of [0.2, 0.47, 0.74]) {
+    const cx = 0.1 + (0.46 - 0.1) * t;
+    const cy = -0.31 + (-0.07 + 0.31) * t;
+    g.lineBetween(x + (cx - 0.02) * k, y + (cy + 0.03 + dy) * k, x + (cx - 0.08) * k, y + (cy + 0.13 + dy) * k);
+  }
+  g.lineStyle(Math.max(1, r * 0.1), PRETO, 1);
+  g.strokeCircle(x, y, r);
+}
+
 // Campinho em pé: o time ataca para cima.
 function campinho(g, s) {
   const w = s * 0.72;
@@ -269,6 +298,13 @@ const GERAIS = {
   },
   golTriplo(g, s) {
     bolaDeEstrelas(g, 0, 0, s * 0.42, 0xff1744, 0xffd600);
+  },
+  // Marca de assistência: chuteira dourada; vermelha com chuteira amarela a partir de 3 assistências.
+  assistencia(g, s) {
+    chuteiraDeAssistencia(g, 0, 0, s * 0.42, 0xffd600, PRETO);
+  },
+  assistenciaTripla(g, s) {
+    chuteiraDeAssistencia(g, 0, 0, s * 0.42, 0xff1744, 0xffd600);
   },
   trocar(g, s) {
     seta(g, -s * 0.4, -s * 0.18, s * 0.42, -s * 0.18, 0x2e7d32, s * 0.1);

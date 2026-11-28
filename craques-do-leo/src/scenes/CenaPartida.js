@@ -105,21 +105,65 @@ export default class CenaPartida extends Phaser.Scene {
       motivo = 'intervalo';
       this.intervaloPendente = false;
     }
+    this.lancesAntesDaPausa = this.partida.lances.length;
     this.scene.launch('CenaPausa', { partida: this.partida, motivo });
     this.scene.pause();
   }
 
-  aoVoltar() {
+  aoVoltar(_sys, dados) {
     // Voltando da tela de trocas a troca já foi feita; voltando das configurações ela ainda pode estar esperando.
     this.aguardandoTroca = !!this.partida.trocaPendente;
     this.relogio.paused = false;
     this.atualizarFichas();
+    // Voltando da tela do pênalti: mostra o resultado no campo.
+    if (dados?.penalti) this.depoisDoPenalti(dados.penalti);
+    // Trocas feitas na pausa: um alerta rápido para cada uma ("sai fulano, entra beltrano").
+    if (this.lancesAntesDaPausa != null) {
+      const trocas = this.partida.lances.slice(this.lancesAntesDaPausa).filter((l) => l.tipo === 'troca');
+      this.lancesAntesDaPausa = null;
+      if (trocas.length) this.mostrarTrocas(trocas);
+    }
+  }
+
+  // Um alerta por troca, um depois do outro; o relógio espera.
+  mostrarTrocas(trocas) {
+    this.mostrandoTrocas = true;
+    const proxima = (k) => {
+      if (k >= trocas.length) {
+        this.mostrandoTrocas = false;
+        return;
+      }
+      this.mostrarTroca(trocas[k]);
+      this.time.delayedCall(1900, () => proxima(k + 1));
+    };
+    proxima(0);
+  }
+
+  mostrarTroca(l) {
+    const t = this.partida.times[l.time];
+    const c = this.add.container(CAMPO.x + CAMPO.w / 2, CAMPO.y + CAMPO.h / 2).setDepth(10);
+    c.add(caixa(this, 0, 0, 600, 250, { cor: TEMA.painelEscuro, raio: 28, alfa: 0.95, borda: t.cor, bordaAlfa: 0.8, larguraBorda: 4, sombra: 0.6 }));
+    c.add(icone(this, -112, -92, 'trocar', 34));
+    c.add(this.add.text(10, -92, 'Substituição', estiloForte(36, corHex(t.cor))).setOrigin(0.5));
+    const lado = (x, jogador, rotulo, cor, seta) => {
+      c.add(fotoJogador(this, x, 0, jogador, 46, t.cor, 4));
+      c.add(this.add.text(x + 52, -34, seta, estiloForte(34, cor)).setOrigin(0.5));
+      c.add(textoQueCabe(this, x, 66, jogador.curto, 230, estiloForte(26)).setOrigin(0.5));
+      c.add(this.add.text(x, 98, rotulo, estiloForte(20, cor)).setOrigin(0.5));
+    };
+    lado(-150, l.saiu, 'Sai', '#ff6b6b', '▼');
+    lado(150, l.jogador, 'Entra', '#51cf66', '▲');
+    c.add(this.add.text(0, 0, '➜', estiloForte(46, '#ffffff')).setOrigin(0.5));
+    c.setScale(0.4);
+    this.tweens.add({ targets: c, scale: 1, duration: 250, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: c, alpha: 0, delay: 1500, duration: 300, onComplete: () => c.destroy() });
+    this.adicionarMensagem(`🔁 ${t.nome}: sai ${l.saiu.curto}, entra ${l.jogador.curto}.`);
   }
 
   // ---------- a cada minuto de jogo ----------
 
   tick() {
-    if (this.comemorando || this.aguardandoPenalti || this.aguardandoTroca) return; // o relógio espera a comemoração do gol, a escolha do batedor ou a troca do machucado
+    if (this.comemorando || this.aguardandoPenalti || this.aguardandoTroca || this.mostrandoTrocas) return; // o relógio espera a comemoração do gol, a escolha do batedor ou a troca do machucado
     if (this.espera > 0) {
       this.espera--;
       return;
@@ -259,9 +303,28 @@ export default class CenaPartida extends Phaser.Scene {
     const cobrador = this.fichas[ti][chute.idx];
     const marca = this.pontoDeChute(ti, true);
     cobrador.alvoForcado = { x: marca.x + (ti === 0 ? -14 : 14), y: marca.y };
-    cobrador.corrida = true;
     this.adicionarMensagem(`${chute.jogador.curto} vai bater o pênalti...`);
-    this.time.delayedCall(1400, () => this.chutar(chute, cobrador));
+    // A cobrança aparece na mesma tela da disputa de pênaltis (gol grande, goleiro pulando).
+    this.time.delayedCall(500, () => {
+      this.scene.launch('CenaPenaltis', { cobrancaNoJogo: chute, partida: this.partida, estado: this.estado });
+      this.scene.bringToTop('CenaPenaltis');
+      this.scene.bringToTop('CenaConfig');
+      this.scene.pause();
+    });
+  }
+
+  // Depois da tela do pênalti: a bola aparece onde terminou e o jogo segue (gol, defesa ou fora).
+  depoisDoPenalti(chute) {
+    const ti = chute.time;
+    const cobrador = this.fichas[ti][chute.idx];
+    const goleiro = this.goleiroDe(1 - ti);
+    const golX = ti === 0 ? CAMPO.x + CAMPO.w + 8 : CAMPO.x - 8;
+    const golY = CAMPO.y + CAMPO.h / 2;
+    if (chute.resultado === 'gol') this.bola.setPosition(golX, golY + Phaser.Math.Between(-20, 20));
+    else if (chute.resultado === 'defesa' && goleiro) this.bola.setPosition(goleiro.x, goleiro.y);
+    else this.bola.setPosition(golX + (ti === 0 ? 14 : -14), golY + 80);
+    this.portador = null;
+    this.resultadoDoChute(chute, cobrador, goleiro);
   }
 
   chutar(ev, atirador) {
@@ -289,10 +352,19 @@ export default class CenaPartida extends Phaser.Scene {
     this.tweens.add({ targets: estalo, radius: 22, alpha: 0, duration: 300, onComplete: () => estalo.destroy() });
     this.rastro = { x: this.bola.x, y: this.bola.y };
     this.portador = null;
-    this.voarBola(alvo, 2.6, () => {
+    this.voarBola(alvo, 2.6, () => this.resultadoDoChute(ev, atirador, goleiro));
+  }
+
+  // O que acontece quando a bola chega: gol, defesa ou fora.
+  resultadoDoChute(ev, atirador, goleiro) {
+    const p = this.partida;
+    const ti = ev.time;
+    {
       this.rastro = null;
-      atirador.alvoForcado = null;
-      atirador.corrida = false;
+      if (atirador) {
+        atirador.alvoForcado = null;
+        atirador.corrida = false;
+      }
       if (goleiro) this.depois(500, () => ((goleiro.alvoForcado = null), (goleiro.mergulho = false)));
       if (ev.resultado === 'gol') {
         this.textoPlacar.setText(`${p.placar[0]}  x  ${p.placar[1]}`);
@@ -323,7 +395,7 @@ export default class CenaPartida extends Phaser.Scene {
           }
         });
       }
-    });
+    }
   }
 
   intervalo() {
@@ -679,9 +751,7 @@ export default class CenaPartida extends Phaser.Scene {
     }
     if (m.assistencias > 0) {
       const { x, y } = lugares[k++];
-      // Chuteira laranja num círculo branco, para aparecer bem em cima do gramado.
-      c.add(this.add.circle(x, y, 8, 0xffffff).setStrokeStyle(1.2, 0x0b1026));
-      c.add(icone(this, x, y + 0.5, 'chuteira', 13));
+      c.add(icone(this, x, y, m.assistencias >= 3 ? 'assistenciaTripla' : 'assistencia', 18));
       numero(m.assistencias, x, y);
     }
     if (m.amarelos > 0) {
@@ -774,8 +844,7 @@ export default class CenaPartida extends Phaser.Scene {
     c.add(this.add.text(85, yTopo + 170, `${t.nome}${ev.penalti ? '  ·  de pênalti' : ''}`, estilo(22, TEMA.textoSuave)).setOrigin(0.5));
     if (temPasse) {
       c.add(fotoJogador(this, 0, yTopo + 238, ev.assistencia, 26, t.cor, 3));
-      c.add(this.add.circle(-20, yTopo + 256, 9, 0xffffff).setStrokeStyle(1.2, 0x0b1026));
-      c.add(icone(this, -20, yTopo + 256.5, 'chuteira', 14));
+      c.add(icone(this, -20, yTopo + 256, 'assistencia', 20));
       c.add(textoQueCabe(this, 36, yTopo + 238, `Passe de ${ev.assistencia.curto}`, 250, estilo(22)).setOrigin(0, 0.5));
     }
     c.setScale(0.4);

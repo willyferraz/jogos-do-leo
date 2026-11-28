@@ -297,9 +297,9 @@ export default class CenaMontagem extends Phaser.Scene {
     this.botaoDesfazer = botao(this, 1180, 670, 'Desfazer', () => this.desfazer(), { largura: 150, altura: 44, tamanho: 18, cor: 0xdfe6f5, icone: 'voltar' });
     this.camadaFundo.add(this.botaoDesfazer);
     // Antes do primeiro craque do time da vez, ainda dá para mexer no posicionamento.
-    this.botaoPosicionamento = botao(this, 990, 670, 'Posicionamento', () => this.faseEditar(this.vez, vagasDoTime(this.timeDaVez), this.timeDaVez.vagas ? null : this.timeDaVez.formacao), {
+    this.botaoPosicionamento = botao(this, 1015, 670, 'Posicionamento', () => this.faseEditar(this.vez, vagasDoTime(this.timeDaVez), this.timeDaVez.vagas ? null : this.timeDaVez.formacao), {
       icone: 'lapis',
-      largura: 170,
+      largura: 160,
       altura: 44,
       tamanho: 15,
       cor: 0xdfe6f5,
@@ -757,7 +757,7 @@ export default class CenaMontagem extends Phaser.Scene {
       ['Meio', 'meio'],
       ['Ata', 'ata'],
     ].forEach(([rotulo, chave], r) => {
-      const y = y0 + 66 + r * 44;
+      const y = y0 + 62 + r * 38;
       this.camadaCampos.add(this.add.text(945, y, rotulo, estiloForte(16)).setOrigin(0, 0.5));
       const g = this.add.graphics();
       dados.forEach(({ tt, s }, k) => {
@@ -770,7 +770,7 @@ export default class CenaMontagem extends Phaser.Scene {
       this.camadaCampos.add(g);
     });
     this.camadaCampos.add(
-      this.add.text(940, 564, 'Roxo (+4): 5 anos ou mais juntos num clube.\nVerde (+2): seleção ou 3-4 anos. Laranja (+1): 1-2.\nNota: verde = posição certa, amarelo =\nparecida, vermelho = longe.', estilo(12, TEMA.textoSuave, { lineSpacing: 2 })),
+      this.add.text(945, 552, 'Linhas: roxo +4 (5 anos ou mais no clube), verde +2 (seleção ou 3-4 anos), laranja +1 (1-2 anos).\nNota: verde = posição certa, amarelo = parecida, vermelho = longe.', estilo(12, TEMA.textoSuave, { lineSpacing: 1, wordWrap: { width: 305 } })),
     );
   }
 

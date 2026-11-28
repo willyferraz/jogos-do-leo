@@ -3,6 +3,17 @@
 // Para uma versão nova: acrescente um item no começo da lista e mude a versão no package.json.
 export const NOVIDADES = [
   {
+    versao: '0.9.5',
+    data: 'ainda não publicada',
+    itens: [
+      '🔁 Alerta de substituição: "sai" e "entra", com a foto e o nome dos dois.',
+      '🥅 Pênalti no meio do jogo aparece na tela grande do gol, igual à disputa de pênaltis.',
+      '👟 Marca de assistência nova: chuteira dourada, e vermelha com 3 assistências ou mais.',
+      '📐 Botão Posicionamento e legenda da Força dos times sem nada por cima do campo.',
+      '📲 No tablet, a versão nova aparece sozinha ao abrir o jogo.',
+    ],
+  },
+  {
     versao: '0.9.4',
     data: '28 de novembro de 2026',
     itens: [

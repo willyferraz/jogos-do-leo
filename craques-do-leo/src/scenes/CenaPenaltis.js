@@ -18,11 +18,13 @@ export default class CenaPenaltis extends Phaser.Scene {
     super('CenaPenaltis');
   }
 
-  create({ estado, partida }) {
+  create({ estado, partida, cobrancaNoJogo }) {
     som.tocarTrilha('estadio');
     telaHD(this);
     this.estado = estado;
     this.partida = partida;
+    this.cobrancaNoJogo = cobrancaNoJogo ?? null;
+    if (this.cobrancaNoJogo) return this.penaltiNoJogo(this.cobrancaNoJogo);
     this.disputa = new DisputaPenaltis(partida);
     this.primeiro = Math.random() < 0.5 ? 0 : 1; // sorteio de quem começa
     this.fila = []; // [{ ti, jogador }]
@@ -156,9 +158,49 @@ export default class CenaPenaltis extends Phaser.Scene {
 
   // ---------- cobranças ----------
 
+  // Pênalti no meio da partida: a mesma tela, com uma cobrança só e o placar do jogo em cima.
+  // O resultado já veio da partida; no fim, volta para o jogo.
+  penaltiNoJogo(chute) {
+    this.camada = this.add.container(0, 0);
+    const p = this.partida;
+    const ti = chute.time;
+    this.desenharGol(false);
+    const add = (o) => this.camada.add(o);
+    p.times.forEach((t, k) => {
+      const x = k === 0 ? 470 : 810;
+      add(caixa(this, x, 44, 240, 50, { cor: t.cor, raio: 25, brilho: 0.2 }));
+      add(textoNome(this, x, 44, t.nome, 220, estiloForte(24, corTextoSobre(t.cor))).setOrigin(0.5));
+    });
+    this.textoPlacarJogo = this.add.text(640, 44, `${p.placar[0]} x ${p.placar[1]}`, estiloForte(36)).setOrigin(0.5);
+    add(caixa(this, 640, 44, 130, 56, { cor: TEMA.painelEscuro, raio: 18, borda: 0xffffff, bordaAlfa: 0.15 }));
+    add(this.textoPlacarJogo);
+    add(this.add.text(640, 92, `Pênalti para ${p.times[ti].nome}  ·  ${p.rotuloMinuto}`, estilo(18, TEMA.textoSuave)).setOrigin(0.5));
+    this.textoAviso = this.add.text(640, 690, '', estiloForte(22)).setOrigin(0.5);
+    add(this.textoAviso);
+    const goleiro = { jogador: chute.goleiro, cor: p.times[1 - ti].cor };
+    this.time.delayedCall(600, () =>
+      this.animarCobranca(ti, chute.jogador, { resultado: chute.resultado, goleiro, nome: p.times[ti].nome, cor: p.times[ti].cor }, () => {
+        this.scene.resume('CenaPartida', { penalti: chute });
+        this.scene.stop();
+      }),
+    );
+  }
+
   telaCobrancas(aviso) {
     this.limpar();
+    this.desenharGol(true);
     const add = (o) => this.camada.add(o);
+    this.placarCamada = this.add.container(0, 0);
+    add(this.placarCamada);
+    this.atualizarPlacar();
+    this.textoAviso = this.add.text(640, 690, aviso ?? '', estiloForte(22)).setOrigin(0.5);
+    add(this.textoAviso);
+    this.time.delayedCall(1400, () => this.proximaCobranca());
+  }
+
+  desenharGol(transparente) {
+    const add = (o) => this.camada.add(o);
+    if (!transparente) add(this.add.rectangle(640, 360, 1280, 720, TEMA.fundo ?? 0x0b1026, 1).setInteractive());
     // Gramado e gol
     add(caixa(this, 640, 400, 1180, 560, { cor: 0x2f9e44, cor2: 0x237a35, raio: 24, brilho: 0.06 }));
     const g = this.add.graphics();
@@ -174,13 +216,6 @@ export default class CenaPenaltis extends Phaser.Scene {
     g.strokeRect(GOL.x - 330, GOL.y + GOL.h, 660, 260);
     g.fillStyle(0xffffff, 1).fillCircle(MARCA.x, MARCA.y, 5);
     add(g);
-
-    this.placarCamada = this.add.container(0, 0);
-    add(this.placarCamada);
-    this.atualizarPlacar();
-    this.textoAviso = this.add.text(640, 690, aviso ?? '', estiloForte(22)).setOrigin(0.5);
-    add(this.textoAviso);
-    this.time.delayedCall(1400, () => this.proximaCobranca());
   }
 
   atualizarPlacar() {
@@ -210,11 +245,12 @@ export default class CenaPenaltis extends Phaser.Scene {
     this.animarCobranca(ti, jogador);
   }
 
-  animarCobranca(ti, jogador) {
+  // "noJogo" (pênalti na partida): já traz o resultado, o goleiro e o time; "aoTerminar" substitui a próxima cobrança.
+  animarCobranca(ti, jogador, noJogo = null, aoTerminar = null) {
     const d = this.disputa;
-    const t = d.times[ti];
-    const goleiro = d.goleiro(1 - ti);
-    const corGoleiro = d.times[1 - ti].cor;
+    const t = noJogo ? { nome: noJogo.nome, cor: noJogo.cor } : d.times[ti];
+    const goleiro = noJogo ? noJogo.goleiro : d.goleiro(1 - ti);
+    const corGoleiro = noJogo ? noJogo.goleiro.cor : d.times[1 - ti].cor;
     this.textoAviso.setText(`${t.nome}: ${jogador.curto} vai bater...`).setColor(corHex(t.cor));
     const gk = fotoJogador(this, GOL.x, GOL.y + GOL.h - 40, goleiro.jogador, 30, corDoGoleiro(corGoleiro), 4, corGoleiro);
     const batedor = fotoJogador(this, MARCA.x - 40, MARCA.y + 110, jogador, 34, t.cor, 4, t.cor);
@@ -222,7 +258,7 @@ export default class CenaPenaltis extends Phaser.Scene {
     const extras = [gk, batedor, bola];
     this.camada.add(extras);
 
-    const resultado = d.cobrar(ti, jogador);
+    const resultado = noJogo ? noJogo.resultado : d.cobrar(ti, jogador);
     // Para onde vai a bola e para onde o goleiro pula.
     const lado = Phaser.Math.RND.pick([-1, 0, 1]);
     const alto = Math.random() < 0.5;
@@ -254,10 +290,12 @@ export default class CenaPenaltis extends Phaser.Scene {
             this.cameras.main.shake(200, 0.004);
             som.gol();
           } else som.perigo();
-          this.atualizarPlacar();
-          this.time.delayedCall(1400, () => {
+          if (noJogo) this.textoPlacarJogo.setText(`${this.partida.placar[0]} x ${this.partida.placar[1]}`);
+          else this.atualizarPlacar();
+          this.time.delayedCall(noJogo ? 1700 : 1400, () => {
             [...extras, aviso].forEach((o) => o.destroy());
-            this.proximaCobranca();
+            if (aoTerminar) aoTerminar();
+            else this.proximaCobranca();
           });
         });
       },

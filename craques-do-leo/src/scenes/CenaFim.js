@@ -87,8 +87,7 @@ export default class CenaFim extends Phaser.Scene {
       // Segunda parte da linha: quem deu o passe, ou quem saiu na troca.
       const x2 = x0 + 340;
       if (l.tipo === 'gol' && l.assistencia) {
-        this.add.circle(x2, y, 9 * escala, 0xffffff).setStrokeStyle(1.2, 0x0b1026);
-        icone(this, x2, y + 0.5, 'chuteira', 14 * escala);
+        icone(this, x2, y, 'assistencia', 20 * escala);
         fotoJogador(this, x2 + 24, y, l.assistencia, 12 * escala, t.cor, 2);
         textoQueCabe(this, x2 + 42, y, l.assistencia.curto, largura - 360, estilo(Math.round(16 * escala + 2), '#ffffff')).setOrigin(0, 0.5);
       }

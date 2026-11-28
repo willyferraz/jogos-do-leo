@@ -178,7 +178,7 @@ export default class CenaPausa extends Phaser.Scene {
       numero(m.gols);
     }
     if (m?.assistencias > 0) {
-      itens.push(this.add.circle(xm, y, 7.5, 0xffffff).setStrokeStyle(1.2, 0x0b1026), icone(this, xm, y + 0.5, 'chuteira', 12));
+      itens.push(icone(this, xm, y, m.assistencias >= 3 ? 'assistenciaTripla' : 'assistencia', 16));
       numero(m.assistencias);
     }
     if (o.amarelo) itens.push(this.add.rectangle(xm, y, 9, 13, 0xffd600).setStrokeStyle(1.2, 0x0b1026));
