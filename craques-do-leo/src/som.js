@@ -2,7 +2,7 @@
 // Não usa arquivos de áudio: nada de licença, funciona sem internet e quase não pesa.
 //
 // Trilhas (uma de cada vez, com troca suave):
-//   'musica'  - música calminha e baixinha nas telas de configuração;
+//   'musica'  - música nas telas de escolha, em 3 estilos: calma, média ou animada;
 //   'estadio' - murmúrio de torcida durante a partida.
 // Efeitos: apito (falta, cartão, pênalti, início, intervalo, fim), gol (a torcida explode)
 // e "perigo" (a torcida se anima num ataque).
@@ -10,19 +10,64 @@
 // O navegador (principalmente no tablet) só deixa tocar som depois do primeiro toque na tela.
 // Por isso o som "acorda" no primeiro toque ou tecla (veja ligarNoPrimeiroToque).
 
-// Configuração (tela inicial > engrenagem): som ligado/desligado e volume de 1 a 5. Fica guardada no aparelho.
+// Com a tela bloqueada ou o jogo em segundo plano, todo o som para (e volta quando o jogo aparece de novo).
+
+// Configuração (engrenagem): som ligado/desligado, volume de 1 a 5 e estilo da música. Fica guardada no aparelho.
 const CHAVE = 'craques-som';
 export const VOLUME_MAXIMO = 5;
+export const ESTILOS_MUSICA = ['calma', 'media', 'animada'];
 
 function lerConfig() {
+  const padrao = { ligado: true, volume: 3, musica: 'calma' };
   try {
     const c = JSON.parse(localStorage.getItem(CHAVE));
-    if (c && typeof c.ligado === 'boolean' && c.volume >= 1 && c.volume <= VOLUME_MAXIMO) return c;
+    if (c && typeof c.ligado === 'boolean' && c.volume >= 1 && c.volume <= VOLUME_MAXIMO) {
+      return { ...padrao, ...c, musica: ESTILOS_MUSICA.includes(c.musica) ? c.musica : 'calma' };
+    }
   } catch {
     // sem localStorage (janela anônima etc.): fica no padrão
   }
-  return { ligado: true, volume: 3 };
+  return padrao;
 }
+
+// Os 3 estilos de música (acordes em notas MIDI; 60 = dó do meio).
+const MUSICAS = {
+  // Calma: acordes lentos e uma melodia de caixinha de música.
+  calma: {
+    bpm: 84,
+    acordes: [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59]], // Dó - Lá menor - Fá - Sol
+    escala: [60, 62, 64, 67, 69, 72, 74, 76],
+    volume: 0.55,
+    filtro: 2200,
+    eco: 0.28,
+  },
+  // Média: um baixo andando, arpejos de marimba e um chocalho leve.
+  media: {
+    bpm: 100,
+    acordes: [[50, 57, 62, 65], [43, 50, 55, 59], [48, 55, 60, 64], [45, 52, 57, 60]], // Ré menor - Sol - Dó - Lá menor
+    escala: [62, 64, 65, 67, 69, 72, 74, 76],
+    volume: 0.5,
+    filtro: 3200,
+    eco: 0.2,
+    baixo: true,
+    arpejo: true,
+    chocalho: true,
+  },
+  // Animada: bumbo, palmas, baixo pulando e uma melodia de festa.
+  animada: {
+    bpm: 124,
+    acordes: [[43, 50, 55, 59], [38, 45, 50, 54], [40, 47, 52, 55], [36, 43, 48, 52]], // Sol - Ré - Mi menor - Dó
+    escala: [67, 69, 71, 74, 76, 79, 81, 83],
+    volume: 0.5,
+    filtro: 3800,
+    eco: 0.14,
+    baixo: true,
+    baixoPulando: true,
+    chocalho: true,
+    bateria: true,
+    melodiaRapida: true,
+  },
+};
 
 class Maestro {
   constructor() {
@@ -30,6 +75,8 @@ class Maestro {
     const c = lerConfig();
     this.ligado = c.ligado;
     this.volume = c.volume;
+    this.estiloMusica = c.musica;
+    this.escondido = false;
     this.trilhaPedida = null; // a trilha que a tela atual quer (toca assim que o som acordar)
     this.trilha = null; // { nome, saida, parar }
   }
@@ -49,7 +96,7 @@ class Maestro {
       this.mestre.connect(comp).connect(this.ctx.destination);
       this.ruido = this.criarRuido(4);
     }
-    if (this.ctx.state === 'suspended' && !ctxTeste) this.ctx.resume();
+    if (this.ctx.state === 'suspended' && !ctxTeste && !this.escondido) this.ctx.resume();
     if (this.trilhaPedida && this.trilha?.nome !== this.trilhaPedida) this.tocarTrilha(this.trilhaPedida);
   }
 
@@ -61,11 +108,27 @@ class Maestro {
     return this.ligado ? (this.volume / VOLUME_MAXIMO) ** 1.5 : 0;
   }
 
-  configurar({ ligado = this.ligado, volume = this.volume }) {
+  // Tela bloqueada ou jogo em segundo plano: o som dorme. Quando o jogo aparece de novo, ele volta.
+  esconder(escondido) {
+    this.escondido = escondido;
+    if (!this.ctx || this.ctx instanceof OfflineAudioContext) return;
+    if (escondido) this.ctx.suspend();
+    else this.ctx.resume();
+  }
+
+  configurar({ ligado = this.ligado, volume = this.volume, musica = this.estiloMusica }) {
     this.ligado = ligado;
     this.volume = Math.max(1, Math.min(VOLUME_MAXIMO, volume));
+    const trocouMusica = musica !== this.estiloMusica && ESTILOS_MUSICA.includes(musica);
+    if (trocouMusica) this.estiloMusica = musica;
+    // Trocou o estilo com a música tocando: começa a nova na hora.
+    if (trocouMusica && this.trilha?.nome === 'musica') {
+      this.trilha.parar();
+      this.trilha = null;
+      this.tocarTrilha('musica');
+    }
     try {
-      localStorage.setItem(CHAVE, JSON.stringify({ ligado: this.ligado, volume: this.volume }));
+      localStorage.setItem(CHAVE, JSON.stringify({ ligado: this.ligado, volume: this.volume, musica: this.estiloMusica }));
     } catch {
       // tudo bem, só não vai lembrar
     }
@@ -102,61 +165,113 @@ class Maestro {
     }, 2500);
   }
 
-  // Música suave: acordes lentos e uma melodia de caixinha de música, sempre na mesma escala alegre.
-  musica() {
+  // Música das telas de escolha, no estilo escolhido na engrenagem (calma, média ou animada).
+  // As notas são agendadas um pouquinho à frente (assim não "engasga" se a tela ficar ocupada).
+  musica(estilo = this.estiloMusica) {
+    const m = MUSICAS[estilo] ?? MUSICAS.calma;
     const ctx = this.ctx;
-    const saida = this.novaSaida(0.55);
+    const saida = this.novaSaida(m.volume);
     const filtro = ctx.createBiquadFilter();
     filtro.type = 'lowpass';
-    filtro.frequency.value = 2200;
+    filtro.frequency.value = m.filtro;
     filtro.connect(saida);
     // Eco leve, para ficar macio.
     const eco = ctx.createDelay();
-    eco.delayTime.value = 0.36;
+    eco.delayTime.value = (60 / m.bpm) * 0.75;
     const volta = ctx.createGain();
-    volta.gain.value = 0.28;
+    volta.gain.value = m.eco;
     filtro.connect(eco).connect(volta).connect(eco);
     volta.connect(saida);
+    // A bateria vai direto (sem eco), para ficar seca e marcada.
+    const seco = ctx.createGain();
+    seco.gain.value = 1;
+    seco.connect(saida);
 
     const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
-    // Dó - Lá menor - Fá - Sol (cada acorde dura um compasso).
-    const ACORDES = [
-      [48, 55, 60, 64],
-      [45, 52, 57, 60],
-      [41, 48, 53, 57],
-      [43, 50, 55, 59],
-    ];
-    const ESCALA = [60, 62, 64, 67, 69, 72, 74, 76]; // pentatônica de dó
-    const tempo = 60 / 84; // segundos por tempo
+    const tempo = 60 / m.bpm; // segundos por tempo
     let proximo = ctx.currentTime + 0.1;
-    let passo = 0;
+    let passo = 0; // cada passo é meio tempo (colcheia); 8 passos = 1 compasso
     let nota = 3;
 
-    const tocarNota = (freq, quando, dur, vol, tipo) => {
+    const tocarNota = (freq, quando, dur, vol, tipo, destino = filtro) => {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = tipo;
       o.frequency.value = freq;
       g.gain.setValueAtTime(0, quando);
-      g.gain.linearRampToValueAtTime(vol, quando + 0.03);
+      g.gain.linearRampToValueAtTime(vol, quando + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, quando + dur);
-      o.connect(g).connect(filtro);
+      o.connect(g).connect(destino);
       o.start(quando);
       o.stop(quando + dur + 0.05);
     };
+    const bumbo = (quando) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.setValueAtTime(130, quando);
+      o.frequency.exponentialRampToValueAtTime(45, quando + 0.12);
+      g.gain.setValueAtTime(0.5, quando);
+      g.gain.exponentialRampToValueAtTime(0.0001, quando + 0.22);
+      o.connect(g).connect(seco);
+      o.start(quando);
+      o.stop(quando + 0.25);
+    };
+    // Chiado curtinho (chocalho, palmas), feito com o ruído guardado.
+    const chiado = (quando, dur, vol, freq) => {
+      const f = ctx.createBufferSource();
+      f.buffer = this.ruido;
+      const passa = ctx.createBiquadFilter();
+      passa.type = 'highpass';
+      passa.frequency.value = freq;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vol, quando);
+      g.gain.exponentialRampToValueAtTime(0.0001, quando + dur);
+      f.connect(passa).connect(g).connect(seco);
+      f.start(quando, Math.random() * 3, dur + 0.05);
+    };
 
-    // Agenda as notas um pouquinho à frente (assim não "engasga" se a tela ficar ocupada).
     const agendar = () => {
       while (proximo < Math.max(ctx.currentTime + 0.5, this.agendarAte ?? 0)) {
-        const compasso = Math.floor(passo / 8) % ACORDES.length;
-        const acorde = ACORDES[compasso];
-        if (passo % 8 === 0) acorde.forEach((m, k) => tocarNota(hz(m), proximo, tempo * 4.2, k === 0 ? 0.1 : 0.05, 'sine'));
-        // Melodia: anda pela escala aos pulinhos; às vezes descansa.
-        if (passo % 2 === 0 || Math.random() < 0.3) {
-          if (Math.random() < 0.85) {
-            nota = Math.max(0, Math.min(ESCALA.length - 1, nota + [-2, -1, 1, 2][Math.floor(Math.random() * 4)]));
-            tocarNota(hz(ESCALA[nota]), proximo, tempo * 1.6, 0.07, 'triangle');
+        const acorde = m.acordes[Math.floor(passo / 8) % m.acordes.length];
+        const noCompasso = passo % 8;
+        // Acordes de fundo, um por compasso.
+        if (noCompasso === 0) acorde.forEach((n, k) => tocarNota(hz(n), proximo, tempo * 4.2, k === 0 ? (m.baixo ? 0.03 : 0.1) : 0.045, 'sine'));
+        // Baixo: na média anda nos tempos 1 e 3; na animada pula de oitava a cada tempo.
+        if (m.baixo) {
+          if (m.baixoPulando && noCompasso % 2 === 0) tocarNota(hz(acorde[0] - 12 + (noCompasso % 4 === 2 ? 12 : 0)), proximo, tempo * 0.9, 0.16, 'triangle');
+          else if (!m.baixoPulando && noCompasso % 4 === 0) tocarNota(hz(acorde[0] - 12), proximo, tempo * 1.8, 0.18, 'triangle');
+          else if (!m.baixoPulando && noCompasso === 7) tocarNota(hz(acorde[0] - 10), proximo, tempo * 0.5, 0.12, 'triangle');
+        }
+        // Melodia
+        if (m.arpejo) {
+          // Arpejo de marimba: sobe e desce pelas notas do acorde.
+          const ordem = [1, 2, 3, 2, 1, 2, 3, 2];
+          if (Math.random() < 0.9) tocarNota(hz(acorde[ordem[noCompasso]] + 12), proximo, tempo * 0.7, 0.06, 'sine');
+          if (noCompasso === 4 && Math.random() < 0.6) {
+            nota = Math.max(0, Math.min(m.escala.length - 1, nota + [-2, -1, 1, 2][Math.floor(Math.random() * 4)]));
+            tocarNota(hz(m.escala[nota]), proximo, tempo * 2, 0.06, 'triangle');
           }
+        } else if (m.melodiaRapida) {
+          // Melodia de festa: frases curtinhas que se repetem, com notas do acorde e da escala.
+          const frase = [0, 1, 2, 1, 3, 2, 1, -1];
+          const n = frase[noCompasso];
+          if (n >= 0) {
+            const alvo = Math.floor(passo / 16) % 2 === 0 ? acorde[(n % 3) + 1] + 12 : m.escala[(n + nota) % m.escala.length];
+            tocarNota(hz(alvo), proximo, tempo * 0.45, 0.05, 'square');
+          }
+          if (noCompasso === 7) nota = (nota + 2) % 4;
+        } else if (passo % 2 === 0 || Math.random() < 0.3) {
+          // Caixinha de música: anda pela escala aos pulinhos; às vezes descansa.
+          if (Math.random() < 0.85) {
+            nota = Math.max(0, Math.min(m.escala.length - 1, nota + [-2, -1, 1, 2][Math.floor(Math.random() * 4)]));
+            tocarNota(hz(m.escala[nota]), proximo, tempo * 1.6, 0.07, 'triangle');
+          }
+        }
+        // Percussão
+        if (m.chocalho) chiado(proximo + (noCompasso % 2 ? tempo * 0.04 : 0), 0.05, noCompasso % 2 ? 0.06 : 0.035, 7000);
+        if (m.bateria) {
+          if (noCompasso % 2 === 0) bumbo(proximo);
+          if (noCompasso === 2 || noCompasso === 6) chiado(proximo, 0.14, 0.22, 1500); // palmas
         }
         proximo += tempo / 2;
         passo++;
@@ -393,6 +508,10 @@ export function ligarSom(abrirConfig) {
   window.addEventListener('pointerdown', acordar, true);
   window.addEventListener('keydown', acordar, true);
   window.addEventListener('touchend', acordar, true);
+  // Tela bloqueada, app minimizado ou outra aba: silêncio. Voltou: o som volta.
+  document.addEventListener('visibilitychange', () => som.esconder(document.visibilityState === 'hidden'));
+  window.addEventListener('pagehide', () => som.esconder(true));
+  window.addEventListener('pageshow', () => som.esconder(document.visibilityState === 'hidden'));
 
   const b = document.createElement('button');
   b.id = 'engrenagem';

@@ -11,6 +11,8 @@ export const NOVIDADES = [
       '👟 Marca de assistência nova: chuteira dourada, e vermelha com 3 assistências ou mais.',
       '📐 Botão Posicionamento e legenda da Força dos times sem nada por cima do campo.',
       '📲 No tablet, a versão nova aparece sozinha ao abrir o jogo.',
+      '🔇 O som para quando a tela do tablet bloqueia ou o jogo vai para segundo plano.',
+      '🎶 Três músicas para as telas de escolha: calma, média e animada (na engrenagem ⚙️).',
     ],
   },
   {
