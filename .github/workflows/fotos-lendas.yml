@@ -4,6 +4,11 @@ name: Fotos das lendas
 
 on:
   workflow_dispatch:
+    inputs:
+      originais:
+        description: 'Só baixar as fotos originais destes ids (separados por espaço), para refazer o corte'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -20,12 +25,17 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install "opencv-python-headless<5" pillow numpy
-      - run: python3 ferramentas/fotos_lendas.py
-      - run: npm ci && npm test
+      - if: inputs.originais == ''
+        run: python3 ferramentas/fotos_lendas.py
+      - if: inputs.originais != ''
+        run: python3 ferramentas/fotos_originais.py ${{ inputs.originais }}
+      - if: inputs.originais == ''
+        run: npm ci && npm test
       - name: Guardar as fotos
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/assets/jogadores src/dados/lendas.js CREDITOS_FOTOS.md
+          [ -d fotos-originais ] && git add fotos-originais
           git diff --cached --quiet || git commit -m "Fotos das lendas (baixadas pelo GitHub Actions)"
           git push
