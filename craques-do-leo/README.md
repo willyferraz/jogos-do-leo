@@ -28,6 +28,7 @@ Para pegar a versão nova: pare o jogo, rode `git pull` e depois `npm install` e
    Ao tocar na bolinha, a lista já mostra os jogadores daquela posição, com foto.
    Cada posição tem a sua aba (GOL, LD, ZAG, LE, VOL, MC, MEI, PD, PE, ATA), sem barra de rolagem.
    O meio-campo usa tons de azul: escuro = volante (VOL), médio = meio-campo (MC), claro = meia (MEI).
+   Exceção: o Vitinha joga de volante quase igual joga de meio-campo (dá para criar outras em `POSICOES_EXTRAS`, no arquivo `src/dados/posicoes.js`).
    São 100 craques dos principais times da Europa. Quem pegou primeiro, levou.
    Errou? Use o botão **Desfazer**.
 3. **Reservas automáticos**: cada time recebe 7 reservas (1 goleiro, 2 de defesa, 2 de meio e

@@ -5,7 +5,7 @@
 // 3) quando os 22 titulares estão no lugar, os reservas são escolhidos automaticamente.
 import Phaser from 'phaser';
 import { JOGADORES, JOGADOR_POR_ID } from '../dados/jogadores.js';
-import { FORMACOES, POSICOES, corDaPosicao, fatorPosicao, forcaNaVaga } from '../dados/posicoes.js';
+import { FORMACOES, POSICOES, corDaPosicao, fatorDoJogador, forcaNaVaga } from '../dados/posicoes.js';
 import { calcularEntrosamento } from '../dados/rivalidades.js';
 import { calcularSetores } from '../logica/partida.js';
 import { escolherReservas, mediaDosSetores } from '../logica/reservas.js';
@@ -264,7 +264,7 @@ export default class CenaMontagem extends Phaser.Scene {
     c.add(this.add.text(CARTA_L / 2 - 6, -8, String(j.forca), estilo(20, corNome, { fontFamily: FONTE_FORTE })).setOrigin(1, 0.5));
     if (this.vagaSelecionada != null && dono < 0) {
       const vaga = FORMACOES[this.timeDaVez.formacao][this.vagaSelecionada];
-      c.add(etiqueta(this, CARTA_L / 2 - 20, 14, String(forcaNaVaga(j, vaga.pos)), corDoFator(fatorPosicao(j.pos, vaga.pos)), { tamanho: 11 }));
+      c.add(etiqueta(this, CARTA_L / 2 - 20, 14, String(forcaNaVaga(j, vaga.pos)), corDoFator(fatorDoJogador(j, vaga.pos)), { tamanho: 11 }));
     }
     if (dono >= 0) {
       c.setAlpha(0.5);
@@ -351,7 +351,7 @@ export default class CenaMontagem extends Phaser.Scene {
       this.camadaCampos.add(
         textoQueCabe(this, x, y + 37, j.curto, 88, estilo(13, '#ffffff', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 4 })).setOrigin(0.5),
       );
-      this.badge(x + 28, y - 20, forcaNaVaga(j, vaga.pos) + bonus, corDoFator(fatorPosicao(j.pos, vaga.pos)));
+      this.badge(x + 28, y - 20, forcaNaVaga(j, vaga.pos) + bonus, corDoFator(fatorDoJogador(j, vaga.pos)));
       return;
     }
     const marcada = this.vagaSelecionada === i;
@@ -361,7 +361,7 @@ export default class CenaMontagem extends Phaser.Scene {
     this.camadaCampos.add(circulo);
     this.camadaCampos.add(this.add.text(x, y, vaga.pos, estilo(14, '#1d2b53', { fontFamily: FONTE_FORTE })).setOrigin(0.5));
     if (previa) {
-      const fator = fatorPosicao(previa.pos, vaga.pos);
+      const fator = fatorDoJogador(previa, vaga.pos);
       circulo.setStrokeStyle(5, corDoFator(fator));
       this.badge(x + 28, y - 20, forcaNaVaga(previa, vaga.pos), corDoFator(fator));
     }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JOGADORES, JOGADOR_POR_ID } from '../src/dados/jogadores.js';
-import { FORMACOES, POSICOES, fatorPosicao } from '../src/dados/posicoes.js';
+import { FORMACOES, POSICOES, fatorPosicao, forcaNaVaga } from '../src/dados/posicoes.js';
 import { calcularEntrosamento, motivoRivalidade } from '../src/dados/rivalidades.js';
 import { Partida, MAX_TROCAS } from '../src/logica/partida.js';
 import { montarParaPartida } from '../src/logica/escalacao.js';
@@ -198,4 +198,11 @@ test('treinador: quem gosta do jeito joga melhor por alguns minutos', () => {
   const bronca = new Partida(doisTimes().map(montarParaPartida), rngFixo(4));
   const rb = bronca.conversar(1, 'bronca');
   assert.ok(rb.naoGostaram.length > 0 && rb.gostaram.length > 0);
+});
+
+test('Vitinha joga de volante quase como de meio-campo; outros meio-campistas perdem mais', () => {
+  const vitinha = JOGADORES.find((j) => j.curto === 'Vitinha');
+  const pedri = JOGADORES.find((j) => j.curto === 'Pedri');
+  assert.ok(vitinha.forca - forcaNaVaga(vitinha, 'VOL') <= 1);
+  assert.ok(pedri.forca - forcaNaVaga(pedri, 'VOL') >= 4);
 });

@@ -2,7 +2,7 @@
 // Clique num jogador do campo e depois num reserva do mesmo time para trocar.
 // Clicando em dois jogadores do campo, eles trocam de lugar (isso não conta como troca).
 import Phaser from 'phaser';
-import { corDaPosicao, fatorPosicao, forcaNaVaga } from '../dados/posicoes.js';
+import { corDaPosicao, fatorDoJogador, forcaNaVaga } from '../dados/posicoes.js';
 import { MAX_TROCAS, forcaEfetiva } from '../logica/partida.js';
 import { CONVERSAS } from '../dados/treinador.js';
 import { FONTE_FORTE, TEMA, botao, caixa, clicavel, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
@@ -92,7 +92,7 @@ export default class CenaPausa extends Phaser.Scene {
           extra: e.expulso ? '' : [CONVERSAS[e.jogador.temperamento]?.icone, e.moral < 0 ? 'abalado' : e.moral > 0 ? 'motivado' : '', e.entrosamento ? `+${e.entrosamento} entros.` : ''].filter(Boolean).join(' '),
           nome: e.expulso ? `${e.jogador.curto} (expulso)` : e.jogador.curto,
           valor: e.expulso ? '' : String(Math.round(forcaEfetiva(e))),
-          corValor: corDoFator(fatorPosicao(e.jogador.pos, e.vaga.pos)),
+          corValor: corDoFator(fatorDoJogador(e.jogador, e.vaga.pos)),
           energia: e.expulso ? null : e.energia,
           amarelo: e.amarelos > 0 && !e.expulso,
           fundo: selecionado ? 0xffd43b : 0x1f2a57,
@@ -111,7 +111,7 @@ export default class CenaPausa extends Phaser.Scene {
           extra: CONVERSAS[b.jogador.temperamento]?.icone,
           nome: b.jogador.curto,
           valor: vagaSel ? `→ ${forcaNaVaga(b.jogador, vagaSel.pos)}` : String(b.jogador.forca),
-          corValor: vagaSel ? corDoFator(fatorPosicao(b.jogador.pos, vagaSel.pos)) : 0xcfd8dc,
+          corValor: vagaSel ? corDoFator(fatorDoJogador(b.jogador, vagaSel.pos)) : 0xcfd8dc,
           energia: b.energia,
           fundo: vagaSel ? 0x2f4a95 : 0x161f45,
           aoClicar: () => this.clicarBanco(ti, k),

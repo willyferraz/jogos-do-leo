@@ -54,8 +54,19 @@ export function fatorPosicao(de, para) {
   return TABELA[de][ORDEM.indexOf(para)];
 }
 
+// Exceções: craques que jogam quase igual em outra posição (id do jogador → { posição: fator }).
+export const POSICOES_EXTRAS = {
+  52: { VOL: 0.99 }, // Vitinha joga de volante quase como joga de meio-campo
+};
+
+// Fator de um jogador numa posição, levando em conta as exceções.
+export function fatorDoJogador(jogador, pos) {
+  const extra = POSICOES_EXTRAS[jogador.id]?.[pos];
+  return Math.max(fatorPosicao(jogador.pos, pos), extra ?? 0);
+}
+
 export function forcaNaVaga(jogador, pos) {
-  return Math.round(jogador.forca * fatorPosicao(jogador.pos, pos));
+  return Math.round(jogador.forca * fatorDoJogador(jogador, pos));
 }
 
 // Formações: cada vaga tem a posição e o lugar no campo.
