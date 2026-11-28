@@ -1,5 +1,6 @@
 // Tela de título: a primeira coisa que aparece quando o jogo abre.
 import Phaser from 'phaser';
+import { som } from '../som.js';
 import { JOGADORES } from '../dados/jogadores.js';
 import { jogadoresPadrao } from '../estado.js';
 import { NOVIDADES } from '../dados/novidades.js';
@@ -20,6 +21,7 @@ export default class CenaTitulo extends Phaser.Scene {
   }
 
   create() {
+    som.tocarTrilha('musica');
     telaHD(this);
     this.sobre = null;
     // Craques flutuando de enfeite.
@@ -83,10 +85,10 @@ export default class CenaTitulo extends Phaser.Scene {
     });
     if (aba === 'sobre') {
       const texto = [
-        'O Craques do Léo Ferraz foi criado em novembro de 2026 pelo Léo (Leonardo Ferraz, 6 anos) e pelo papai, com a ajuda do Claude, uma inteligência artificial.',
-        'As ideias vieram do Léo e do papai: quais craques entram, como o time é montado, o que acontece no jogo. O papai conversava com o Claude, que escrevia o código, desenhava as telas e testava tudo com milhares de partidas de mentirinha.',
+        'O Léo e o papai passavam um tempão montando escalações: cada um fazia o seu time ideal e os dois disputavam quem tinha o melhor. Depois começamos a colocar essas escalações no Gemini para simular os resultados.',
+        'Daí surgiu a ideia deste jogo: um lugar para montar os times, ver quem ganha e discutir quem é melhor jogador do que quem. Aquela resenha boa entre pai e filho!',
+        'O Craques do Léo Ferraz foi criado em novembro de 2026 pelo Léo (Leonardo Ferraz, 6 anos) e pelo papai, com a ajuda do Claude, uma inteligência artificial. O papai conversava com o Claude, que escrevia o código, desenhava as telas e testava tudo com milhares de partidas de mentirinha.',
         'Como o Léo ainda está aprendendo a ler, quase tudo tem foto, cor ou desenho.',
-        'Foi crescendo aos poucos: 210 craques com foto, entrosamento de quem jogou junto, conversa do treinador, pênaltis, editar o posicionamento, contusões e jogar no tablet.',
       ].join('\n\n');
       c.add(this.add.text(-350, -210, texto, estilo(18, '#ffffff', { wordWrap: { width: 700 }, lineSpacing: 4 })));
     } else {

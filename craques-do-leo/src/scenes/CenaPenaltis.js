@@ -3,6 +3,7 @@
 // 2) as cobranças vão alternando, com o goleiro pulando;
 // 3) se continuar empatado, cada um escolhe 1 batedor por vez (morte súbita).
 import Phaser from 'phaser';
+import { som } from '../som.js';
 import { icone } from '../icones.js';
 import { corDoGoleiro } from '../config.js';
 import { DisputaPenaltis } from '../logica/penaltis.js';
@@ -18,6 +19,7 @@ export default class CenaPenaltis extends Phaser.Scene {
   }
 
   create({ estado, partida }) {
+    som.tocarTrilha('estadio');
     telaHD(this);
     this.estado = estado;
     this.partida = partida;
@@ -232,6 +234,7 @@ export default class CenaPenaltis extends Phaser.Scene {
       alvo.y = GOL.y - 30;
     }
 
+    som.apito('curto');
     this.tweens.add({
       targets: batedor,
       x: MARCA.x - 18,
@@ -247,7 +250,10 @@ export default class CenaPenaltis extends Phaser.Scene {
           const aviso = this.add.text(640, 400, txt, estiloForte(84, cor)).setOrigin(0.5).setScale(0.3);
           this.camada.add(aviso);
           this.tweens.add({ targets: aviso, scale: 1, duration: 260, ease: 'Back.out' });
-          if (resultado === 'gol') this.cameras.main.shake(200, 0.004);
+          if (resultado === 'gol') {
+            this.cameras.main.shake(200, 0.004);
+            som.gol();
+          } else som.perigo();
           this.atualizarPlacar();
           this.time.delayedCall(1400, () => {
             [...extras, aviso].forEach((o) => o.destroy());

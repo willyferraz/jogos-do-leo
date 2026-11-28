@@ -2,6 +2,7 @@
 // e esta cena mostra na tela, com os jogadores sempre se mexendo.
 // ESPAÇO pausa o jogo e abre a tela de substituições.
 import Phaser from 'phaser';
+import { som } from '../som.js';
 import { corDoGoleiro } from '../config.js';
 import { icone } from '../icones.js';
 import { montarParaPartida } from '../logica/escalacao.js';
@@ -31,6 +32,7 @@ export default class CenaPartida extends Phaser.Scene {
   }
 
   create({ estado }) {
+    som.tocarTrilha('estadio');
     telaHD(this);
     this.estado = estado;
     this.partida = new Partida(estado.times.map(montarParaPartida));
@@ -74,6 +76,7 @@ export default class CenaPartida extends Phaser.Scene {
     this.events.once('shutdown', () => this.events.off('resume', this.aoVoltar, this));
 
     this.mostrarAviso('Começou o jogo!', '#ffffff');
+    som.apito('inicio');
     this.adicionarMensagem('Apita o juiz! Começou o jogo.');
     this.iniciarRelogio();
   }
@@ -107,7 +110,8 @@ export default class CenaPartida extends Phaser.Scene {
   }
 
   aoVoltar() {
-    this.aguardandoTroca = false;
+    // Voltando da tela de trocas a troca já foi feita; voltando das configurações ela ainda pode estar esperando.
+    this.aguardandoTroca = !!this.partida.trocaPendente;
     this.relogio.paused = false;
     this.atualizarFichas();
   }
@@ -174,6 +178,7 @@ export default class CenaPartida extends Phaser.Scene {
       if (longe && this.portador !== atirador) this.depois(150, () => this.passarParaFrente(ti, atirador));
       this.depois(longe ? 420 : 250, () => this.portador !== atirador && this.passar(atirador));
       this.depois(longe ? 780 : 650, () => this.chutar(chute, atirador));
+      this.depois(300, () => som.perigo()); // a torcida sente o ataque
     } else {
       // Sem chance de gol neste minuto: o time troca passes e não chega na cara do gol.
       this.limiteConducao = 0.68;
@@ -183,6 +188,7 @@ export default class CenaPartida extends Phaser.Scene {
   }
 
   jogadaDeFalta(tiComBola, falta) {
+    som.apito(falta.cartao ? 'forte' : 'curto');
     this.posse = tiComBola;
     const p = this.partida;
     const nomeTime = p.times[falta.time].nome;
@@ -210,6 +216,7 @@ export default class CenaPartida extends Phaser.Scene {
     const atraso = falta.cartao ? 2000 : 0;
     this.time.delayedCall(atraso, () => this.mostrarAlertaComFoto(falta.jogador, falta.time, 'Pênalti!', '#ffeb3b', `para ${nome}`, `falta de ${falta.jogador.curto}`, 1500));
     this.adicionarMensagem(`Pênalti para ${nome}!`);
+    this.time.delayedCall(250, () => som.apito('forte'));
     this.aguardandoPenalti = true;
     this.portador = null;
     this.voo = null;
@@ -290,6 +297,7 @@ export default class CenaPartida extends Phaser.Scene {
       if (ev.resultado === 'gol') {
         this.textoPlacar.setText(`${p.placar[0]}  x  ${p.placar[1]}`);
         this.mostrarGol(ev, ti);
+        som.gol();
         this.adicionarMensagem(`⚽ GOL de ${p.times[ti].nome}! ${ev.jogador.curto} marcou${ev.penalti ? ' de pênalti' : ''}!${ev.assistencia ? ` Passe de ${ev.assistencia.curto}.` : ''}`);
         this.atualizarFichas();
         this.cameras.main.shake(250, 0.004);
@@ -319,6 +327,7 @@ export default class CenaPartida extends Phaser.Scene {
   }
 
   intervalo() {
+    som.apito('intervalo');
     this.textoMinuto.setText('Intervalo');
     this.mostrarAviso('Intervalo', '#ffffff', 'Hora de pensar nas trocas!');
     this.adicionarMensagem('Fim do primeiro tempo.');
@@ -329,6 +338,7 @@ export default class CenaPartida extends Phaser.Scene {
   }
 
   fimDeJogo() {
+    som.apito('fim');
     this.encerrado = true;
     this.relogio.remove();
     this.textoMinuto.setText('Fim');
@@ -697,6 +707,7 @@ export default class CenaPartida extends Phaser.Scene {
   // Contusão: o jogo para, aparece a foto do machucado e, se ainda dá para trocar,
   // a tela de trocas abre com ele marcado (só volta ao jogo depois de escolher quem entra).
   mostrarContusao(ev) {
+    som.apito('curto');
     const t = this.partida.times[ev.time];
     this.adicionarMensagem(`🚑 ${ev.jogador.curto} (${t.nome}) se machucou${ev.trocaObrigatoria ? '' : ' e saiu. Sem trocas, o time fica com um a menos'}.`);
     const c = this.mostrarAlertaComFoto(ev.jogador, ev.time, 'Machucou!', '#ff8a80', ev.jogador.curto, ev.trocaObrigatoria ? 'Precisa trocar' : 'Sem trocas: um a menos', 1900);

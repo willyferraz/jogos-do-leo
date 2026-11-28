@@ -1,6 +1,7 @@
 // "Quem vai jogar?": cada time escolhe o nome do dono e a cor.
 // Se um time escolhe uma cor, o outro não pode usar nenhuma cor da mesma família.
 import Phaser from 'phaser';
+import { som } from '../som.js';
 import { FAMILIAS_DE_CORES, TAMANHO_MAXIMO_NOME, familiaDaCor } from '../config.js';
 import { jogadoresPadrao, novoEstado } from '../estado.js';
 import { icone } from '../icones.js';
@@ -14,6 +15,7 @@ export default class CenaJogadores extends Phaser.Scene {
   }
 
   create() {
+    som.tocarTrilha('musica');
     telaHD(this);
     this.jogadores = jogadoresPadrao();
     this.editando = null; // qual time está escrevendo o nome

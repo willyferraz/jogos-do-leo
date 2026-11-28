@@ -1,5 +1,6 @@
 // Resultado final: placar, estatísticas e tudo o que aconteceu de importante no jogo.
 import Phaser from 'phaser';
+import { som } from '../som.js';
 import { icone } from '../icones.js';
 import { TEMA, botao, caixa, corHex, corTextoSobre, estilo, estiloForte, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
 
@@ -9,6 +10,7 @@ export default class CenaFim extends Phaser.Scene {
   }
 
   create({ estado, partida }) {
+    som.tocarTrilha('musica');
     telaHD(this);
     this.partida = partida;
     const [a, b] = partida.times;

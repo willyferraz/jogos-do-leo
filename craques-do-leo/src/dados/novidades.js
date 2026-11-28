@@ -5,7 +5,12 @@ export const NOVIDADES = [
   {
     versao: '0.9.4',
     data: 'ainda não publicada',
-    itens: ['📰 Tela de Novidades: mostra o que mudou em cada versão (é esta aqui!).'],
+    itens: [
+      '🎵 Sons: música suave nas telas de escolha, torcida durante o jogo, apito do juiz e o grito de gol da arquibancada.',
+      '⚙️ Engrenagem no canto da tela: liga e desliga o som e muda o volume.',
+      '📰 Tela de Novidades: mostra o que mudou em cada versão (é esta aqui!).',
+      '💬 "Sobre o jogo" conta como a ideia nasceu: as escalações do Léo e do papai.',
+    ],
   },
   {
     versao: '0.9.3',

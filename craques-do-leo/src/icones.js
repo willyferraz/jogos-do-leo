@@ -311,6 +311,29 @@ const GERAIS = {
     g.fillStyle(0xff8a80, 1);
     g.fillPoints(pts([[-s * 0.55, -s * 0.12], [-s * 0.45, -s * 0.12], [-s * 0.45, s * 0.12], [-s * 0.55, s * 0.12]]), true);
   },
+  // Engrenagem (configurações).
+  engrenagem(g, s) {
+    g.fillStyle(0x1d2b53, 1);
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      const c = Math.cos(a);
+      const sn = Math.sin(a);
+      const w = s * 0.12;
+      const r1 = s * 0.28;
+      const r2 = s * 0.46;
+      g.fillPoints(
+        [
+          new Phaser.Geom.Point(c * r1 - sn * w, sn * r1 + c * w),
+          new Phaser.Geom.Point(c * r2 - sn * w, sn * r2 + c * w),
+          new Phaser.Geom.Point(c * r2 + sn * w, sn * r2 - c * w),
+          new Phaser.Geom.Point(c * r1 + sn * w, sn * r1 - c * w),
+        ],
+        true,
+      );
+    }
+    g.fillCircle(0, 0, s * 0.33);
+    g.fillStyle(0xdfe6f5, 1).fillCircle(0, 0, s * 0.13);
+  },
   // Contusão: cruz vermelha num círculo branco (enfermaria).
   contusao(g, s) {
     g.fillStyle(0xffffff, 1).fillCircle(0, 0, s * 0.46);

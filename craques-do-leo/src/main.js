@@ -6,6 +6,7 @@ import '@fontsource/baloo-2/800.css';
 import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
+import { ligarSom, som } from './som.js';
 import CenaTitulo from './scenes/CenaTitulo.js';
 import CenaJogadores from './scenes/CenaJogadores.js';
 import CenaMontagem from './scenes/CenaMontagem.js';
@@ -13,6 +14,7 @@ import CenaPartida from './scenes/CenaPartida.js';
 import CenaPausa from './scenes/CenaPausa.js';
 import CenaPenaltis from './scenes/CenaPenaltis.js';
 import CenaFim from './scenes/CenaFim.js';
+import CenaConfig from './scenes/CenaConfig.js';
 
 const config = {
   type: Phaser.AUTO,
@@ -27,7 +29,7 @@ const config = {
   },
   // A primeira cena da lista é a que abre primeiro.
   // A CenaPausa fica depois da CenaPartida para aparecer por cima dela.
-  scene: [CenaTitulo, CenaJogadores, CenaMontagem, CenaPartida, CenaPausa, CenaPenaltis, CenaFim],
+  scene: [CenaTitulo, CenaJogadores, CenaMontagem, CenaPartida, CenaPausa, CenaPenaltis, CenaFim, CenaConfig], // CenaConfig por último: fica por cima de todas
   callbacks: {
     // Rede de segurança: se algum quadro der erro, o Phaser pararia o jogo inteiro (a tela congela).
     // Assim o erro só aparece no console (F12) e o jogo continua no quadro seguinte.
@@ -52,3 +54,10 @@ Promise.all(fontes.map((f) => document.fonts.load(f)))
   .then(() => {
     window.jogo = new Phaser.Game(config);
   });
+
+// Sons (música, torcida, apito) e a engrenagem de configurações no canto da tela.
+window.som = som; // ajuda a testar pelo console (F12)
+ligarSom(() => {
+  const j = window.jogo;
+  if (j && !j.scene.isActive('CenaConfig')) j.scene.start('CenaConfig');
+});
