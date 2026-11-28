@@ -764,7 +764,20 @@ export default class CenaPartida extends Phaser.Scene {
     const ficha = this.fichas[ti][idx];
     if (!ficha) return;
     const t = this.add.text(ficha.x, ficha.y - 30, texto, estiloForte(16, cor)).setOrigin(0.5).setDepth(8);
-    this.tweens.add({ targets: t, y: t.y - 30, alpha: 0, delay: this.dur(1500), duration: this.dur(600), onComplete: () => t.destroy() });
+    // O balão acompanha a bolinha do jogador enquanto ele corre, e no fim sobe e some.
+    const e = { sobe: 0, alfa: 1 };
+    const seguir = () => t.active && t.setPosition(ficha.x, ficha.y - 30 - e.sobe).setAlpha(e.alfa);
+    const parar = () => (this.events.off('postupdate', seguir), t.destroy());
+    this.events.on('postupdate', seguir);
+    this.events.once('shutdown', parar);
+    this.tweens.add({
+      targets: e,
+      sobe: 30,
+      alfa: 0,
+      delay: this.dur(1500),
+      duration: this.dur(600),
+      onComplete: () => (this.events.off('shutdown', parar), parar()),
+    });
   }
 
   dur(ms) {
