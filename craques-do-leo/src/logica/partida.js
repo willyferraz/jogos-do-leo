@@ -14,6 +14,8 @@ export const MAX_TROCAS = 5;
 export const MAX_PARADAS = 3;
 const MORAL_GOL = 2; // ânimo de quem fez o gol ou deu a assistência
 
+const limitar = (v, min, max) => Math.max(min, Math.min(max, v));
+
 // Quanto cada posição ajuda em cada parte do jogo.
 const PESOS = {
   def: { ZAG: 1, LE: 0.7, LD: 0.7, VOL: 0.5, MC: 0.2, MEI: 0.1, PE: 0.1, PD: 0.1 },
@@ -25,10 +27,33 @@ const PESOS = {
   defMeio: { ZAG: 1, LE: 0.25, LD: 0.25, VOL: 0.8, MC: 0.3, MEI: 0.1 },
   defLados: { ZAG: 0.35, LE: 1, LD: 1, VOL: 0.2, MC: 0.2, PE: 0.35, PD: 0.35 },
 };
-const peso = (setor, pos) => PESOS[setor][pos] ?? 0;
+// Pontas (PE/PD) mudam de papel conforme a altura no campo: mais à frente pesam mais no ataque
+// (e ainda ajudam um pouco no meio); mais atrás viram quase meias pelos lados e ajudam mais no meio
+// e na marcação. Na altura das formações prontas (4-3-3) o peso é o da tabela acima.
+const ALTURA_PONTA = 0.62; // onde ficam as pontas do 4-3-3
+const AJUSTE_PONTA = {
+  // [quanto muda lá na frente, quanto muda lá atrás], somado ao peso da tabela
+  meio: [-0.1, 0.25],
+  ata: [0.1, -0.3],
+  ataMeio: [0.05, -0.1],
+  ataLados: [0.1, -0.3],
+  defLados: [-0.1, 0.2],
+  def: [-0.05, 0.1],
+};
+export function peso(setor, vaga) {
+  const pos = typeof vaga === 'string' ? vaga : vaga.pos;
+  const base = PESOS[setor][pos] ?? 0;
+  if ((pos !== 'PE' && pos !== 'PD') || typeof vaga === 'string' || vaga.x == null || !AJUSTE_PONTA[setor]) return base;
+  const h = limitar((vaga.x - ALTURA_PONTA) / 0.14, -1, 1); // -1 lá atrás (perto do meio), +1 colado na área
+  const [frente, tras] = AJUSTE_PONTA[setor];
+  return Math.max(0, base + (h >= 0 ? frente * h : tras * -h));
+}
 
 // Soma dos pesos num 4-3-3, para a força de cada setor ficar na mesma escala das notas.
-const BASE = Object.fromEntries(Object.keys(PESOS).map((s) => [s, FORMACOES['4-3-3'].reduce((t, v) => t + peso(s, v.pos), 0)]));
+const BASE = Object.fromEntries(Object.keys(PESOS).map((s) => [s, FORMACOES['4-3-3'].reduce((t, v) => t + peso(s, v), 0)]));
+// Gente chegando na área num 4-3-3 (ver presencaNaArea).
+const naAreaDaVaga = (v) => (v.pos === 'ATA' ? 1 : peso('ata', v) * (v.pos === 'PE' || v.pos === 'PD' ? 0.5 : 0.25));
+const BASE_AREA = FORMACOES['4-3-3'].reduce((t, v) => t + naAreaDaVaga(v), 0);
 
 // Chance máxima de criar uma jogada de gol num minuto (só chega perto disso contra uma defesa muito desfalcada).
 export const CHANCE_MAXIMA = 0.26;
@@ -41,15 +66,19 @@ const FOLGA_CONTRA_ATAQUE = 1.15;
 
 // Jeito de um esquema (sem olhar os craques): defesa, meio e ataque comparados a um 4-3-3 (1 = igual).
 export function perfilDoEsquema(vagas) {
-  const perfil = Object.fromEntries(['def', 'meio', 'ata'].map((s) => [s, vagas.reduce((t, v) => t + peso(s, v.pos), 0) / BASE[s]]));
+  const perfil = Object.fromEntries(['def', 'meio', 'ata'].map((s) => [s, vagas.reduce((t, v) => t + peso(s, v), 0) / BASE[s]]));
   perfil.def *= buracosNaDefesa(vagas).total;
   return perfil;
 }
 
+// Domínio do meio-campo aumenta a chance de criar jogadas (expoente; limitado a -15%/+20%).
+const DOMINIO_MEIO = 0.5;
+// Cada jogador a mais chegando na área aumenta a chance de o chute virar gol.
+const PRESENCA_NA_AREA = 0.06;
+
 // Quanto a defesa furada deixa o goleiro exposto (chute vira gol com mais facilidade).
 const EXPOSICAO_GOLEIRO = 1.2;
 
-const limitar = (v, min, max) => Math.max(min, Math.min(max, v));
 
 // Força real de quem está em campo: nota na vaga + entrosamento + moral, diminuída pelo cansaço.
 export const PERDA_MAXIMA_CANSACO = 0.28;
@@ -111,7 +140,7 @@ export function calcularSetores(campo) {
       gol = forcaDoGoleiro(f);
       continue;
     }
-    for (const s of Object.keys(PESOS)) soma[s] += peso(s, e.vaga.pos) * f;
+    for (const s of Object.keys(PESOS)) soma[s] += peso(s, e.vaga) * f;
   }
   const r = { gol };
   for (const s of Object.keys(PESOS)) r[s] = soma[s] / BASE[s];
@@ -351,7 +380,9 @@ export class Partida {
 
     // Ataque forte contra defesa fraca cria mais chances de gol.
     const c = confronto({ ata: s[ataca], def: s[defende] }, tat[ataca], tat[defende]);
-    const pChance = limitar(0.105 * (c.ataque / c.defesa) ** 2 * c.chance, 0.03, CHANCE_MAXIMA);
+    // Quem manda no meio-campo, além de ficar mais com a bola, troca passes melhor e cria jogadas mais perigosas.
+    const dominio = limitar((m[ataca] / Math.max(1, m[defende])) ** DOMINIO_MEIO, 0.85, 1.2);
+    const pChance = limitar(0.105 * (c.ataque / c.defesa) ** 2 * c.chance * dominio, 0.03, CHANCE_MAXIMA);
     const pFalta = 0.1 * (tat[defende] === 'pressao' ? 1.4 : 1);
     const r = this.rng();
     if (r < pChance) eventos.push(this.chute(ataca, s[defende].gol, false));
@@ -399,10 +430,17 @@ export class Partida {
     return melhor;
   }
 
+  // Quantos chegam na área para finalizar, comparado a um 4-3-3 (1 centroavante + 2 pontas): 1 = igual.
+  // Cada um a mais (ou a menos) muda um pouco a chance de o chute virar gol.
+  presencaNaArea(ti) {
+    const n = this.times[ti].campo.reduce((t, e) => t + (e.expulso ? 0 : naAreaDaVaga(e.vaga)), 0);
+    return limitar(1 + PRESENCA_NA_AREA * (n - BASE_AREA), 0.9, 1.15);
+  }
+
   // Contra-ataque: um time com poucos jogadores que defendem (esquema muito ofensivo, ou com expulsos)
   // perde a bola e leva o contra-ataque. Num esquema equilibrado isso quase não acontece.
   chanceContraAtaque(ti) {
-    const defesa = this.times[ti].campo.reduce((t, e) => t + (e.expulso ? 0 : peso('def', e.vaga.pos)), 0) / BASE.def;
+    const defesa = this.times[ti].campo.reduce((t, e) => t + (e.expulso ? 0 : peso('def', e.vaga)), 0) / BASE.def;
     return limitar(CONTRA_ATAQUE * (1 / Math.max(defesa, 0.1) - FOLGA_CONTRA_ATAQUE), 0, 0.2);
   }
 
@@ -423,7 +461,7 @@ export class Partida {
 
   chute(ti, forcaGoleiro, penalti, idxCobrador) {
     const candidatos = this.emCampo(ti).filter(({ e }) => e.vaga.pos !== 'GOL');
-    const pesoChute = ({ e }) => (peso('ata', e.vaga.pos) + 0.05) * forcaEfetiva(e);
+    const pesoChute = ({ e }) => (peso('ata', e.vaga) + 0.05) * forcaEfetiva(e);
     const escolhido = penalti
       ? this.emCampo(ti).find((c) => c.idx === idxCobrador) ?? this.emCampo(ti).find((c) => c.idx === this.melhorCobrador(ti))
       : sortearComPeso(candidatos, pesoChute, this.rng);
@@ -433,7 +471,9 @@ export class Partida {
     const relaxo = !penalti && saldo >= FOLGA_GOLEADA ? RELAXO_POR_GOL ** (saldo - FOLGA_GOLEADA + 1) : 1;
     // Defesa furada (esquema esquisito): o atacante chega mais livre na cara do goleiro.
     const furo = penalti ? 1 : 1 + EXPOSICAO_GOLEIRO * (1 - buracosNaDefesa(this.times[1 - ti].campo.map((o) => o.vaga)).total);
-    const pGol = penalti ? chanceDeGolPenalti(e.jogador, forcaGoleiro) : limitar(0.28 * (f / forcaGoleiro) ** 1.5 * furo, 0.1, 0.6) * relaxo;
+    // Mais gente na área (atacantes e pontas bem à frente): quem chuta chega em posição melhor.
+    const naArea = penalti ? 1 : this.presencaNaArea(ti);
+    const pGol = penalti ? chanceDeGolPenalti(e.jogador, forcaGoleiro) : limitar(0.28 * (f / forcaGoleiro) ** 1.5 * furo * naArea, 0.1, 0.6) * relaxo;
     const x = this.rng();
     const resultado = x < pGol ? 'gol' : x < pGol + (1 - pGol) * 0.55 ? 'defesa' : 'fora';
     this.estatisticas.chutes[ti]++;
@@ -449,7 +489,7 @@ export class Partida {
       let assistencia = null;
       if (!penalti && this.rng() < 0.75) {
         const outros = candidatos.filter((c) => c.idx !== idx);
-        const pesoPasse = ({ e: o }) => (peso('ata', o.vaga.pos) + peso('meio', o.vaga.pos) + 0.05) * forcaEfetiva(o);
+        const pesoPasse = ({ e: o }) => (peso('ata', o.vaga) + peso('meio', o.vaga) + 0.05) * forcaEfetiva(o);
         if (outros.length) assistencia = sortearComPeso(outros, pesoPasse, this.rng).e;
       }
       this.gols.push({ time: ti, jogador: e.jogador, assistencia: assistencia?.jogador ?? null, minuto: this.rotuloMinuto, penalti });
@@ -485,7 +525,7 @@ export class Partida {
 
   falta(ti, adversario, forcaGoleiro) {
     const candidatos = this.emCampo(ti).filter(({ e }) => e.vaga.pos !== 'GOL');
-    const { e, idx } = sortearComPeso(candidatos, ({ e }) => peso('def', e.vaga.pos) + 0.2, this.rng);
+    const { e, idx } = sortearComPeso(candidatos, ({ e }) => peso('def', e.vaga) + 0.2, this.rng);
     const ev = { tipo: 'falta', time: ti, idx, jogador: e.jogador, cartao: null };
     const c = this.rng();
     if (c < 0.008) {
