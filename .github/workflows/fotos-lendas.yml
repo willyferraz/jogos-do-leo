@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install opencv-python-headless pillow numpy
+      - run: pip install "opencv-python-headless<5" pillow numpy
       - run: python3 ferramentas/fotos_lendas.py
       - run: npm ci && npm test
       - name: Guardar as fotos
