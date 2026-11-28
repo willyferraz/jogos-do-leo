@@ -75,10 +75,57 @@ export default class CenaPartida extends Phaser.Scene {
     this.events.on('resume', this.aoVoltar, this);
     this.events.once('shutdown', () => this.events.off('resume', this.aoVoltar, this));
 
-    this.mostrarAviso('Começou o jogo!', '#ffffff');
-    som.apito('inicio');
-    this.adicionarMensagem('Apita o juiz! Começou o jogo.');
     this.iniciarRelogio();
+    // Antes do apito: a motivação de cada craque para a partida (só aparece agora, com a escalação travada).
+    this.mostrarMotivacao(() => {
+      this.mostrarAviso('Começou o jogo!', '#ffffff');
+      som.apito('inicio');
+      this.adicionarMensagem('Apita o juiz! Começou o jogo.');
+    });
+  }
+
+  // Quadro "Motivação para o jogo": quem está motivado (carinha verde) e desanimado (vermelha) em cada time.
+  // Os normais (amarela) aparecem só contados. O relógio espera até apertar "Bola rolando!".
+  mostrarMotivacao(aoFechar) {
+    this.mostrandoMotivacao = true;
+    const c = this.add.container(0, 0).setDepth(40);
+    c.add(this.add.rectangle(640, 360, 1280, 720, 0x0b1026, 0.96).setInteractive());
+    c.add(this.add.text(640, 46, 'Motivação para o jogo', estiloForte(40, '#ffd54f')).setOrigin(0.5));
+    const legenda = [['humorMotivado', '+2'], ['humorNormal', '0'], ['humorDesanimado', '−2']];
+    legenda.forEach(([nome, txt], k) => {
+      const x = 520 + k * 110;
+      c.add(icone(this, x, 92, nome, 26));
+      c.add(this.add.text(x + 20, 92, txt, estiloForte(20)).setOrigin(0, 0.5));
+    });
+    const ORDEM = { motivado: 0, desanimado: 1, normal: 2 };
+    const ICONE = { motivado: 'humorMotivado', normal: 'humorNormal', desanimado: 'humorDesanimado' };
+    this.partida.times.forEach((t, ti) => {
+      const x0 = ti === 0 ? 40 : 660;
+      c.add(caixa(this, x0 + 290, 380, 580, 500, { cor: t.cor, alfa: 0.12, raio: 20, borda: t.cor, bordaAlfa: 0.7, larguraBorda: 3, sombra: 0, brilho: 0 }));
+      c.add(textoQueCabe(this, x0 + 290, 158, t.nome, 520, estiloForte(28, corHex(t.cor))).setOrigin(0.5));
+      const lista = t.campo.filter((e) => e.humor !== 'normal').sort((a, b) => ORDEM[a.humor] - ORDEM[b.humor]);
+      const normais = t.campo.length - lista.length;
+      const LINHA = Math.min(52, 380 / Math.max(1, lista.length + 1));
+      lista.forEach((e, k) => {
+        const y = 200 + k * LINHA + LINHA / 2;
+        c.add(icone(this, x0 + 30, y, ICONE[e.humor], 28));
+        c.add(fotoJogador(this, x0 + 70, y, e.jogador, 18, t.cor, 3));
+        c.add(textoQueCabe(this, x0 + 96, y - 9, e.jogador.curto, 200, estiloForte(19)).setOrigin(0, 0.5));
+        c.add(textoQueCabe(this, x0 + 96, y + 12, e.motivoHumor ?? '', 470, estilo(14, e.humor === 'motivado' ? '#8ce99a' : '#ff8787')).setOrigin(0, 0.5));
+      });
+      const yN = 200 + lista.length * LINHA + 26;
+      c.add(icone(this, x0 + 30, yN, 'humorNormal', 28));
+      c.add(this.add.text(x0 + 56, yN, normais === 1 ? '1 normal' : `${normais} normais`, estiloForte(18, '#ffe066')).setOrigin(0, 0.5));
+    });
+    const fechar = () => {
+      if (!this.mostrandoMotivacao) return;
+      this.mostrandoMotivacao = false;
+      c.destroy();
+      aoFechar();
+    };
+    c.add(botao(this, 640, 676, 'Bola rolando!', fechar, { icone: 'bola', largura: 300, altura: 56, tamanho: 24 }));
+    c.setAlpha(0);
+    this.tweens.add({ targets: c, alpha: 1, duration: 300 });
   }
 
   // ---------- relógio ----------
@@ -193,7 +240,7 @@ export default class CenaPartida extends Phaser.Scene {
   // ---------- a cada minuto de jogo ----------
 
   tick() {
-    if (this.comemorando || this.aguardandoPenalti || this.aguardandoTroca || this.mostrandoTrocas) return; // o relógio espera a comemoração do gol, a escolha do batedor ou a troca do machucado
+    if (this.comemorando || this.aguardandoPenalti || this.aguardandoTroca || this.mostrandoTrocas || this.mostrandoMotivacao) return; // o relógio espera a comemoração do gol, a escolha do batedor ou a troca do machucado
     if (this.espera > 0) {
       this.espera--;
       return;
@@ -750,6 +797,10 @@ export default class CenaPartida extends Phaser.Scene {
           ficha.addAt(ficha.foto, 0);
           ficha.jogador = e.jogador;
           encaixarNome(ficha.nome, e.jogador.curto, 84);
+          // Carinha da motivação para a partida, no alto à esquerda da bolinha.
+          ficha.humor?.destroy();
+          ficha.humor = e.humor ? icone(this, -17, -15, { motivado: 'humorMotivado', normal: 'humorNormal', desanimado: 'humorDesanimado' }[e.humor], 15) : null;
+          if (ficha.humor) ficha.add(ficha.humor);
         }
         ficha.setVisible(!e.expulso);
         this.desenharMarcas(ficha, e.jogador);

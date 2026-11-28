@@ -3,6 +3,15 @@
 // Para uma versão nova: acrescente um item no começo da lista e mude a versão no package.json.
 export const NOVIDADES = [
   {
+    versao: '0.9.8',
+    data: '28 de novembro de 2026',
+    itens: [
+      '😃 Motivação para o jogo: quando a partida começa, cada craque aparece motivado (+2), normal ou desanimado (−2).',
+      '⚔️ Rivalidades contam: clássicos, seleções rivais, duelos famosos e reencontro com o ex-clube deixam o craque motivado.',
+      '😞 Jogar fora da posição ou ter muitas lesões deixa o craque mais desanimado. Dá para resolver com substituições!',
+    ],
+  },
+  {
     versao: '0.9.7',
     data: '28 de novembro de 2026',
     itens: [

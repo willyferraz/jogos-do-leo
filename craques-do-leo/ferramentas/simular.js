@@ -68,7 +68,7 @@ function substituicoesEspertas(p, ti, limiteEnergia) {
   if (!pior) return;
   let melhor = null;
   t.banco.forEach((b, k) => {
-    const valor = forcaEfetiva({ jogador: b.jogador, vaga: pior.e.vaga, energia: b.energia });
+    const valor = forcaEfetiva({ jogador: b.jogador, vaga: pior.e.vaga, energia: b.energia, motivacao: b.motivacao });
     if (!melhor || valor > melhor.valor) melhor = { valor, k };
   });
   if (melhor && melhor.valor > forcaEfetiva(pior.e) + 1) p.substituir(ti, pior.i, melhor.k);

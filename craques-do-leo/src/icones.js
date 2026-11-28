@@ -257,6 +257,28 @@ const TREINADOR = {
 };
 
 // Ícones dos botões comuns.
+// Carinha redonda: humor = 1 sorriso, 0 boca reta, -1 boca triste (com sobrancelhas caídas).
+function carinha(g, s, cor, humor) {
+  g.fillStyle(cor, 1).fillCircle(0, 0, s * 0.46);
+  g.lineStyle(Math.max(1, s * 0.06), PRETO, 1).strokeCircle(0, 0, s * 0.46);
+  g.fillStyle(PRETO, 1);
+  g.fillCircle(-s * 0.15, -s * 0.1, s * 0.06);
+  g.fillCircle(s * 0.15, -s * 0.1, s * 0.06);
+  g.lineStyle(Math.max(1.2, s * 0.08), PRETO, 1);
+  g.beginPath();
+  if (humor > 0) g.arc(0, s * 0.02, s * 0.22, 0.15 * Math.PI, 0.85 * Math.PI, false);
+  else if (humor < 0) g.arc(0, s * 0.32, s * 0.2, 1.2 * Math.PI, 1.8 * Math.PI, false);
+  else {
+    g.moveTo(-s * 0.18, s * 0.18);
+    g.lineTo(s * 0.18, s * 0.18);
+  }
+  g.strokePath();
+  if (humor < 0) {
+    g.lineBetween(-s * 0.26, -s * 0.24, -s * 0.08, -s * 0.2);
+    g.lineBetween(s * 0.26, -s * 0.24, s * 0.08, -s * 0.2);
+  }
+}
+
 const GERAIS = {
   play(g, s) {
     g.fillStyle(PRETO, 1);
@@ -365,6 +387,16 @@ const GERAIS = {
     g.fillPoints(pts([[s * 0.37, -s * 0.04], [s * 0.45, 0], [s * 0.37, s * 0.04]]), true);
     g.fillStyle(0xff8a80, 1);
     g.fillPoints(pts([[-s * 0.55, -s * 0.12], [-s * 0.45, -s * 0.12], [-s * 0.45, s * 0.12], [-s * 0.55, s * 0.12]]), true);
+  },
+  // Carinhas da motivação para a partida: verde feliz, amarela normal, vermelha desanimada.
+  humorMotivado(g, s) {
+    carinha(g, s, 0x43a047, 1);
+  },
+  humorNormal(g, s) {
+    carinha(g, s, 0xfdd835, 0);
+  },
+  humorDesanimado(g, s) {
+    carinha(g, s, 0xe53935, -1);
   },
   // Casinha (voltar ao início).
   casa(g, s) {

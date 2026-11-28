@@ -19,6 +19,34 @@ export const CLASSICOS = [
   ['Arsenal', 'Manchester City'],
   ['Bayern de Munique', 'Borussia Dortmund'],
   ['Inter de Milão', 'Milan'],
+  // Mais clássicos (valem para Atuais e Legends, pelo clube de cada um).
+  ['Arsenal', 'Tottenham'],
+  ['Arsenal', 'Manchester United'],
+  ['Chelsea', 'Tottenham'],
+  ['Liverpool', 'Everton'],
+  ['Milan', 'Juventus'],
+  ['Inter de Milão', 'Juventus'],
+  ['Napoli', 'Juventus'],
+  ['Roma', 'Lazio'],
+  ['Barcelona', 'Espanyol'],
+  ['Sevilla', 'Real Betis'],
+  ['Borussia Dortmund', 'Schalke'],
+  ['PSG', 'Olympique de Marseille'],
+  ['Ajax', 'Feyenoord'],
+  ['Ajax', 'PSV'],
+  ['Benfica', 'Porto'],
+  ['Benfica', 'Sporting'],
+  ['Porto', 'Sporting'],
+  ['Galatasaray', 'Fenerbahçe'],
+  ['Boca Juniors', 'River Plate'],
+  ['Celtic', 'Rangers'],
+  ['Flamengo', 'Vasco da Gama'],
+  ['Flamengo', 'Fluminense'],
+  ['Corinthians', 'Palmeiras'],
+  ['Corinthians', 'São Paulo'],
+  ['Palmeiras', 'São Paulo'],
+  ['Grêmio', 'Internacional'],
+  ['Atlético Mineiro', 'Cruzeiro'],
 ];
 
 // Seleções rivais.
@@ -28,7 +56,46 @@ export const SELECOES_RIVAIS = [
   ['ENG', 'GER'],
   ['FRA', 'ITA'],
   ['NED', 'GER'],
+  ['ARG', 'ENG'],
+  ['ARG', 'URU'],
+  ['BRA', 'URU'],
+  ['BRA', 'FRA'],
+  ['GER', 'ITA'],
+  ['ENG', 'SCO'],
+  ['CRO', 'SRB'],
+  ['MEX', 'USA'],
+  ['NED', 'BEL'],
 ];
+
+// Craques que viraram símbolo contra um clube rival (pelo nome curto): jogam com sangue nos olhos contra quem é desse clube.
+// Ex.: Cristiano Ronaldo contra o Barcelona, Messi contra o Real Madrid, Roy Keane contra o Arsenal.
+export const RIVAL_DE_CLUBE = {
+  'Cristiano Ronaldo': ['Barcelona'],
+  Messi: ['Real Madrid'],
+  'Vinícius Jr.': ['Barcelona'],
+  'Lamine Yamal': ['Real Madrid'],
+  Raphinha: ['Real Madrid'],
+  Bellingham: ['Barcelona'],
+  'Sergio Ramos': ['Barcelona'],
+  Piqué: ['Real Madrid'],
+  Puyol: ['Real Madrid'],
+  Xavi: ['Real Madrid'],
+  Busquets: ['Real Madrid'],
+  Casillas: ['Barcelona'],
+  Raúl: ['Barcelona'],
+  Figo: ['Barcelona'],
+  'Roy Keane': ['Arsenal'],
+  'Gary Neville': ['Liverpool'],
+  Vieira: ['Manchester United'],
+  Gerrard: ['Manchester United', 'Everton'],
+  Totti: ['Lazio'],
+  'De Rossi': ['Lazio'],
+  Maldini: ['Inter de Milão'],
+  Zanetti: ['Milan'],
+  Riquelme: ['River Plate'],
+  'Rogério Ceni': ['Corinthians', 'Palmeiras'],
+  Marcos: ['Corinthians'],
+};
 
 // Rivalidades pessoais famosas (pelo nome curto).
 export const DUELOS = [
@@ -36,6 +103,10 @@ export const DUELOS = [
   ['Mbappé', 'Haaland'],
   ['Vinícius Jr.', 'Lamine Yamal'],
   ['Kane', 'Haaland'],
+  // Lendas
+  ['Roy Keane', 'Vieira'],
+  ['Totti', 'Del Piero'],
+  ['Gerrard', 'Lampard'],
 ];
 
 const par = (lista, a, b) => lista.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
@@ -44,6 +115,7 @@ export function motivoRivalidade(a, b) {
   if (a.id === b.id) return null;
   if (par(DUELOS, a.curto, b.curto)) return 'duelo';
   if (a.clube === b.clube) return null; // colegas de clube não são rivais
+  if (RIVAL_DE_CLUBE[a.curto]?.includes(b.clube) || RIVAL_DE_CLUBE[b.curto]?.includes(a.clube)) return 'clássico';
   if (par(CLASSICOS, a.clube, b.clube)) return 'clássico';
   if (a.pais !== b.pais && par(SELECOES_RIVAIS, a.pais, b.pais)) return 'seleções';
   return null;

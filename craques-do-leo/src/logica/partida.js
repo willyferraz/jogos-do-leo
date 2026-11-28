@@ -4,6 +4,7 @@
 import { FORMACOES, forcaNaVaga } from '../dados/posicoes.js';
 import { aproveitamentoPenalti, chanceDeGolPenalti } from '../dados/penaltis.js';
 import { chanceDeContusao } from '../dados/lesoes.js';
+import { EFEITO_MOTIVACAO, sortearMotivacao } from './motivacao.js';
 import { BONUS_GOSTOU, DURACAO_CONVERSA, ESPERA_CONVERSA, PENALIDADE_BRONCA } from '../dados/treinador.js';
 import { ABALO, LIMITE_MORAL, MOTIVACAO, calcularEntrosamento, motivoRivalidade, reacaoAoGol } from '../dados/rivalidades.js';
 
@@ -51,7 +52,7 @@ export const PERDA_MAXIMA_CANSACO = 0.28;
 export function forcaEfetiva(e) {
   if (!e || !e.jogador || e.expulso) return 0;
   const energia = e.energia ?? 100;
-  const base = forcaNaVaga(e.jogador, e.vaga.pos) + (e.entrosamento ?? 0) + (e.moral ?? 0) + (e.animo ?? 0);
+  const base = forcaNaVaga(e.jogador, e.vaga.pos) + (e.entrosamento ?? 0) + (e.moral ?? 0) + (e.animo ?? 0) + (e.motivacao ?? 0);
   // Cansaço pesa pouco no começo e mais no fim do jogo (curva, não reta).
   const cansaco = (100 - energia) / 100;
   return base * (1 - PERDA_MAXIMA_CANSACO * cansaco * cansaco);
@@ -152,6 +153,7 @@ export class Partida {
       conversa: null, // { tipo, ate } enquanto a conversa do treinador faz efeito
       podeConversarEm: 0,
     }));
+    this.sortearMotivacoes();
     this.times.forEach((_, ti) => this.atualizarEntrosamento(ti));
     this.placar = [0, 0];
     this.gols = [];
@@ -165,6 +167,18 @@ export class Partida {
     this.expulsos = [[], []];
     this.lances = []; // linha do tempo para a tela final: gols, cartões, pênaltis, trocas, contusões, defesas, quase gols, conversas e reações
     this.marcas = {}; // por id do jogador: { gols, assistencias, amarelos, vermelho }
+  }
+
+  // Motivação para a partida (veja motivacao.js): sorteada quando o jogo começa, para titulares e reservas.
+  sortearMotivacoes() {
+    this.times.forEach((t, ti) => {
+      const outro = this.times[1 - ti];
+      const adversarios = [...outro.campo.map((e) => e.jogador), ...outro.banco.map((b) => b.jogador)];
+      for (const e of [...t.campo, ...t.banco]) {
+        const { humor, motivo } = sortearMotivacao(e.jogador, e.vaga?.pos ?? e.jogador.pos, adversarios, this.rng);
+        Object.assign(e, { humor, motivoHumor: motivo, motivacao: EFEITO_MOTIVACAO[humor] });
+      }
+    });
   }
 
   marcar(jogador, tipo) {
@@ -342,7 +356,7 @@ export class Partida {
     const vaga = t.campo[idx].vaga;
     let melhor = 0;
     t.banco.forEach((b, k) => {
-      const valor = (x) => forcaEfetiva({ jogador: x.jogador, vaga, energia: x.energia });
+      const valor = (x) => forcaEfetiva({ jogador: x.jogador, vaga, energia: x.energia, motivacao: x.motivacao });
       if (valor(b) > valor(t.banco[melhor])) melhor = k;
     });
     return melhor;
@@ -505,7 +519,7 @@ export class Partida {
     const b = t.banco[idxBanco];
     if (!b) return { ok: false, msg: 'Escolha um reserva.' };
     t.sairam.push(e.jogador);
-    t.campo[idxCampo] = { jogador: b.jogador, vaga: e.vaga, energia: b.energia, amarelos: 0, expulso: false, moral: 0, entrosamento: 0 };
+    t.campo[idxCampo] = { jogador: b.jogador, vaga: e.vaga, energia: b.energia, amarelos: 0, expulso: false, moral: 0, entrosamento: 0, humor: b.humor, motivoHumor: b.motivoHumor, motivacao: b.motivacao };
     t.banco.splice(idxBanco, 1);
     t.trocas++;
     const momento = this.momentoDaTroca();
@@ -521,7 +535,7 @@ export class Partida {
     const campo = this.times[ti].campo;
     if (campo[a].expulso || campo[b].expulso) return { ok: false, msg: 'Jogador expulso não pode mudar de lugar.' };
     if (campo[a].machucado || campo[b].machucado) return { ok: false, msg: 'Jogador machucado precisa sair, não pode mudar de lugar.' };
-    for (const k of ['jogador', 'energia', 'amarelos', 'moral', 'animo']) [campo[a][k], campo[b][k]] = [campo[b][k], campo[a][k]];
+    for (const k of ['jogador', 'energia', 'amarelos', 'moral', 'animo', 'humor', 'motivoHumor', 'motivacao']) [campo[a][k], campo[b][k]] = [campo[b][k], campo[a][k]];
     this.atualizarEntrosamento(ti);
     return { ok: true, msg: `${campo[b].jogador.curto} e ${campo[a].jogador.curto} trocaram de lugar.` };
   }

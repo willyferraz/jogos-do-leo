@@ -123,6 +123,7 @@ export default class CenaPausa extends Phaser.Scene {
         this.linha(x0, y, {
           pos: e.vaga.pos,
           jogador: e.jogador,
+          humor: e.humor,
           extra: e.machucado ? '🚑' : e.expulso ? '' : [CONVERSAS[e.jogador.temperamento]?.icone, e.moral < 0 ? '😟' : e.moral > 0 ? '🔥' : '', e.entrosamento ? `+${e.entrosamento} ent.` : ''].filter(Boolean).join(' '),
           marcas: this.partida.marcasDe(e.jogador),
           nome: e.machucado ? `${e.jogador.curto} (machucado)` : e.expulso ? `${e.jogador.curto} (expulso)` : e.jogador.curto,
@@ -143,9 +144,10 @@ export default class CenaPausa extends Phaser.Scene {
         this.linha(x0, Y_BANCO + k * LINHA_A, {
           pos: b.jogador.pos,
           jogador: b.jogador,
+          humor: b.humor,
           extra: CONVERSAS[b.jogador.temperamento]?.icone,
           nome: b.jogador.curto,
-          valor: vagaSel ? `→ ${forcaNaVaga(b.jogador, vagaSel.pos)}` : String(b.jogador.forca),
+          valor: vagaSel ? `→ ${forcaNaVaga(b.jogador, vagaSel.pos) + (b.motivacao ?? 0)}` : String(b.jogador.forca + (b.motivacao ?? 0)),
           corValor: vagaSel ? corDoFator(fatorDoJogador(b.jogador, vagaSel.pos)) : 0xcfd8dc,
           energia: b.energia,
           fundo: vagaSel ? 0x2f4a95 : 0x161f45,
@@ -164,6 +166,7 @@ export default class CenaPausa extends Phaser.Scene {
       fundo,
       etiqueta(this, x0 + 26, y, o.pos, corDaPosicao(o.pos), { largura: 42, altura: LINHA_A - 10, tamanho: 13, corTexto: '#ffffff' }),
       fotoJogador(this, x0 + 66, y, o.jogador, 11, 0xffffff, 1.5),
+      ...(o.humor ? [icone(this, x0 + 76, y - 7, { motivado: 'humorMotivado', normal: 'humorNormal', desanimado: 'humorDesanimado' }[o.humor], 11)] : []),
       textoQueCabe(this, x0 + 82, y, o.nome, o.extra ? 120 : 210, estilo(16, corTexto)).setOrigin(0, 0.5),
     ];
     if (o.extra) itens.push(textoQueCabe(this, x0 + 206, y, o.extra, 88, estilo(11, o.escuro ? '#1d2b53' : '#ffcc80')).setOrigin(0, 0.5));

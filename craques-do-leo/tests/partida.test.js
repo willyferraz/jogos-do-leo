@@ -387,3 +387,19 @@ test('regra da IFAB: 5 trocas em no máximo 3 paradas (o intervalo não conta)',
   assert.ok(trocar(6).ok);
   assert.equal(p.times[0].trocas, 5);
 });
+
+test('motivação para a partida: rivalidade aumenta a chance de motivação e o efeito entra na força', async () => {
+  const { motivosContra, sortearMotivacao, EFEITO_MOTIVACAO } = await import('../src/logica/motivacao.js');
+  const { forcaEfetiva } = await import('../src/logica/partida.js');
+  const cr7 = JOGADORES.find((j) => j.nome === 'Cristiano Ronaldo');
+  const barca = JOGADORES.filter((j) => j.clube === 'Barcelona');
+  assert.ok(motivosContra(cr7, barca).some((m) => m.tipo === 'classico'), 'CR7 contra o Barcelona');
+  const rng = rngFixo(3);
+  const conta = (adv) => { let n = 0; for (let k = 0; k < 2000; k++) if (sortearMotivacao(cr7, 'ATA', adv, rng).humor === 'motivado') n++; return n; };
+  assert.ok(conta(barca) > conta([]) * 1.5);
+  const p = new Partida(doisTimes().map(montarParaPartida), rngFixo(5));
+  const e = p.times[0].campo[1];
+  assert.ok(['motivado', 'normal', 'desanimado'].includes(e.humor));
+  assert.equal(e.motivacao, EFEITO_MOTIVACAO[e.humor]);
+  assert.equal(Math.round(forcaEfetiva({ ...e, motivacao: 0 })) + e.motivacao, Math.round(forcaEfetiva(e)));
+});
