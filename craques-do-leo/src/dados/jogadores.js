@@ -107,7 +107,7 @@ export const JOGADORES = [
 
   // Pontas esquerdas
   { id: 81, nome: 'Vinícius Júnior', curto: 'Vinícius Jr.', clube: 'Real Madrid', pais: 'BRA', pos: 'PE', forca: 90, temperamento: 'incentivo', foto: true },
-  { id: 82, nome: 'Raphinha', curto: 'Raphinha', clube: 'Barcelona', pais: 'BRA', pos: 'PE', forca: 89, temperamento: 'orientacao', foto: true },
+  { id: 82, nome: 'Raphinha', curto: 'Raphinha', clube: 'Barcelona', pais: 'BRA', pos: 'ATA', forca: 89, temperamento: 'orientacao', foto: true },
   { id: 83, nome: 'Khvicha Kvaratskhelia', curto: 'Kvaratskhelia', clube: 'PSG', pais: 'GEO', pos: 'PE', forca: 88, temperamento: 'bronca', foto: true },
   { id: 84, nome: 'Luis Díaz', curto: 'Luis Díaz', clube: 'Bayern de Munique', pais: 'COL', pos: 'PE', forca: 85, temperamento: 'incentivo', foto: true },
   { id: 85, nome: 'Rafael Leão', curto: 'Rafael Leão', clube: 'Milan', pais: 'POR', pos: 'PE', forca: 85, temperamento: 'orientacao', foto: true },

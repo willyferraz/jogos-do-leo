@@ -57,6 +57,9 @@ export function fatorPosicao(de, para) {
 // Exceções: craques que jogam quase igual em outra posição (id do jogador → { posição: fator }).
 export const POSICOES_EXTRAS = {
   52: { VOL: 0.99 }, // Vitinha joga de volante quase como joga de meio-campo
+  63: { PD: 0.97 }, // Messi também joga de ponta direita
+  82: { PE: 1, PD: 0.99 }, // Raphinha: centroavante que joga igual nas duas pontas
+  98: { PE: 0.97 }, // Cristiano Ronaldo também joga de ponta esquerda
 };
 
 // Fator de um jogador numa posição, levando em conta as exceções.

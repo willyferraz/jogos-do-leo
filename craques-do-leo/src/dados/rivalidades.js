@@ -3,8 +3,9 @@
 // RIVAIS: quando um jogador faz gol, os rivais dele no outro time reagem:
 //  - goleiros e defensores ficam ABALADOS (jogam pior até o fim do jogo);
 //  - meias e atacantes ficam MOTIVADOS (se esforçam mais).
-// ENTROSAMENTO: jogadores da mesma seleção, jogando perto um do outro, ganham pontos.
+// ENTROSAMENTO: jogadores da mesma seleção ou que jogaram juntos num clube ganham pontos.
 
+import { temporadasJuntos } from './carreiras.js';
 import { POSICOES } from './posicoes.js';
 
 // Clássicos entre clubes: jogadores desses clubes são rivais.
@@ -57,12 +58,32 @@ export function reacaoAoGol(rival) {
   return grupo === 'GOL' || grupo === 'DEF' ? 'abalado' : 'motivado';
 }
 
-// Entrosamento: +2 para cada companheiro da mesma seleção jogando perto (no máximo +4).
+// Entrosamento: +2 para cada companheiro entrosado (no máximo +4).
+// Entrosado = mesma seleção OU jogaram juntos no mesmo clube por pelo menos 2 temporadas.
+// Só vale entre setores que jogam perto, pela vaga onde cada um está jogando:
+// goleiro com defesa; defesa com defesa e meio; meio com todo mundo menos o goleiro; ataque com meio e ataque.
 export const BONUS_ENTROSAMENTO = 2;
 export const MAX_ENTROSAMENTO = 4;
-const DISTANCIA_PERTO = 0.3;
+export const TEMPORADAS_JUNTOS = 2;
+const SETORES_LIGADOS = new Set(['GOL-DEF', 'DEF-DEF', 'DEF-MEI', 'MEI-MEI', 'MEI-ATA', 'ATA-ATA']);
 
-// campo: lista de { jogador, vaga } (vaga com x e y da formação). Devolve { bonus: [], pares: [[i, j]] }.
+export function setoresSeEntendem(posA, posB) {
+  const a = POSICOES[posA].grupo;
+  const b = POSICOES[posB].grupo;
+  return SETORES_LIGADOS.has(`${a}-${b}`) || SETORES_LIGADOS.has(`${b}-${a}`);
+}
+
+// Por que dois jogadores se entendem: 'selecao', 'clube', 'ambos' ou null.
+export function motivoEntrosamento(a, b) {
+  const selecao = a.pais === b.pais;
+  const clube = temporadasJuntos(a.id, b.id) >= TEMPORADAS_JUNTOS;
+  if (selecao && clube) return 'ambos';
+  if (selecao) return 'selecao';
+  if (clube) return 'clube';
+  return null;
+}
+
+// campo: lista de { jogador, vaga }. Devolve { bonus: [], pares: [[i, j, motivo]] }.
 export function calcularEntrosamento(campo) {
   const bonus = campo.map(() => 0);
   const pares = [];
@@ -71,10 +92,10 @@ export function calcularEntrosamento(campo) {
       const a = campo[i];
       const b = campo[j];
       if (!a?.jogador || !b?.jogador || a.expulso || b.expulso) continue;
-      if (a.jogador.pais !== b.jogador.pais) continue;
-      const d = Math.hypot(a.vaga.x - b.vaga.x, a.vaga.y - b.vaga.y);
-      if (d > DISTANCIA_PERTO) continue;
-      pares.push([i, j]);
+      if (!setoresSeEntendem(a.vaga.pos, b.vaga.pos)) continue;
+      const motivo = motivoEntrosamento(a.jogador, b.jogador);
+      if (!motivo) continue;
+      pares.push([i, j, motivo]);
       bonus[i] = Math.min(MAX_ENTROSAMENTO, bonus[i] + BONUS_ENTROSAMENTO);
       bonus[j] = Math.min(MAX_ENTROSAMENTO, bonus[j] + BONUS_ENTROSAMENTO);
     }

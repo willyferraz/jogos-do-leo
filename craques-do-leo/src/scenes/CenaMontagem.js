@@ -9,7 +9,7 @@ import { FORMACOES, POSICOES, corDaPosicao, fatorDoJogador, forcaNaVaga } from '
 import { calcularEntrosamento } from '../dados/rivalidades.js';
 import { calcularSetores } from '../logica/partida.js';
 import { escolherReservas, mediaDosSetores } from '../logica/reservas.js';
-import { FONTE_FORTE, TEMA, botao, caixa, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
+import { FONTE_FORTE, TEMA, botao, caixa, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, linhaEntrosamento, telaHD, textoQueCabe } from '../ui.js';
 
 // Abas da lista de craques, uma por posição. O meio-campo usa tons de azul (volante escuro, meia claro).
 const ABAS = [
@@ -305,11 +305,10 @@ export default class CenaMontagem extends Phaser.Scene {
     this.camadaCampos.add(this.add.text(CAMPO.x + CAMPO.w / 2, 26, `${t.nome}  ·  ${t.formacao}  ·  ${preenchidos}/11`, estiloForte(24, corHex(t.cor))).setOrigin(0.5));
     this.desenharGramado(this.camadaCampos, CAMPO, this.completo() ? 0x546e7a : t.cor, 5);
     const linhas = this.add.graphics();
-    linhas.lineStyle(6, 0x76ff03, 0.8);
-    for (const [a, b] of pares) {
+    for (const [a, b, motivo] of pares) {
       const pa = this.naTela(CAMPO, vagas[a]);
       const pb = this.naTela(CAMPO, vagas[b]);
-      linhas.lineBetween(pa.x, pa.y, pb.x, pb.y);
+      linhaEntrosamento(linhas, pa.x, pa.y, pb.x, pb.y, motivo, 5);
     }
     this.camadaCampos.add(linhas);
     const previa = this.selecionado != null ? JOGADOR_POR_ID[this.selecionado] : null;
@@ -339,7 +338,7 @@ export default class CenaMontagem extends Phaser.Scene {
       this.camadaCampos.add(this.add.text(940, y + 26, `Def ${Math.round(s.def)}   Meio ${Math.round(s.meio)}   Ata ${Math.round(s.ata)}`, estilo(16)));
     });
     this.camadaCampos.add(
-      this.add.text(940, 548, 'Linha verde: jogadores da mesma\nseleção, perto um do outro (+2).\nNota: verde = posição certa,\namarelo = parecida, vermelho = longe.', estilo(13, TEMA.textoSuave, { lineSpacing: 3 })),
+      this.add.text(940, 538, 'Tracejado: entrosamento (+2).\nVerde = mesma seleção, amarelo =\njogaram juntos num clube.\nNota: verde = posição certa,\namarelo = parecida, vermelho = longe.', estilo(13, TEMA.textoSuave, { lineSpacing: 3 })),
     );
   }
 

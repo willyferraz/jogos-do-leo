@@ -28,7 +28,8 @@ Para pegar a versão nova: pare o jogo, rode `git pull` e depois `npm install` e
    Ao tocar na bolinha, a lista já mostra os jogadores daquela posição, com foto.
    Cada posição tem a sua aba (GOL, LD, ZAG, LE, VOL, MC, MEI, PD, PE, ATA), sem barra de rolagem.
    O meio-campo usa tons de azul: escuro = volante (VOL), médio = meio-campo (MC), claro = meia (MEI).
-   Exceção: o Vitinha joga de volante quase igual joga de meio-campo (dá para criar outras em `POSICOES_EXTRAS`, no arquivo `src/dados/posicoes.js`).
+   Exceções (craques que jogam bem em mais de uma posição): Vitinha também de volante, Raphinha (centroavante) também nas duas pontas,
+   Messi também de ponta direita e Cristiano Ronaldo também de ponta esquerda. Dá para criar outras em `POSICOES_EXTRAS`, no arquivo `src/dados/posicoes.js`.
    São 100 craques dos principais times da Europa. Quem pegou primeiro, levou.
    Errou? Use o botão **Desfazer**.
 3. **Reservas automáticos**: cada time recebe 7 reservas (1 goleiro, 2 de defesa, 2 de meio e
@@ -46,8 +47,11 @@ Para pegar a versão nova: pare o jogo, rode `git pull` e depois `npm install` e
   (verde = posição certa, amarelo = parecida, laranja e vermelho = longe). Posições
   parecidas perdem pouco (meio-campista de volante perde 6%); muito diferentes perdem
   bastante (centroavante na lateral perde 40%). A tabela completa está em `src/dados/posicoes.js`.
-- **Entrosamento**: jogadores da **mesma seleção** jogando perto um do outro ganham **+2**
-  cada (até +4). No campo da escalação aparece uma **linha verde** ligando os dois.
+- **Entrosamento**: jogadores da **mesma seleção**, ou que **jogaram juntos num clube por pelo menos
+  2 temporadas**, ganham **+2** cada (até +4). Só vale entre setores vizinhos: goleiro com defesa,
+  defesa com defesa e meio, meio com todos (menos o goleiro), ataque com meio e ataque.
+  Um **tracejado** liga os dois no campo: verde = mesma seleção, amarelo = mesmo clube.
+  Os clubes de cada craque estão em `src/dados/carreiras.js`.
 - **Cansaço**: todo mundo cansa durante o jogo e corre menos. Um reserva entra descansado.
 - **Rivalidades**: quando um jogador faz gol, os rivais dele no outro time reagem.
   Goleiros e defensores ficam **abalados** (-5) e meias e atacantes ficam **motivados** (+4)

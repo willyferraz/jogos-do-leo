@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JOGADORES, JOGADOR_POR_ID } from '../src/dados/jogadores.js';
 import { FORMACOES, POSICOES, fatorPosicao, forcaNaVaga } from '../src/dados/posicoes.js';
-import { calcularEntrosamento, motivoRivalidade } from '../src/dados/rivalidades.js';
+import { calcularEntrosamento, motivoEntrosamento, motivoRivalidade, setoresSeEntendem } from '../src/dados/rivalidades.js';
 import { Partida, MAX_TROCAS } from '../src/logica/partida.js';
 import { montarParaPartida } from '../src/logica/escalacao.js';
 import { COTA_RESERVAS, escolherReservas, mediaDosSetores } from '../src/logica/reservas.js';
@@ -169,6 +169,24 @@ test('entrosamento: compatriotas perto ganham bônus', () => {
   const { bonus, pares } = calcularEntrosamento(campo);
   assert.ok(pares.some(([a, b]) => a === 2 && b === 3));
   assert.ok(bonus[2] >= 2 && bonus[3] >= 2);
+});
+
+test('entrosamento: companheiros de clube por 2 temporadas, e só entre setores vizinhos', () => {
+  const j = (n) => JOGADOR_POR_ID[id(n)];
+  assert.equal(motivoEntrosamento(j('Messi'), j('De Jong')), 'clube'); // Barcelona 2019-2021
+  assert.equal(motivoEntrosamento(j('Messi'), j('Pedri')), null); // só 1 temporada juntos
+  assert.equal(motivoEntrosamento(j('Saka'), j('Rice')), 'ambos');
+  assert.ok(setoresSeEntendem('GOL', 'ZAG'));
+  assert.ok(setoresSeEntendem('LE', 'MC'));
+  assert.ok(!setoresSeEntendem('ZAG', 'ATA'));
+  assert.ok(!setoresSeEntendem('GOL', 'MEI'));
+  assert.ok(setoresSeEntendem('MEI', 'PD'));
+  // Courtois (GOL) e Lamine Yamal (PD) não se ligam; Van Dijk (ZAG) e Salah (PD) também não.
+  const campo = FORMACOES['4-3-3'].map((vaga, i) => ({ jogador: JOGADOR_POR_ID[ESCALACOES[0][i]], vaga }));
+  campo[2].jogador = j('Van Dijk');
+  campo[10].jogador = j('Salah');
+  const { pares } = calcularEntrosamento(campo);
+  assert.ok(!pares.some(([a, b]) => a === 2 && b === 10));
 });
 
 test('rivalidade: gol de rival abala o zagueiro e motiva o atacante', () => {

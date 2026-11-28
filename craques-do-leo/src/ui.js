@@ -150,6 +150,27 @@ export function clicavel(img) {
   return img;
 }
 
+// Cores das linhas de entrosamento.
+export const COR_ENTROSAMENTO = { selecao: 0x69f0ae, clube: 0xffd43b };
+
+// Linha tracejada de entrosamento entre dois jogadores.
+// "ambos" (mesma seleção e mesmo clube) alterna verde e amarelo.
+export function linhaEntrosamento(g, x1, y1, x2, y2, motivo, espessura = 4, alfa = 0.9) {
+  const dist = Math.hypot(x2 - x1, y2 - y1);
+  if (dist < 1) return;
+  const traco = 9;
+  const vao = 6;
+  const ux = (x2 - x1) / dist;
+  const uy = (y2 - y1) / dist;
+  let k = 0;
+  for (let d = 0; d < dist; d += traco + vao, k++) {
+    const fim = Math.min(dist, d + traco);
+    const cor = motivo === 'ambos' ? (k % 2 ? COR_ENTROSAMENTO.clube : COR_ENTROSAMENTO.selecao) : COR_ENTROSAMENTO[motivo];
+    g.lineStyle(espessura, cor, alfa);
+    g.lineBetween(x1 + ux * d, y1 + uy * d, x1 + ux * fim, y1 + uy * fim);
+  }
+}
+
 // Fundo da tela: degradê escuro com brilhos coloridos suaves.
 export function fundoModerno(cena) {
   const chave = 'fundo-moderno';

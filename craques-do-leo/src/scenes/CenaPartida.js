@@ -6,7 +6,7 @@ import { montarParaPartida } from '../logica/escalacao.js';
 import { Partida } from '../logica/partida.js';
 import { ORDEM_TATICAS, TATICAS } from '../dados/taticas.js';
 import { CONVERSAS, ORDEM_CONVERSAS } from '../dados/treinador.js';
-import { FONTE_FORTE, TEMA, botao, botaoIcone, caixa, corHex, corTextoSobre, desenharCampo, estilo, estiloForte, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
+import { FONTE_FORTE, TEMA, botao, botaoIcone, caixa, corHex, corTextoSobre, desenharCampo, estilo, estiloForte, fotoJogador, linhaEntrosamento, telaHD, textoQueCabe } from '../ui.js';
 
 // Campo na proporção de um campo de verdade (105 x 68 metros).
 const CAMPO = { x: 24, y: 74, w: 862, h: 558 };
@@ -293,6 +293,20 @@ export default class CenaPartida extends Phaser.Scene {
 
   // ---------- movimento (a cada quadro) ----------
 
+  // Tracejado fraquinho entre os jogadores entrosados, acompanhando o movimento.
+  desenharEntrosamento() {
+    if (!this.linhasEntrosamento) this.linhasEntrosamento = this.add.graphics().setDepth(1);
+    const g = this.linhasEntrosamento.clear();
+    this.partida.times.forEach((t, ti) => {
+      for (const [a, b, motivo] of t.pares) {
+        const fa = this.fichas[ti][a];
+        const fb = this.fichas[ti][b];
+        if (!fa?.visible || !fb?.visible) continue;
+        linhaEntrosamento(g, fa.x, fa.y, fb.x, fb.y, motivo, 2.5, 0.45);
+      }
+    });
+  }
+
   update(tempo, delta) {
     const dt = Math.min(delta, 50) / 1000 * this.velocidade;
     this.marcador = this.posse == null ? null : this.maisPerto(1 - this.posse, this.bola.x, this.bola.y, true);
@@ -312,6 +326,8 @@ export default class CenaPartida extends Phaser.Scene {
         }
       }),
     );
+
+    this.desenharEntrosamento();
 
     if (this.voo) {
       const v = this.voo;
