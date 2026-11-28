@@ -39,6 +39,15 @@ export function forcaEfetiva(e) {
   return base * (1 - PERDA_MAXIMA_CANSACO * cansaco * cansaco);
 }
 
+// Goleiro improvisado (jogador de linha no gol) defende mal, mas não tão mal que o jogo vire 10 x 0.
+export const PISO_GOLEIRO = 62;
+export const forcaDoGoleiro = (f) => Math.max(f, PISO_GOLEIRO);
+
+// Quando um time já ganha com folga, ele relaxa e as chances dele de marcar caem um pouco
+// a cada gol de diferença (evita placares esquisitos). Vale a partir desta diferença:
+const FOLGA_GOLEADA = 3;
+const RELAXO_POR_GOL = 0.75;
+
 // Força do time em cada parte do campo.
 export function calcularSetores(campo) {
   const soma = Object.fromEntries(Object.keys(PESOS).map((s) => [s, 0]));
@@ -47,7 +56,7 @@ export function calcularSetores(campo) {
     if (!e || !e.jogador || e.expulso) continue;
     const f = forcaEfetiva(e);
     if (e.vaga.pos === 'GOL') {
-      gol = f;
+      gol = forcaDoGoleiro(f);
       continue;
     }
     for (const s of Object.keys(PESOS)) soma[s] += peso(s, e.vaga.pos) * f;
@@ -290,7 +299,9 @@ export class Partida {
       : sortearComPeso(candidatos, pesoChute, this.rng);
     const { e, idx } = escolhido;
     const f = forcaEfetiva(e);
-    const pGol = penalti ? chanceDeGolPenalti(e.jogador, forcaGoleiro) : limitar(0.28 * (f / forcaGoleiro) ** 1.5, 0.1, 0.5);
+    const saldo = this.placar[ti] - this.placar[1 - ti];
+    const relaxo = !penalti && saldo >= FOLGA_GOLEADA ? RELAXO_POR_GOL ** (saldo - FOLGA_GOLEADA + 1) : 1;
+    const pGol = penalti ? chanceDeGolPenalti(e.jogador, forcaGoleiro) : limitar(0.28 * (f / forcaGoleiro) ** 1.5, 0.1, 0.5) * relaxo;
     const x = this.rng();
     const resultado = x < pGol ? 'gol' : x < pGol + (1 - pGol) * 0.55 ? 'defesa' : 'fora';
     this.estatisticas.chutes[ti]++;

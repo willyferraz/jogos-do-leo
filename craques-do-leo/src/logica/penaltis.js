@@ -4,9 +4,11 @@
 // - só batem os jogadores que terminaram o jogo em campo (expulsos não);
 // - ninguém bate a segunda vez antes de todos do time (até o goleiro) terem batido;
 // - se um time terminou com menos jogadores, o outro também só usa essa quantidade antes de repetir.
-import { forcaEfetiva } from './partida.js';
+import { forcaEfetiva, forcaDoGoleiro } from './partida.js';
 import { chanceDeGolPenalti } from '../dados/penaltis.js';
 
+
+const PRESSAO_POR_RODADA = 0.07;
 
 export class DisputaPenaltis {
   constructor(partida, rng = Math.random) {
@@ -49,8 +51,13 @@ export class DisputaPenaltis {
     const e = t.emCampo.find((x) => x.jogador.id === jogador.id);
     if (!e || this.vencedor != null) return null;
     t.jaBateram.add(jogador.id);
-    const forcaGoleiro = forcaEfetiva(this.goleiro(1 - ti));
-    const pGol = chanceDeGolPenalti(jogador, forcaGoleiro);
+    const forcaGoleiro = forcaDoGoleiro(forcaEfetiva(this.goleiro(1 - ti)));
+    // Na morte súbita, a cada rodada a pressão aumenta e fica um pouco mais difícil fazer o gol,
+    // para a disputa não durar para sempre (vale igual para os dois times).
+    const rodadaExtra = Math.max(0, t.cobrancas.length - 4);
+    // A chance desce até 50%, que é quando a disputa mais rápido se resolve.
+    const chance = chanceDeGolPenalti(jogador, forcaGoleiro);
+    const pGol = Math.max(Math.min(chance, 0.5), chance - PRESSAO_POR_RODADA * rodadaExtra);
     const x = this.rng();
     const resultado = x < pGol ? 'gol' : x < pGol + (1 - pGol) * 0.6 ? 'defesa' : 'fora';
     t.cobrancas.push({ jogador, resultado });
