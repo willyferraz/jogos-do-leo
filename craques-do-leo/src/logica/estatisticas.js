@@ -53,21 +53,31 @@ export function somarResumos(resumos) {
   return [...porJogador.values()].filter((t) => JOGADOR_POR_ID[t.id]);
 }
 
-// Rankings da tela de estatísticas. minJogos: para médias não valerem com 1 jogo só.
+// Rankings da tela de estatísticas. minJogos: para as médias não valerem com 1 jogo só.
 export function rankings(totais, { minJogos = 3, limite = 10 } = {}) {
   const top = (lista, chave, crescente = false) =>
     lista.sort((a, b) => (crescente ? a[chave] - b[chave] : b[chave] - a[chave])).slice(0, limite);
-  const goleiros = totais.filter((t) => t.jogosNoGol > 0).map((t) => ({ ...t, mediaSofridos: (t.sofridos * 90) / Math.max(1, t.minutosNoGol) }));
-  const comGols = totais.filter((t) => t.gols > 0).map((t) => ({ ...t, minutosPorGol: t.minutos / t.gols }));
+  const goleiros = totais
+    .filter((t) => t.jogosNoGol > 0)
+    // Minutos em campo para sofrer um gol: quanto mais, melhor o goleiro. Sem levar gol, conta todos os minutos jogados.
+    .map((t) => ({ ...t, minutosPorGolSofrido: t.sofridos ? t.minutosNoGol / t.sofridos : Infinity }));
+  const minutosPorGolSofrido = goleiros
+    .filter((g) => g.jogosNoGol >= minJogos)
+    .sort((a, b) => b.minutosPorGolSofrido - a.minutosPorGolSofrido || b.minutosNoGol - a.minutosNoGol)
+    .slice(0, limite);
+  const comGols = totais.filter((t) => t.gols > 0 && t.jogos >= minJogos).map((t) => ({ ...t, minutosPorGol: t.minutos / t.gols }));
+  const participacoes = totais.map((t) => ({ ...t, participacoes: t.gols + t.assistencias })).filter((t) => t.participacoes > 0);
   const posicoes = {};
   for (const t of totais) for (const [pos, n] of Object.entries(t.porPosicao)) (posicoes[pos] ??= []).push({ ...t, escalacoes: n });
   return {
     goleirosMaisEscalados: top([...goleiros], 'jogosNoGol'),
-    goleirosMenosVazados: top(goleiros.filter((g) => g.jogosNoGol >= minJogos), 'mediaSofridos', true),
+    goleirosMinutosPorGolSofrido: minutosPorGolSofrido,
     artilheiros: top([...totais], 'gols'),
-    minutosPorGol: top(comGols.filter((t) => t.jogos >= minJogos), 'minutosPorGol', true),
+    minutosPorGol: top(comGols, 'minutosPorGol', true),
     assistencias: top([...totais], 'assistencias'),
+    participacoes: top(participacoes, 'participacoes'),
     maisEscalados: top([...totais], 'jogos'),
+    maisMinutos: top([...totais], 'minutos'),
     maisEscaladosPorPosicao: Object.fromEntries(Object.entries(posicoes).map(([pos, l]) => [pos, top(l, 'escalacoes')])),
     amarelos: top([...totais], 'amarelos'),
     vermelhos: top([...totais], 'vermelhos'),

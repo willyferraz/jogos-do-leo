@@ -11,6 +11,7 @@ const ABAS = [
   ['goleiros', 'Goleiros'],
   ['artilheiros', 'Artilheiros'],
   ['assistencias', 'Assistências'],
+  ['campo', 'Em campo'],
   ['posicao', 'Por posição'],
   ['disciplina', 'Disciplina'],
 ];
@@ -58,8 +59,8 @@ export default class CenaEstatisticas extends Phaser.Scene {
     ABAS.forEach(([id, nome], k) => {
       const ativa = this.aba === id;
       this.abas.add(
-        botao(this, 640 + (k - 2) * 210, 104, nome, () => ((this.aba = id), this.desenhar()), {
-          largura: 196,
+        botao(this, 640 + (k - 2.5) * 200, 104, nome, () => ((this.aba = id), this.desenhar()), {
+          largura: 188,
           altura: 48,
           tamanho: 19,
           cor: ativa ? 0xffd54f : 0x3a4675,
@@ -74,15 +75,19 @@ export default class CenaEstatisticas extends Phaser.Scene {
     }
     const rk = this.rk;
     const jogos = (n) => `${n} ${n === 1 ? 'jogo' : 'jogos'}`;
+    const minutos = (n) => `${Math.round(n)} min`;
     if (this.aba === 'goleiros') {
       this.coluna(40, 'Goleiros mais escalados', rk.goleirosMaisEscalados, (t) => jogos(t.jogosNoGol));
-      this.coluna(660, 'Menos gols sofridos (média por jogo)', rk.goleirosMenosVazados, (t) => umaCasa(t.mediaSofridos), 'Precisa de 3 jogos no gol para entrar.');
+      this.coluna(660, 'Minutos para levar um gol', rk.goleirosMinutosPorGolSofrido, (t) => (t.sofridos ? minutos(t.minutosPorGolSofrido) : `0 gols em ${minutos(t.minutosNoGol)}`), 'Quanto mais minutos, melhor o goleiro. Precisa de 3 jogos no gol.');
     } else if (this.aba === 'artilheiros') {
       this.coluna(40, 'Mais gols', rk.artilheiros.filter((t) => t.gols > 0), (t) => `${t.gols} ${t.gols === 1 ? 'gol' : 'gols'}`);
-      this.coluna(660, 'Minutos para fazer um gol', rk.minutosPorGol, (t) => `${Math.round(t.minutosPorGol)} min`, 'Quanto menos, melhor. Precisa de 3 jogos.');
+      this.coluna(660, 'Minutos para fazer um gol', rk.minutosPorGol, (t) => minutos(t.minutosPorGol), 'Quanto menos minutos, melhor. Precisa de 3 jogos.');
     } else if (this.aba === 'assistencias') {
       this.coluna(40, 'Mais assistências', rk.assistencias.filter((t) => t.assistencias > 0), (t) => `${t.assistencias}`);
-      this.coluna(660, 'Mais escalados (qualquer posição)', rk.maisEscalados, (t) => jogos(t.jogos));
+      this.coluna(660, 'Gols + assistências', rk.participacoes, (t) => `${t.participacoes}`);
+    } else if (this.aba === 'campo') {
+      this.coluna(40, 'Mais escalados', rk.maisEscalados, (t) => jogos(t.jogos));
+      this.coluna(660, 'Mais minutos em campo', rk.maisMinutos, (t) => minutos(t.minutos));
     } else if (this.aba === 'disciplina') {
       this.coluna(40, '🟨 Mais cartões amarelos', rk.amarelos.filter((t) => t.amarelos > 0), (t) => `${t.amarelos}`);
       this.coluna(660, '🟥 Mais cartões vermelhos', rk.vermelhos.filter((t) => t.vermelhos > 0), (t) => `${t.vermelhos}`);
