@@ -2,7 +2,9 @@
 // Cada time recebe 7 reservas: 1 goleiro, 2 de defesa, 2 de meio-campo e 2 de ataque.
 // Regra: o reserva precisa ter nota MENOR que a média dos titulares daquele setor.
 // Entre os que podem, entra o melhor. Assim não existe sorte de pegar um reserva craque.
-// Se não sobrar ninguém na base que respeite a regra, entra um "jogador da base" (inventado).
+// Se ninguém do setor respeitar a regra, entra o MAIS FRACO que sobrou do setor;
+// se o setor acabou, um jogador de um setor vizinho; depois qualquer um que sobrou.
+// Só se acabarem todos os craques entra um garoto da base (na prática não acontece).
 
 import { JOGADORES } from '../dados/jogadores.js';
 import { FORMACOES, POSICOES, forcaNaVaga } from '../dados/posicoes.js';
@@ -23,6 +25,20 @@ export function mediaDosSetores(time, porId) {
   return Object.fromEntries(Object.entries(somas).map(([g, s]) => [g, s.total / s.n]));
 }
 
+const VIZINHOS = { GOL: [], DEF: ['MEI'], MEI: ['DEF', 'ATA'], ATA: ['MEI'] };
+
+function escolherUm(grupo, media, usados) {
+  const livres = JOGADORES.filter((j) => !usados.has(j.id));
+  const doGrupo = (g) => livres.filter((j) => POSICOES[j.pos].grupo === g);
+  const melhorAbaixo = (lista) => lista.filter((j) => j.forca < media).sort((a, b) => b.forca - a.forca)[0];
+  const maisFraco = (lista) => [...lista].sort((a, b) => a.forca - b.forca)[0];
+  const mesmo = doGrupo(grupo);
+  if (mesmo.length) return melhorAbaixo(mesmo) ?? maisFraco(mesmo);
+  const vizinhos = VIZINHOS[grupo].flatMap(doGrupo);
+  if (vizinhos.length) return melhorAbaixo(vizinhos) ?? maisFraco(vizinhos);
+  return maisFraco(livres.filter((j) => grupo === 'GOL' || j.pos !== 'GOL'));
+}
+
 // times: os dois times com formacao e titulares (ids). Devolve [reservasTime0, reservasTime1].
 export function escolherReservas(times, porId) {
   const usados = new Set(times.flatMap((t) => t.titulares));
@@ -34,9 +50,7 @@ export function escolherReservas(times, porId) {
       // Alterna quem escolhe primeiro, para ser justo.
       for (const ti of (k + gi) % 2 === 0 ? [0, 1] : [1, 0]) {
         const media = medias[ti][grupo] ?? 80;
-        const candidato = JOGADORES.filter((j) => !usados.has(j.id) && POSICOES[j.pos].grupo === grupo && j.forca < media).sort(
-          (a, b) => b.forca - a.forca,
-        )[0];
+        const candidato = escolherUm(grupo, media, usados);
         if (candidato) {
           usados.add(candidato.id);
           reservas[ti].push(candidato);
@@ -45,8 +59,8 @@ export function escolherReservas(times, porId) {
           const pos = POSICAO_DA_BASE[grupo];
           reservas[ti].push({
             id: 1000 + base,
-            nome: `Jovem da base (${pos})`,
-            curto: `Base ${pos}`,
+            nome: `Juninho ${base}`,
+            curto: `Juninho ${base}`,
             clube: 'Categoria de base',
             pos,
             forca: Math.max(60, Math.floor(media) - 4),

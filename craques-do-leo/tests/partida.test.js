@@ -62,12 +62,14 @@ test('reservas: 7 por time, proporcionais e mais fracos que a média do setor', 
   assert.equal(new Set(ids).size, ids.length, 'o mesmo reserva não vai para os dois times');
 });
 
-test('reservas: sem ninguém abaixo da média, entra um jogador da base', () => {
-  // Joan García (83) é o goleiro mais fraco da base: ninguém pode ser reserva dele.
+test('reservas: sem ninguém abaixo da média, entra o mais fraco que sobrou (sempre um craque de verdade)', () => {
+  // Joan García (83) é o goleiro mais fraco: ninguém fica abaixo dele, então entra o goleiro mais fraco que sobrou.
   const times = doisTimes([[id('Joan García'), ...ESCALACOES[0].slice(1)], ESCALACOES[1]]);
   const gol = times[0].reservas.find((j) => j.pos === 'GOL');
-  assert.ok(gol.daBase);
-  assert.ok(gol.forca < 83);
+  assert.ok(gol && !gol.daBase);
+  const usados = new Set(times.flatMap((t) => [...t.titulares, ...t.reservas.filter((r) => r !== gol).map((r) => r.id)]));
+  const sobraram = JOGADORES.filter((j) => j.pos === 'GOL' && !usados.has(j.id) && j.id !== gol.id);
+  assert.ok(sobraram.every((j) => j.forca >= gol.forca));
 });
 
 test('uma partida chega ao fim com intervalo e placar certo', () => {
