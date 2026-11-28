@@ -4,12 +4,15 @@
 export const NOVIDADES = [
   {
     versao: '0.9.4',
-    data: 'ainda não publicada',
+    data: '28 de novembro de 2026',
     itens: [
       '🎵 Sons: música suave nas telas de escolha, torcida durante o jogo, apito do juiz e o grito de gol da arquibancada.',
       '⚙️ Engrenagem no canto da tela: liga e desliga o som e muda o volume.',
       '📰 Tela de Novidades: mostra o que mudou em cada versão (é esta aqui!).',
       '💬 "Sobre o jogo" conta como a ideia nasceu: as escalações do Léo e do papai.',
+      '🔁 Com os times prontos, cada um pode trocar 1 craque: toque 2 vezes nele no campo grande.',
+      '🎲 Botão "Times aleatórios" para montar os dois times de uma vez.',
+      '🗑️ Botão "Apagar tudo" para começar a escolha de novo.',
     ],
   },
   {

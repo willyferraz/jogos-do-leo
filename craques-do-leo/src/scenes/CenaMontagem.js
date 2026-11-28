@@ -305,6 +305,10 @@ export default class CenaMontagem extends Phaser.Scene {
       cor: 0xdfe6f5,
     });
     this.camadaFundo.add(this.botaoPosicionamento);
+    // Antes da primeira escolha: sortear os dois times. Depois: apagar tudo e recomeçar.
+    this.botaoAleatorio = botao(this, 250, 694, 'Times aleatórios', () => this.perguntarAleatorio(), { icone: 'trocar', largura: 220, altura: 36, tamanho: 15, cor: 0xdfe6f5 });
+    this.botaoApagar = botao(this, 250, 694, 'Apagar tudo', () => this.perguntarApagar(), { icone: 'voltar', largura: 200, altura: 36, tamanho: 15, cor: 0xffcdd2 });
+    this.camadaFundo.add([this.botaoAleatorio, this.botaoApagar]);
     this.atualizar();
   }
 
@@ -413,7 +417,16 @@ export default class CenaMontagem extends Phaser.Scene {
     this.aba = livres.sort((a, b) => Math.abs(ordem.indexOf(a) - atual) - Math.abs(ordem.indexOf(b) - atual))[0];
   }
 
+  // Com os times prontos, quem está no campo grande pode trocar 1 craque (uma vez por time).
+  podeTrocarNoFim(ti) {
+    return this.completo() && !this.estado.times[ti].trocaFinal;
+  }
+
   marcarParaTirar(i) {
+    if (this.completo()) {
+      this.vez = this.indiceNoCampo;
+      this.verTime = this.vez;
+    }
     this.vagaParaTirar = i;
     this.selecionado = null;
     this.vagaSelecionada = null;
@@ -422,11 +435,20 @@ export default class CenaMontagem extends Phaser.Scene {
 
   // Tira um craque do campo. A vez continua do mesmo time: ele escolhe outro para jogar.
   tirar(i) {
+    const trocaFinal = this.completo();
+    if (trocaFinal) {
+      this.vez = this.indiceNoCampo;
+      this.verTime = null;
+    }
     const t = this.timeDaVez;
     const id = t.titulares[i];
     if (id == null) return;
     t.titulares[i] = null;
-    this.historico.push({ ti: this.vez, i, tirado: id });
+    if (trocaFinal) {
+      t.trocaFinal = true;
+      this.estado.times.forEach((tt) => (tt.reservas = []));
+    }
+    this.historico.push({ ti: this.vez, i, tirado: id, trocaFinal });
     this.vagaParaTirar = null;
     this.vagaSelecionada = i;
     this.aba = abaDaPosicao(vagasDoTime(t)[i].pos);
@@ -442,6 +464,7 @@ export default class CenaMontagem extends Phaser.Scene {
     if (ultimo.tirado != null) {
       // Desfazer uma retirada: o craque volta para a mesma vaga.
       this.estado.times[ultimo.ti].titulares[ultimo.i] = ultimo.tirado;
+      if (ultimo.trocaFinal) this.estado.times[ultimo.ti].trocaFinal = false;
       this.vez = ultimo.ti;
       this.selecionado = null;
       this.vagaSelecionada = null;
@@ -454,6 +477,79 @@ export default class CenaMontagem extends Phaser.Scene {
     this.selecionado = null;
     this.vagaSelecionada = null;
     this.atualizar();
+  }
+
+  // ---------- sortear / apagar ----------
+
+  perguntarAleatorio() {
+    this.confirmar(
+      'Times aleatórios?',
+      'Tem certeza que deseja gerar aleatório? A graça desse jogo é você montar o seu elenco junto com a pessoa que está ao seu lado.',
+      'Gerar',
+      () => this.gerarAleatorio(),
+    );
+  }
+
+  // Cada vaga recebe um craque sorteado daquela mesma posição (um de cada vez, alternando os times).
+  gerarAleatorio() {
+    const times = this.estado.times;
+    const usados = new Set(times.flatMap((t) => t.titulares).filter((id) => id != null));
+    const sortear = (lista) => lista[Math.floor(Math.random() * lista.length)];
+    for (let k = 0; k < 11; k++) {
+      times.forEach((t, ti) => {
+        if (t.titulares[k] != null) return;
+        const pos = vagasDoTime(t)[k].pos;
+        const livres = JOGADORES.filter((j) => !usados.has(j.id));
+        const j = sortear(livres.filter((x) => x.pos === pos)) ?? sortear(livres);
+        usados.add(j.id);
+        t.titulares[k] = j.id;
+        this.historico.push({ ti, i: k });
+      });
+    }
+    this.vez = 0;
+    this.verTime = null;
+    this.selecionado = null;
+    this.vagaSelecionada = null;
+    this.vagaParaTirar = null;
+    this.atualizar();
+  }
+
+  perguntarApagar() {
+    this.confirmar('Apagar tudo?', 'Tem certeza que deseja apagar os 2 elencos e começar de novo?', 'Apagar', () => this.apagarTudo());
+  }
+
+  apagarTudo() {
+    this.estado.times.forEach((t) => {
+      t.titulares = Array(11).fill(null);
+      t.reservas = [];
+      t.trocaFinal = false;
+    });
+    this.historico = [];
+    this.vez = 0;
+    this.verTime = null;
+    this.selecionado = null;
+    this.vagaSelecionada = null;
+    this.vagaParaTirar = null;
+    this.aba = 'GOL';
+    this.atualizar();
+  }
+
+  // Janelinha de "tem certeza?" com Sim e Não.
+  confirmar(titulo, texto, rotuloSim, aoSim) {
+    const c = this.add.container(640, 360).setDepth(300);
+    c.add(this.add.rectangle(0, 0, 1280, 720, 0x000000, 0.6).setInteractive());
+    c.add(caixa(this, 0, 0, 600, 300, { cor: TEMA.painelEscuro, raio: 28, borda: 0xffd54f, bordaAlfa: 0.8, larguraBorda: 3, sombra: 0.6 }));
+    c.add(this.add.text(0, -100, titulo, estiloForte(32, '#ffd54f')).setOrigin(0.5));
+    c.add(this.add.text(0, -20, texto, estilo(19, '#ffffff', { align: 'center', wordWrap: { width: 520 } })).setOrigin(0.5));
+    c.add(botao(this, -120, 90, 'Não', () => c.destroy(), { icone: 'voltar', largura: 180, altura: 50, tamanho: 20, cor: 0xdfe6f5 }));
+    c.add(
+      botao(this, 120, 90, rotuloSim, () => {
+        c.destroy();
+        aoSim();
+      }, { icone: 'ok', largura: 180, altura: 50, tamanho: 20, cor: 0xffd54f }),
+    );
+    c.setScale(0.6);
+    this.tweens.add({ targets: c, scale: 1, duration: 200, ease: 'Back.easeOut' });
   }
 
   // ---------- desenho ----------
@@ -474,6 +570,9 @@ export default class CenaMontagem extends Phaser.Scene {
     }
     this.botaoDesfazer.setAtivo(this.historico.length > 0);
     this.botaoPosicionamento.setVisible(!this.completo() && this.timeDaVez.titulares.every((id) => id == null));
+    const nada = this.estado.times.every((t) => t.titulares.every((id) => id == null));
+    this.botaoAleatorio.setVisible(nada);
+    this.botaoApagar.setVisible(!nada && !this.completo()); // com tudo pronto, ele fica no quadro dos reservas
     this.abas.forEach((aba, i) => aba.setAlpha(ABAS[i].id === this.aba ? 1 : 0.45));
     this.desenharCartas();
     this.desenharCampos();
@@ -681,7 +780,7 @@ export default class CenaMontagem extends Phaser.Scene {
     if (j) {
       const foto = fotoJogador(this, x, y, j, 26, t.cor, 4);
       this.camadaCampos.add(foto);
-      if (!this.completo()) {
+      if (!this.completo() || this.podeTrocarNoFim(this.indiceNoCampo)) {
         // Tocar num craque já escolhido marca ele; tocar de novo (ou no X) tira ele do campo.
         const alvo = this.add.circle(x, y, 28, 0xffffff, 0.001).setInteractive({ useHandCursor: true });
         alvo.on('pointerdown', () => (this.vagaParaTirar === i ? this.tirar(i) : this.marcarParaTirar(i)));
@@ -785,6 +884,11 @@ export default class CenaMontagem extends Phaser.Scene {
       });
     });
     this.camadaTopo.add(botao(this, 240, 588, 'Começar o jogo!', () => this.scene.start('CenaPartida', { estado: this.estado }), { icone: 'bola', largura: 300, altura: 60, tamanho: 26 }));
-    this.camadaTopo.add(botao(this, 240, 662, 'Desfazer a última escolha', () => this.desfazer(), { icone: 'voltar', largura: 300, altura: 44, tamanho: 16, cor: 0xdfe6f5 }));
+    this.camadaTopo.add(botao(this, 128, 662, 'Desfazer', () => this.desfazer(), { icone: 'voltar', largura: 200, altura: 44, tamanho: 16, cor: 0xdfe6f5 }));
+    this.camadaTopo.add(botao(this, 356, 662, 'Apagar tudo', () => this.perguntarApagar(), { icone: 'voltar', largura: 200, altura: 44, tamanho: 16, cor: 0xffcdd2 }));
+    // Uma última troca para cada time: tocar 2 vezes num craque do campo grande.
+    const tc = times[this.indiceNoCampo];
+    const dica = tc.trocaFinal ? `${tc.nome} já fez a sua troca.` : `${tc.nome}: quer trocar um craque? Toque 2 vezes nele no campo grande.`;
+    this.camadaTopo.add(textoQueCabe(this, 240, 536, dica, 450, estilo(15, tc.trocaFinal ? TEMA.textoSuave : '#7fe3ff')).setOrigin(0.5));
   }
 }
