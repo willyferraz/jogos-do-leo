@@ -11,9 +11,21 @@ import { calcularSetores } from '../logica/partida.js';
 import { escolherReservas, mediaDosSetores } from '../logica/reservas.js';
 import { AZUL_ESCURO, FONTE_FORTE, botao, corDoFator, corHex, estilo, estiloForte, fotoJogador, textoQueCabe } from '../ui.js';
 
-const ABAS = ['GOL', 'LD', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PD', 'PE', 'ATA'];
-const CARTA_L = 226;
-const CARTA_A = 62;
+// Abas da lista de craques. O meio-campo fica numa aba só (volantes, meio-campistas e meias).
+const ABAS = [
+  { id: 'GOL', nome: 'GOL', posicoes: ['GOL'] },
+  { id: 'LD', nome: 'LD', posicoes: ['LD'] },
+  { id: 'ZAG', nome: 'ZAG', posicoes: ['ZAG'] },
+  { id: 'LE', nome: 'LE', posicoes: ['LE'] },
+  { id: 'MEIO', nome: 'MEIO', posicoes: ['VOL', 'MC', 'MEI'] },
+  { id: 'PD', nome: 'PD', posicoes: ['PD'] },
+  { id: 'PE', nome: 'PE', posicoes: ['PE'] },
+  { id: 'ATA', nome: 'ATA', posicoes: ['ATA'] },
+];
+const abaDaPosicao = (pos) => ABAS.find((a) => a.posicoes.includes(pos)).id;
+const COLUNAS = 3;
+const CARTA_L = 152;
+const CARTA_A = 52;
 const LISTA_X = 12;
 const LISTA_Y = 128;
 const CAMPO = { x: 500, y: 52, w: 404, h: 628 };
@@ -83,8 +95,9 @@ export default class CenaMontagem extends Phaser.Scene {
     this.titulo = this.add.text(LISTA_X, 8, '', estiloForte(30));
     this.dica = this.add.text(LISTA_X, 48, '', estilo(15, '#ffe082', { wordWrap: { width: 470 } }));
     this.camadaFundo.add([this.titulo, this.dica]);
-    this.abas = ABAS.map((pos, i) => {
-      const b = botao(this, LISTA_X + 22 + i * 47, 106, pos, () => this.mudarAba(pos), { largura: 44, altura: 30, cor: corDaPosicao(pos), corTexto: '#ffffff', tamanho: 12 });
+    this.abas = ABAS.map((aba, i) => {
+      const cor = aba.id === 'MEIO' ? corDaPosicao('MC') : corDaPosicao(aba.posicoes[0]);
+      const b = botao(this, LISTA_X + 28 + i * 59, 106, aba.nome, () => this.mudarAba(aba.id), { largura: 56, altura: 30, cor, corTexto: '#ffffff', tamanho: 13 });
       this.camadaFundo.add(b);
       return b;
     });
@@ -128,7 +141,7 @@ export default class CenaMontagem extends Phaser.Scene {
       return;
     }
     this.vagaSelecionada = this.vagaSelecionada === i ? null : i;
-    if (this.vagaSelecionada != null) this.aba = FORMACOES[this.timeDaVez.formacao][i].pos;
+    if (this.vagaSelecionada != null) this.aba = abaDaPosicao(FORMACOES[this.timeDaVez.formacao][i].pos);
     this.atualizar();
   }
 
@@ -203,7 +216,7 @@ export default class CenaMontagem extends Phaser.Scene {
       );
     }
     this.botaoDesfazer.setAtivo(this.historico.length > 0);
-    this.abas.forEach((aba, i) => aba.setAlpha(ABAS[i] === this.aba ? 1 : 0.45));
+    this.abas.forEach((aba, i) => aba.setAlpha(ABAS[i].id === this.aba ? 1 : 0.45));
     this.desenharCartas();
     this.desenharCampos();
     this.camadaTopo.removeAll(true);
@@ -212,11 +225,12 @@ export default class CenaMontagem extends Phaser.Scene {
 
   desenharCartas() {
     this.camadaCartas.removeAll(true);
-    this.abas?.forEach((aba, i) => aba.setAlpha(ABAS[i] === this.aba ? 1 : 0.45));
-    const lista = JOGADORES.filter((j) => j.pos === this.aba).sort((a, b) => b.forca - a.forca);
+    this.abas?.forEach((aba, i) => aba.setAlpha(ABAS[i].id === this.aba ? 1 : 0.45));
+    const posicoes = ABAS.find((a) => a.id === this.aba).posicoes;
+    const lista = JOGADORES.filter((j) => posicoes.includes(j.pos)).sort((a, b) => posicoes.indexOf(a.pos) - posicoes.indexOf(b.pos) || b.forca - a.forca);
     lista.forEach((j, k) => {
-      const x = LISTA_X + (k % 2) * (CARTA_L + 8) + CARTA_L / 2;
-      const y = LISTA_Y + Math.floor(k / 2) * (CARTA_A + 5) + CARTA_A / 2;
+      const x = LISTA_X + (k % COLUNAS) * (CARTA_L + 6) + CARTA_L / 2;
+      const y = LISTA_Y + Math.floor(k / COLUNAS) * (CARTA_A + 4) + CARTA_A / 2;
       this.camadaCartas.add(this.criarCarta(x, y, j));
     });
   }
@@ -228,15 +242,19 @@ export default class CenaMontagem extends Phaser.Scene {
     const marcada = this.selecionado === j.id;
     const fundo = this.add.rectangle(0, 0, CARTA_L, CARTA_A, dono >= 0 ? 0x37474f : 0xffffff).setStrokeStyle(marcada ? 4 : 2, marcada ? 0xffeb3b : AZUL_ESCURO);
     c.add(fundo);
-    c.add(fotoJogador(this, -CARTA_L / 2 + 32, 0, j, 25, dono >= 0 ? this.estado.times[dono].cor : corDaPosicao(j.pos), 3));
+    // Faixa colorida na esquerda mostra a posição (no meio-campo, tons de azul).
+    c.add(this.add.rectangle(-CARTA_L / 2 + 3, 0, 6, CARTA_A, corDaPosicao(j.pos)));
+    c.add(fotoJogador(this, -CARTA_L / 2 + 28, 0, j, 20, dono >= 0 ? this.estado.times[dono].cor : corDaPosicao(j.pos), 3));
     const corNome = dono >= 0 ? '#ffffff' : '#1d2b53';
-    c.add(textoQueCabe(this, -CARTA_L / 2 + 64, -18, j.curto, 120, estilo(16, corNome, { fontFamily: FONTE_FORTE })));
-    c.add(textoQueCabe(this, -CARTA_L / 2 + 64, 6, dono >= 0 ? `time ${this.estado.times[dono].nome}` : j.clube, 120, estilo(12, dono >= 0 ? '#ffffff' : '#546e7a')));
-    c.add(this.add.text(CARTA_L / 2 - 10, -2, String(j.forca), estilo(24, corNome, { fontFamily: FONTE_FORTE })).setOrigin(1, 0.5));
+    c.add(textoQueCabe(this, -CARTA_L / 2 + 52, -18, j.curto, 70, estilo(13, corNome, { fontFamily: FONTE_FORTE })));
+    c.add(this.add.rectangle(-CARTA_L / 2 + 67, 9, 30, 15, corDaPosicao(j.pos)));
+    c.add(this.add.text(-CARTA_L / 2 + 67, 9, j.pos, estilo(10, '#ffffff', { fontFamily: FONTE_FORTE })).setOrigin(0.5));
+    if (dono >= 0) c.add(textoQueCabe(this, -CARTA_L / 2 + 86, 9, this.estado.times[dono].nome, 40, estilo(10, '#ffffff')).setOrigin(0, 0.5));
+    c.add(this.add.text(CARTA_L / 2 - 6, -8, String(j.forca), estilo(20, corNome, { fontFamily: FONTE_FORTE })).setOrigin(1, 0.5));
     if (this.vagaSelecionada != null && dono < 0) {
       const vaga = FORMACOES[this.timeDaVez.formacao][this.vagaSelecionada];
-      c.add(this.add.rectangle(CARTA_L / 2 - 26, 21, 40, 16, corDoFator(fatorPosicao(j.pos, vaga.pos))));
-      c.add(this.add.text(CARTA_L / 2 - 26, 21, `${vaga.pos} ${forcaNaVaga(j, vaga.pos)}`, estilo(10, '#1d2b53', { fontFamily: FONTE_FORTE })).setOrigin(0.5));
+      c.add(this.add.rectangle(CARTA_L / 2 - 18, 14, 30, 15, corDoFator(fatorPosicao(j.pos, vaga.pos))));
+      c.add(this.add.text(CARTA_L / 2 - 18, 14, String(forcaNaVaga(j, vaga.pos)), estilo(11, '#1d2b53', { fontFamily: FONTE_FORTE })).setOrigin(0.5));
     }
     if (dono >= 0) {
       c.setAlpha(0.5);

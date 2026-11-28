@@ -3,48 +3,55 @@
 // Cada jogador tem UMA posição de origem. Se ele jogar em outra vaga, a força dele cai.
 // Quanto mais longe a vaga estiver da posição dele, mais cai.
 
-// "c" é um lugar imaginário no campo [largura, profundidade], usado para medir a distância
-// entre posições. Profundidade 0 é o nosso gol, 4.2 é o ataque.
 export const POSICOES = {
-  GOL: { nome: 'Goleiro', grupo: 'GOL', c: [2, 0] },
-  ZAG: { nome: 'Zagueiro', grupo: 'DEF', c: [2, 1] },
-  LE: { nome: 'Lateral esquerdo', grupo: 'DEF', c: [0.5, 1.3] },
-  LD: { nome: 'Lateral direito', grupo: 'DEF', c: [3.5, 1.3] },
-  VOL: { nome: 'Volante', grupo: 'MEI', c: [2, 2] },
-  MC: { nome: 'Meio-campo', grupo: 'MEI', c: [2, 2.6] },
-  MEI: { nome: 'Meia', grupo: 'MEI', c: [2, 3.2] },
-  PE: { nome: 'Ponta esquerda', grupo: 'ATA', c: [0.8, 3.8] },
-  PD: { nome: 'Ponta direita', grupo: 'ATA', c: [3.2, 3.8] },
-  ATA: { nome: 'Atacante', grupo: 'ATA', c: [2, 4.2] },
+  GOL: { nome: 'Goleiro', grupo: 'GOL' },
+  ZAG: { nome: 'Zagueiro', grupo: 'DEF' },
+  LE: { nome: 'Lateral esquerdo', grupo: 'DEF' },
+  LD: { nome: 'Lateral direito', grupo: 'DEF' },
+  VOL: { nome: 'Volante', grupo: 'MEI' },
+  MC: { nome: 'Meio-campo', grupo: 'MEI' },
+  MEI: { nome: 'Meia', grupo: 'MEI' },
+  PE: { nome: 'Ponta esquerda', grupo: 'ATA' },
+  PD: { nome: 'Ponta direita', grupo: 'ATA' },
+  ATA: { nome: 'Atacante', grupo: 'ATA' },
 };
 
 export const GRUPOS = [
   { id: 'GOL', nome: 'Goleiros', cor: 0xff8f00 },
   { id: 'DEF', nome: 'Defesa', cor: 0x00897b },
-  { id: 'MEI', nome: 'Meio-campo', cor: 0x7e57c2 },
+  { id: 'MEI', nome: 'Meio-campo', cor: 0x1e63c8 },
   { id: 'ATA', nome: 'Ataque', cor: 0xd81b60 },
 ];
 
 export const COR_GRUPO = Object.fromEntries(GRUPOS.map((g) => [g.id, g.cor]));
-export const corDaPosicao = (pos) => COR_GRUPO[POSICOES[pos].grupo];
 
-// Lados trocados (lateral esquerdo jogando na direita, por exemplo) perdem pouco.
-const LADO_TROCADO = { 'LE-LD': 0.85, 'LD-LE': 0.85, 'PE-PD': 0.88, 'PD-PE': 0.88 };
+// Cor de cada posição. No meio-campo, tons de azul: escuro = volante, médio = meio-campo, claro = meia.
+const COR_POSICAO = { VOL: 0x1a237e, MC: 0x1e63c8, MEI: 0x29a9e0 };
+export const corDaPosicao = (pos) => COR_POSICAO[pos] ?? COR_GRUPO[POSICOES[pos].grupo];
 
-// Quanto da força o jogador mantém jogando na vaga "para" (1 = 100%).
+// Quanto da força o jogador mantém em cada vaga (1 = 100%).
+// Linha = posição de origem do jogador; coluna = vaga onde ele vai jogar.
+// Posições parecidas perdem pouco (um meio-campista vira volante com facilidade);
+// posições bem diferentes perdem muito (um centroavante na lateral, um zagueiro no ataque).
+const ORDEM = ['ZAG', 'LD', 'LE', 'VOL', 'MC', 'MEI', 'PD', 'PE', 'ATA'];
+const TABELA = {
+  //     ZAG   LD    LE    VOL   MC    MEI   PD    PE    ATA
+  ZAG: [1.0, 0.85, 0.85, 0.88, 0.75, 0.62, 0.6, 0.6, 0.55],
+  LD: [0.85, 1.0, 0.88, 0.8, 0.78, 0.7, 0.85, 0.78, 0.62],
+  LE: [0.85, 0.88, 1.0, 0.8, 0.78, 0.7, 0.78, 0.85, 0.62],
+  VOL: [0.88, 0.8, 0.8, 1.0, 0.95, 0.86, 0.72, 0.72, 0.65],
+  MC: [0.78, 0.78, 0.78, 0.94, 1.0, 0.95, 0.82, 0.82, 0.75],
+  MEI: [0.65, 0.7, 0.7, 0.85, 0.94, 1.0, 0.88, 0.88, 0.86],
+  PD: [0.55, 0.8, 0.72, 0.68, 0.8, 0.88, 1.0, 0.9, 0.84],
+  PE: [0.55, 0.72, 0.8, 0.68, 0.8, 0.88, 0.9, 1.0, 0.84],
+  ATA: [0.58, 0.6, 0.6, 0.62, 0.72, 0.84, 0.78, 0.78, 1.0],
+};
+
 export function fatorPosicao(de, para) {
   if (de === para) return 1;
   if (para === 'GOL') return 0.2; // jogador de linha no gol: muito ruim!
   if (de === 'GOL') return 0.35; // goleiro na linha: também muito ruim
-  const trocado = LADO_TROCADO[`${de}-${para}`];
-  if (trocado) return trocado;
-  const [x1, y1] = POSICOES[de].c;
-  const [x2, y2] = POSICOES[para].c;
-  const distancia = Math.hypot(x1 - x2, y1 - y2);
-  if (distancia <= 1) return 0.92;
-  if (distancia <= 1.8) return 0.82;
-  if (distancia <= 2.8) return 0.7;
-  return 0.55;
+  return TABELA[de][ORDEM.indexOf(para)];
 }
 
 export function forcaNaVaga(jogador, pos) {

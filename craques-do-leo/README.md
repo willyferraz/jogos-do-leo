@@ -26,6 +26,8 @@ Para pegar a versão nova: pare o jogo, rode `git pull` e depois `npm install` e
 2. **Escalação**: um de cada vez, cada um coloca um craque numa posição do seu campo.
    Dá para **arrastar** a carta até a bolinha, ou **tocar numa bolinha vazia** e depois no craque.
    Ao tocar na bolinha, a lista já mostra os jogadores daquela posição, com foto.
+   A defesa tem abas separadas (LD, ZAG, LE). O meio-campo fica numa aba só, com cores:
+   azul escuro = volante, azul médio = meio-campo, azul claro = meia.
    São 100 craques dos principais times da Europa. Quem pegou primeiro, levou.
    Errou? Use o botão **Desfazer**.
 3. **Reservas automáticos**: cada time recebe 7 reservas (1 goleiro, 2 de defesa, 2 de meio e
@@ -40,7 +42,9 @@ Para pegar a versão nova: pare o jogo, rode `git pull` e depois `npm install` e
 ## O que deixa um time mais forte
 
 - **Posição certa**: cada jogador tem uma nota na posição dele. Fora dela a nota cai
-  (verde = posição certa, amarelo = parecida, laranja e vermelho = longe).
+  (verde = posição certa, amarelo = parecida, laranja e vermelho = longe). Posições
+  parecidas perdem pouco (meio-campista de volante perde 6%); muito diferentes perdem
+  bastante (centroavante na lateral perde 40%). A tabela completa está em `src/dados/posicoes.js`.
 - **Entrosamento**: jogadores da **mesma seleção** jogando perto um do outro ganham **+2**
   cada (até +4). No campo da escalação aparece uma **linha verde** ligando os dois.
 - **Cansaço**: todo mundo cansa durante o jogo e corre menos. Um reserva entra descansado.
