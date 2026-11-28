@@ -2,7 +2,7 @@
 // trocas, táticas, conversas e pênaltis com batedores aleatórios) e confere se nada quebra.
 // Uso: node ferramentas/estresse.js [partidas] [semente]
 import { JOGADORES, JOGADOR_POR_ID } from '../src/dados/jogadores.js';
-import { FORMACOES } from '../src/dados/posicoes.js';
+import { AREA_LIVRE, FORMACOES, esquemaValido, posicaoDaRegiao, vagasDoTime } from '../src/dados/posicoes.js';
 import { Partida, MAX_TROCAS, forcaEfetiva, calcularSetores } from '../src/logica/partida.js';
 import { DisputaPenaltis } from '../src/logica/penaltis.js';
 import { montarParaPartida } from '../src/logica/escalacao.js';
@@ -25,13 +25,27 @@ function problema(tipo, detalhe) {
 }
 const conta = { partidas: 0, disputas: 0, vermelhos: 0, minJogadores: 11, semGoleiro: 0, penaltis: 0, maxGols: 0, trocas: 0, maxDisputa: 0 };
 
+// Esquema livre sorteado (como no "Editar posicionamento"): bolinhas em lugares aleatórios, respeitando os limites.
+function esquemaSorteado() {
+  for (;;) {
+    const vagas = [FORMACOES['4-3-3'][0]];
+    for (let k = 0; k < 10; k++) {
+      const x = AREA_LIVRE.xMin + rng() * (AREA_LIVRE.xMax - AREA_LIVRE.xMin);
+      const y = AREA_LIVRE.yMin + rng() * (AREA_LIVRE.yMax - AREA_LIVRE.yMin);
+      vagas.push({ pos: posicaoDaRegiao(x, y), x, y });
+    }
+    if (esquemaValido(vagas)) return vagas;
+  }
+}
+
 function montarTimes() {
   const usados = new Set();
   const times = [0, 1].map((i) => ({ nome: `T${i}`, cor: 0, formacao: sorteio(FORMS), titulares: [], reservas: [] }));
+  for (const t of times) if (rng() < 0.4) t.vagas = esquemaSorteado(); // 40%: esquema livre
   const maluco = rng() < 0.3; // 30% das vezes, jogadores totalmente fora de posição
   for (let k = 0; k < 11; k++) {
     for (const t of times) {
-      const vaga = FORMACOES[t.formacao][k];
+      const vaga = vagasDoTime(t)[k];
       const pool = JOGADORES.filter((j) => !usados.has(j.id) && (maluco || j.pos === vaga.pos));
       const j = sorteio(pool.length ? pool : JOGADORES.filter((x) => !usados.has(x.id)));
       usados.add(j.id);

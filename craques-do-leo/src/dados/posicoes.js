@@ -88,3 +88,61 @@ export const FORMACOES = {
   '5-3-2': [v('GOL', 0.05, 0.5), v('LE', 0.26, 0.08), v('ZAG', 0.17, 0.28), v('ZAG', 0.15, 0.5), v('ZAG', 0.17, 0.72), v('LD', 0.26, 0.92), v('MC', 0.42, 0.25), v('VOL', 0.36, 0.5), v('MC', 0.42, 0.75), v('ATA', 0.66, 0.38), v('ATA', 0.66, 0.62)],
   '3-5-2': [v('GOL', 0.05, 0.5), v('ZAG', 0.19, 0.27), v('ZAG', 0.17, 0.5), v('ZAG', 0.19, 0.73), v('MC', 0.4, 0.1), v('VOL', 0.33, 0.5), v('MC', 0.44, 0.32), v('MC', 0.44, 0.68), v('MC', 0.4, 0.9), v('ATA', 0.66, 0.38), v('ATA', 0.66, 0.62)],
 };
+
+// ---------- Esquema livre ("Editar posicionamento") ----------
+// Antes de escolher os craques, dá para arrastar as bolinhas pelo campo.
+// O lugar da bolinha decide a posição: cada região do campo é uma posição.
+// x = profundidade, y = lado (mesmo sistema das formações). O goleiro não se move.
+export const LIMITES = { GOL: 1, LE: 1, LD: 1, ZAG: 4, VOL: 3, MC: 4, MEI: 3, PE: 1, PD: 1, ATA: 3 };
+export const AREA_LIVRE = { xMin: 0.12, xMax: 0.74, yMin: 0.05, yMax: 0.95 };
+const LADO = 0.25; // até aqui (ou a partir de 1 - LADO) é a beirada do campo
+export const REGIOES = [
+  // pelo meio, de trás para a frente
+  { pos: 'ZAG', x: [0.1, 0.27], y: [LADO, 1 - LADO] },
+  { pos: 'VOL', x: [0.27, 0.39], y: [LADO, 1 - LADO] },
+  { pos: 'MC', x: [0.39, 0.5], y: [LADO, 1 - LADO] },
+  { pos: 'MEI', x: [0.5, 0.62], y: [LADO, 1 - LADO] },
+  { pos: 'ATA', x: [0.62, 0.76], y: [LADO, 1 - LADO] },
+  // pela esquerda
+  { pos: 'LE', x: [0.1, 0.34], y: [0, LADO] },
+  { pos: 'MC', x: [0.34, 0.44], y: [0, LADO] },
+  { pos: 'PE', x: [0.44, 0.76], y: [0, LADO] },
+  // pela direita
+  { pos: 'LD', x: [0.1, 0.34], y: [1 - LADO, 1] },
+  { pos: 'MC', x: [0.34, 0.44], y: [1 - LADO, 1] },
+  { pos: 'PD', x: [0.44, 0.76], y: [1 - LADO, 1] },
+];
+
+export function posicaoDaRegiao(x, y) {
+  if (x < 0.1) return 'GOL';
+  const r = REGIOES.find((r) => x >= r.x[0] && x < r.x[1] && y >= r.y[0] && y < r.y[1]);
+  return r ? r.pos : y < LADO ? 'PE' : y >= 1 - LADO ? 'PD' : 'ATA';
+}
+
+export function contarPosicoes(vagas) {
+  const n = {};
+  for (const v of vagas) n[v.pos] = (n[v.pos] ?? 0) + 1;
+  return n;
+}
+
+// Esquema válido: 11 vagas, 1 goleiro e nenhuma posição acima do limite.
+export function esquemaValido(vagas) {
+  if (vagas.length !== 11) return false;
+  const n = contarPosicoes(vagas);
+  return n.GOL === 1 && Object.entries(n).every(([p, k]) => k <= (LIMITES[p] ?? 0));
+}
+
+// Nome do esquema. Se as posições são as mesmas de uma formação pronta, usa o nome dela;
+// senão conta defesa - volantes e meio-campos - meias - atacantes e pontas (ex.: "3-2-3-2").
+const assinatura = (vagas) => vagas.map((v) => v.pos).sort().join(',');
+export function nomeDoEsquema(vagas) {
+  const igual = Object.keys(FORMACOES).find((f) => assinatura(FORMACOES[f]) === assinatura(vagas));
+  if (igual) return igual;
+  const n = contarPosicoes(vagas);
+  const k = (...ps) => ps.reduce((t, p) => t + (n[p] ?? 0), 0);
+  const meio = [k('VOL', 'MC'), k('MEI')].filter((x) => x > 0);
+  return [k('ZAG', 'LE', 'LD'), ...meio, k('ATA', 'PE', 'PD')].join('-');
+}
+
+// Vagas do time: o esquema livre, se ele montou um; senão, a formação escolhida.
+export const vagasDoTime = (time) => time.vagas ?? FORMACOES[time.formacao];

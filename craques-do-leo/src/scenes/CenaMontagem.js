@@ -5,11 +5,11 @@
 // 3) quando os 22 titulares estão no lugar, os reservas são escolhidos automaticamente.
 import Phaser from 'phaser';
 import { JOGADORES, JOGADOR_POR_ID } from '../dados/jogadores.js';
-import { FORMACOES, POSICOES, corDaPosicao, fatorDoJogador, forcaNaVaga } from '../dados/posicoes.js';
+import { FORMACOES, LIMITES, POSICOES, REGIOES, AREA_LIVRE, contarPosicoes, corDaPosicao, esquemaValido, nomeDoEsquema, posicaoDaRegiao, vagasDoTime, fatorDoJogador, forcaNaVaga } from '../dados/posicoes.js';
 import { BONUS_ENTROSAMENTO, calcularEntrosamento } from '../dados/rivalidades.js';
 import { historicoJuntos, nomeTemporada } from '../dados/carreiras.js';
 import { nomePais } from '../dados/paises.js';
-import { calcularSetores } from '../logica/partida.js';
+import { calcularSetores, perfilDoEsquema } from '../logica/partida.js';
 import { escolherReservas, mediaDosSetores } from '../logica/reservas.js';
 import { COR_ENTROSAMENTO, FONTE_FORTE, corTextoSobre, TEMA, botao, caixa, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, linhaEntrosamento, telaHD, textoNome, textoQueCabe } from '../ui.js';
 
@@ -34,6 +34,7 @@ const LISTA_X = 12;
 const LISTA_Y = 128;
 const CAMPO = { x: 500, y: 52, w: 404, h: 628 };
 const MINI = { x: 1000, y: 62, w: 196, h: 304 };
+const contarIgual = (a, b) => a.map((v) => v.pos).sort().join() === b.map((v) => v.pos).sort().join();
 
 export default class CenaMontagem extends Phaser.Scene {
   constructor() {
@@ -51,6 +52,7 @@ export default class CenaMontagem extends Phaser.Scene {
     this.historico = [];
     this.verTime = null; // com os times prontos: qual aparece no campo grande
     this.dicaEntrosamento = null;
+    this.editor = null;
 
     this.camadaFundo = this.add.container(0, 0);
     this.camadaCampos = this.add.container(0, 0);
@@ -58,9 +60,10 @@ export default class CenaMontagem extends Phaser.Scene {
     this.camadaTopo = this.add.container(0, 0).setDepth(50);
 
     this.input.dragDistanceThreshold = 8;
-    this.input.on('dragstart', (ponteiro, carta) => this.comecarArrastar(ponteiro, carta));
-    this.input.on('drag', (ponteiro) => this.fantasma?.setPosition(ponteiro.worldX, ponteiro.worldY));
-    this.input.on('dragend', (ponteiro, carta) => this.soltar(ponteiro, carta));
+    // Arrastos: cartas de craques na montagem, ou bolinhas no "Editar posicionamento".
+    this.input.on('dragstart', (ponteiro, obj) => (obj.vagaEditor != null ? this.editorPegar(obj) : this.comecarArrastar(ponteiro, obj)));
+    this.input.on('drag', (ponteiro, obj) => (obj.vagaEditor != null ? this.editorMover(ponteiro, obj) : this.fantasma?.setPosition(ponteiro.worldX, ponteiro.worldY)));
+    this.input.on('dragend', (ponteiro, obj) => (obj.vagaEditor != null ? this.editorSoltar(ponteiro, obj) : this.soltar(ponteiro, obj)));
 
     if (this.estado.times.every((t) => t.formacao)) this.faseJogadores();
     else this.faseEsquema();
@@ -83,6 +86,7 @@ export default class CenaMontagem extends Phaser.Scene {
       fundo.on('pointerout', () => fundo.mudar({ borda: 0xffffff, bordaAlfa: 0.1, larguraBorda: 2 }));
       fundo.on('pointerdown', () => {
         t.formacao = f;
+        t.vagas = null;
         if (this.estado.times.every((tt) => tt.formacao)) this.faseJogadores();
         else this.faseEsquema();
       });
@@ -94,7 +98,185 @@ export default class CenaMontagem extends Phaser.Scene {
         const p = this.naTela(c, v);
         this.camadaTopo.add(this.add.circle(p.x, p.y, 8, t.cor).setStrokeStyle(2, 0xffffff));
       }
+      // Lápis: abre o "Editar posicionamento" começando desta formação.
+      this.camadaTopo.add(botao(this, x - 76, y + 96, 'Mudar', () => this.faseEditar(ti, FORMACOES[f], f), { icone: 'lapis', largura: 120, altura: 40, tamanho: 16, cor: 0xdfe6f5 }));
     });
+  }
+
+  // ---------- fase 1b: editar posicionamento (esquema livre) ----------
+  // Arrastando as bolinhas pelo campo. A região onde a bolinha fica decide a posição.
+  // Só antes de escolher os craques: durante o jogo o esquema não muda.
+
+  faseEditar(ti, vagasIniciais, nomeBase = null) {
+    this.limparTudo();
+    const t = this.estado.times[ti];
+    const copia = (vs) => vs.map((v) => ({ ...v }));
+    this.editor = { ti, inicial: copia(vagasIniciais), vagas: copia(vagasIniciais), nomeBase, arrastando: null };
+    this.camadaFundo.add(this.add.text(640, 34, `${t.nome}, arraste as bolinhas`, estiloForte(34, corHex(t.cor))).setOrigin(0.5));
+    this.camadaFundo.add(this.add.text(640, 74, 'A cor do lugar no campo é a posição do jogador.', estilo(18, TEMA.textoSuave)).setOrigin(0.5));
+    this.camadaFundo.add([
+      botao(this, 1120, 662, 'Pronto', () => this.editorConfirmar(), { icone: 'ok', largura: 200, altura: 56, tamanho: 24, cor: 0x69f0ae, corTexto: '#0b1026' }),
+      botao(this, 1120, 596, 'Do começo', () => this.faseEditar(ti, this.editor.inicial, nomeBase), { icone: 'revanche', largura: 200, altura: 44, tamanho: 17, cor: 0xdfe6f5 }),
+      botao(this, 1120, 540, 'Voltar', () => this.editorSair(), { icone: 'voltar', largura: 200, altura: 44, tamanho: 17, cor: 0xdfe6f5 }),
+    ]);
+    this.editorDesenhar();
+  }
+
+  get campoEditor() {
+    return { x: 440, y: 104, w: 400, h: 600 };
+  }
+
+  // Ponto da tela -> lugar no campo (o contrário de naTela), dentro da área permitida.
+  editorParaCampo(px, py) {
+    const c = this.campoEditor;
+    const y = ((px - c.x) / c.w - 0.1) / 0.8;
+    const x = ((c.y + c.h - py) / c.h - 0.06) / 1.22;
+    return { x: Phaser.Math.Clamp(x, AREA_LIVRE.xMin, AREA_LIVRE.xMax), y: Phaser.Math.Clamp(y, AREA_LIVRE.yMin, AREA_LIVRE.yMax) };
+  }
+
+  // Cabe mais um jogador nesta posição? (sem contar a bolinha que está sendo movida)
+  editorCabe(pos, i) {
+    const n = this.editor.vagas.filter((v, k) => k !== i && v.pos === pos).length;
+    return n < (LIMITES[pos] ?? 0);
+  }
+
+  editorDesenhar() {
+    this.camadaCampos.removeAll(true);
+    const ed = this.editor;
+    const t = this.estado.times[ed.ti];
+    const c = this.campoEditor;
+    this.desenharGramado(this.camadaCampos, c, t.cor, 5);
+    // Regiões coloridas: cada uma é uma posição.
+    const g = this.add.graphics();
+    const telaX = (y) => (y <= 0 ? c.x : y >= 1 ? c.x + c.w : c.x + (0.1 + y * 0.8) * c.w);
+    const telaY = (x) => Math.max(c.y, c.y + c.h - (0.06 + x * 1.22) * c.h);
+    for (const r of REGIOES) {
+      const x1 = telaX(r.y[0]);
+      const x2 = telaX(r.y[1]);
+      const y1 = telaY(r.x[1]);
+      const y2 = telaY(r.x[0]);
+      const cor = corDaPosicao(r.pos);
+      g.fillStyle(cor, 0.32).fillRect(x1, y1, x2 - x1, y2 - y1);
+      g.lineStyle(2, 0xffffff, 0.35).strokeRect(x1, y1, x2 - x1, y2 - y1);
+      this.camadaCampos.add(this.add.text(x1 + 6, y1 + 4, r.pos, estiloForte(15, '#ffffff', { stroke: '#0b1026', strokeThickness: 3 })).setAlpha(0.8));
+    }
+    this.camadaCampos.addAt(g, 2);
+
+    // Bolinhas
+    ed.vagas.forEach((v, i) => {
+      const p = this.naTela(c, v);
+      const b = this.add.container(p.x, p.y);
+      b.add(this.add.circle(0, 3, 25, 0x000000, 0.3));
+      b.circulo = this.add.circle(0, 0, 24, corDaPosicao(v.pos)).setStrokeStyle(3, 0xffffff);
+      b.rotulo = this.add.text(0, 0, v.pos, estiloForte(16, '#ffffff', { stroke: '#0b1026', strokeThickness: 3 })).setOrigin(0.5);
+      b.add([b.circulo, b.rotulo]);
+      if (v.pos !== 'GOL') {
+        b.vagaEditor = i;
+        b.setSize(56, 56).setInteractive({ useHandCursor: true, draggable: true });
+      }
+      this.camadaCampos.add(b);
+    });
+
+    // Painel da esquerda: quantos de cada posição (bolinhas cheias) e o limite (bolinhas vazias).
+    this.camadaCampos.add(caixa(this, 210, 400, 380, 600, { cor: TEMA.painel, raio: 20, borda: 0xffffff, bordaAlfa: 0.08 }));
+    this.camadaCampos.add(this.add.text(210, 128, 'Posições', estiloForte(24)).setOrigin(0.5));
+    const n = contarPosicoes(ed.vagas);
+    ['GOL', 'LE', 'ZAG', 'LD', 'VOL', 'MC', 'MEI', 'PE', 'ATA', 'PD'].forEach((pos, k) => {
+      const y = 176 + k * 50;
+      const cor = corDaPosicao(pos);
+      this.camadaCampos.add(etiqueta(this, 66, y, pos, cor, { largura: 58, altura: 32, tamanho: 16, corTexto: '#ffffff' }));
+      for (let q = 0; q < LIMITES[pos]; q++) {
+        const cheio = q < (n[pos] ?? 0);
+        this.camadaCampos.add(this.add.circle(122 + q * 36, y, 13, cheio ? cor : 0xffffff, cheio ? 1 : 0.08).setStrokeStyle(2, 0xffffff, cheio ? 0.9 : 0.35));
+      }
+      this.camadaCampos.add(this.add.text(370, y, POSICOES[pos].nome, estilo(12, TEMA.textoSuave)).setOrigin(1, 0.5));
+    });
+
+    // Painel da direita: nome do esquema e o jeito do time (defesa, meio, ataque).
+    const perfil = perfilDoEsquema(ed.vagas);
+    this.camadaCampos.add(caixa(this, 1070, 270, 340, 330, { cor: TEMA.painel, raio: 20, borda: 0xffffff, bordaAlfa: 0.08 }));
+    this.camadaCampos.add(this.add.text(1070, 136, this.editorNome(), estiloForte(40, corHex(t.cor))).setOrigin(0.5));
+    this.camadaCampos.add(this.add.text(1070, 180, 'Jeito do time', estiloForte(18, TEMA.textoSuave)).setOrigin(0.5));
+    const gb = this.add.graphics();
+    [
+      ['Defesa', 'def'],
+      ['Meio', 'meio'],
+      ['Ataque', 'ata'],
+    ].forEach(([rotulo, chave], k) => {
+      const y = 226 + k * 62;
+      const larg = 280;
+      const x0 = 930;
+      this.camadaCampos.add(this.add.text(x0, y - 16, rotulo, estiloForte(16)).setOrigin(0, 0.5));
+      // A marca do meio é um time "normal" (4-3-3). Mais para a direita: mais forte nessa parte do jogo.
+      const v = Phaser.Math.Clamp(perfil[chave] / 2, 0, 1);
+      const cor = perfil[chave] >= 1.12 ? 0x69f0ae : perfil[chave] <= 0.88 ? 0xff7043 : 0xffd54f;
+      gb.fillStyle(0xffffff, 0.1).fillRoundedRect(x0, y, larg, 16, 8);
+      gb.fillStyle(cor, 1).fillRoundedRect(x0, y, Math.max(16, larg * v), 16, 8);
+      gb.lineStyle(3, 0xffffff, 0.9).lineBetween(x0 + larg / 2, y - 5, x0 + larg / 2, y + 21);
+    });
+    this.camadaCampos.add(gb);
+    this.camadaCampos.add(this.add.text(1070, 410, 'A risca branca é um time equilibrado.', estilo(13, TEMA.textoSuave)).setOrigin(0.5));
+  }
+
+  editorNome() {
+    const ed = this.editor;
+    const nome = nomeDoEsquema(ed.vagas);
+    // Mesmas posições da formação de onde começou: mantém o nome dela (ex.: 4-1-4-1).
+    if (ed.nomeBase && contarIgual(FORMACOES[ed.nomeBase], ed.vagas)) return ed.nomeBase;
+    return nome;
+  }
+
+  editorPegar(b) {
+    this.editor.arrastando = b.vagaEditor;
+    b.setDepth(100);
+    b.setScale(1.15);
+    this.camadaCampos.bringToTop(b);
+  }
+
+  editorMover(ponteiro, b) {
+    const i = b.vagaEditor;
+    const c = this.campoEditor;
+    const lugar = this.editorParaCampo(ponteiro.worldX, ponteiro.worldY);
+    const p = this.naTela(c, lugar);
+    b.setPosition(p.x, p.y);
+    const pos = posicaoDaRegiao(lugar.x, lugar.y);
+    const pode = this.editorCabe(pos, i);
+    b.circulo.setFillStyle(pode ? corDaPosicao(pos) : 0x555555).setStrokeStyle(pode ? 3 : 5, pode ? 0xffffff : 0xff5252);
+    b.rotulo.setText(pode ? pos : '✖');
+  }
+
+  editorSoltar(ponteiro, b) {
+    const ed = this.editor;
+    const i = b.vagaEditor;
+    ed.arrastando = null;
+    const c = this.campoEditor;
+    const lugar = this.editorParaCampo(ponteiro.worldX, ponteiro.worldY);
+    const pos = posicaoDaRegiao(lugar.x, lugar.y);
+    const p = this.naTela(c, lugar);
+    // Não pode ficar em cima de outra bolinha.
+    const encostada = ed.vagas.some((v, k) => {
+      if (k === i) return false;
+      const q = this.naTela(c, v);
+      return Phaser.Math.Distance.Between(p.x, p.y, q.x, q.y) < 46;
+    });
+    if (this.editorCabe(pos, i) && !encostada) ed.vagas[i] = { pos, x: lugar.x, y: lugar.y };
+    this.editorDesenhar();
+  }
+
+  editorConfirmar() {
+    const ed = this.editor;
+    if (!esquemaValido(ed.vagas)) return;
+    const t = this.estado.times[ed.ti];
+    t.vagas = ed.vagas.map((v) => ({ ...v }));
+    t.formacao = this.editorNome();
+    t.titulares = Array(11).fill(null);
+    this.editorSair();
+  }
+
+  editorSair() {
+    this.editor = null;
+    if (this.estado.times.every((tt) => tt.formacao)) this.faseJogadores();
+    else this.faseEsquema();
   }
 
   // ---------- fase 2: escolha dos jogadores ----------
@@ -112,6 +294,15 @@ export default class CenaMontagem extends Phaser.Scene {
     });
     this.botaoDesfazer = botao(this, 1180, 670, 'Desfazer', () => this.desfazer(), { largura: 150, altura: 44, tamanho: 18, cor: 0xdfe6f5, icone: 'voltar' });
     this.camadaFundo.add(this.botaoDesfazer);
+    // Antes do primeiro craque do time da vez, ainda dá para mexer no posicionamento.
+    this.botaoPosicionamento = botao(this, 990, 670, 'Posicionamento', () => this.faseEditar(this.vez, vagasDoTime(this.timeDaVez), this.timeDaVez.vagas ? null : this.timeDaVez.formacao), {
+      icone: 'lapis',
+      largura: 170,
+      altura: 44,
+      tamanho: 15,
+      cor: 0xdfe6f5,
+    });
+    this.camadaFundo.add(this.botaoPosicionamento);
     this.atualizar();
   }
 
@@ -156,7 +347,7 @@ export default class CenaMontagem extends Phaser.Scene {
       return;
     }
     this.vagaSelecionada = this.vagaSelecionada === i ? null : i;
-    if (this.vagaSelecionada != null) this.aba = abaDaPosicao(FORMACOES[this.timeDaVez.formacao][i].pos);
+    if (this.vagaSelecionada != null) this.aba = abaDaPosicao(vagasDoTime(this.timeDaVez)[i].pos);
     this.atualizar();
   }
 
@@ -185,7 +376,7 @@ export default class CenaMontagem extends Phaser.Scene {
     fantasma?.destroy();
     carta.setAlpha(1);
     let melhor = null;
-    FORMACOES[this.timeDaVez.formacao].forEach((vaga, i) => {
+    vagasDoTime(this.timeDaVez).forEach((vaga, i) => {
       if (this.timeDaVez.titulares[i] != null) return;
       const p = this.naTela(CAMPO, vaga);
       const d = Phaser.Math.Distance.Between(p.x, p.y, ponteiro.worldX, ponteiro.worldY);
@@ -211,7 +402,7 @@ export default class CenaMontagem extends Phaser.Scene {
   // Se o time da vez já preencheu as vagas da aba aberta, pula para uma aba que ainda tem vaga.
   ajustarAba() {
     const t = this.timeDaVez;
-    const vagas = FORMACOES[t.formacao];
+    const vagas = vagasDoTime(t);
     const livres = vagas.filter((v, i) => t.titulares[i] == null).map((v) => abaDaPosicao(v.pos));
     if (!livres.length || livres.includes(this.aba)) return;
     const ordem = ABAS.map((a) => a.id);
@@ -236,7 +427,7 @@ export default class CenaMontagem extends Phaser.Scene {
     this.historico.push({ ti: this.vez, i, tirado: id });
     this.vagaParaTirar = null;
     this.vagaSelecionada = i;
-    this.aba = abaDaPosicao(FORMACOES[t.formacao][i].pos);
+    this.aba = abaDaPosicao(vagasDoTime(t)[i].pos);
     this.atualizar();
   }
 
@@ -280,6 +471,7 @@ export default class CenaMontagem extends Phaser.Scene {
       );
     }
     this.botaoDesfazer.setAtivo(this.historico.length > 0);
+    this.botaoPosicionamento.setVisible(!this.completo() && this.timeDaVez.titulares.every((id) => id == null));
     this.abas.forEach((aba, i) => aba.setAlpha(ABAS[i].id === this.aba ? 1 : 0.45));
     this.desenharCartas();
     this.desenharCampos();
@@ -323,7 +515,7 @@ export default class CenaMontagem extends Phaser.Scene {
     if (dono >= 0) c.add(textoQueCabe(this, -CARTA_L / 2 + 90, 16, this.estado.times[dono].nome, 40, estilo(10, '#ffffff')).setOrigin(0, 0.5));
     c.add(this.add.text(CARTA_L / 2 - 6, -12, String(j.forca), estilo(22, corNome, { fontFamily: FONTE_FORTE })).setOrigin(1, 0.5));
     if (this.vagaSelecionada != null && dono < 0) {
-      const vaga = FORMACOES[this.timeDaVez.formacao][this.vagaSelecionada];
+      const vaga = vagasDoTime(this.timeDaVez)[this.vagaSelecionada];
       c.add(etiqueta(this, CARTA_L / 2 - 20, 16, String(forcaNaVaga(j, vaga.pos)), corDoFator(fatorDoJogador(j, vaga.pos)), { tamanho: 11 }));
     }
     if (dono >= 0) {
@@ -359,7 +551,7 @@ export default class CenaMontagem extends Phaser.Scene {
     const t = this.estado.times[iCampo];
     const outro = this.estado.times[1 - iCampo];
     const pronto = this.completo();
-    const vagas = FORMACOES[t.formacao];
+    const vagas = vagasDoTime(t);
     const campo = vagas.map((vaga, i) => ({ jogador: JOGADOR_POR_ID[t.titulares[i]], vaga }));
     const { bonus, pares } = calcularEntrosamento(campo);
 
@@ -398,7 +590,7 @@ export default class CenaMontagem extends Phaser.Scene {
     // Campo pequeno do adversário
     this.camadaCampos.add(this.add.text(MINI.x + MINI.w / 2, 30, pronto ? outro.nome : `Adversário: ${outro.nome}`, estiloForte(18, corHex(outro.cor))).setOrigin(0.5));
     this.desenharGramado(this.camadaCampos, MINI, outro.cor);
-    const vagasOutro = FORMACOES[outro.formacao];
+    const vagasOutro = vagasDoTime(outro);
     const campoOutro = vagasOutro.map((vaga, i) => ({ jogador: JOGADOR_POR_ID[outro.titulares[i]], vaga }));
     const linhasOutro = this.add.graphics();
     const entOutro = calcularEntrosamento(campoOutro);
@@ -408,7 +600,7 @@ export default class CenaMontagem extends Phaser.Scene {
       linhaEntrosamento(linhasOutro, pa.x, pa.y, pb.x, pb.y, motivo, 3);
     }
     this.camadaCampos.add(linhasOutro);
-    FORMACOES[outro.formacao].forEach((vaga, i) => {
+    vagasDoTime(outro).forEach((vaga, i) => {
       const p = this.naTela(MINI, vaga);
       const j = JOGADOR_POR_ID[outro.titulares[i]];
       if (!j) {
@@ -440,7 +632,7 @@ export default class CenaMontagem extends Phaser.Scene {
     this.camadaCampos.add(this.add.text(1098, y0, 'Força dos times', estiloForte(20)).setOrigin(0.5));
     // Calcula a força de cada setor dos dois times.
     const dados = this.estado.times.map((tt) => {
-      const cp = FORMACOES[tt.formacao].map((vaga, i) => ({ jogador: JOGADOR_POR_ID[tt.titulares[i]], vaga }));
+      const cp = vagasDoTime(tt).map((vaga, i) => ({ jogador: JOGADOR_POR_ID[tt.titulares[i]], vaga }));
       const ent = calcularEntrosamento(cp);
       cp.forEach((e, i) => (e.entrosamento = ent.bonus[i]));
       return { tt, s: calcularSetores(cp), n: ent.pares.length };

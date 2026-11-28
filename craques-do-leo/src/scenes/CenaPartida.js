@@ -136,7 +136,11 @@ export default class CenaPartida extends Phaser.Scene {
 
     if (penalti) this.jogadaDePenalti(falta, penalti.time);
     else if (falta) this.jogadaDeFalta(posse.time, falta);
-    else if (posse) this.jogadaNormal(posse.time, chute);
+    else if (chute?.contraAtaque) {
+      // Roubou a bola de um time com pouca gente defendendo e saiu rápido.
+      this.adicionarMensagem(`⚡ Contra-ataque de ${this.partida.times[chute.time].nome}!`);
+      this.jogadaNormal(chute.time, chute);
+    } else if (posse) this.jogadaNormal(posse.time, chute);
 
     for (const ev of eventos) {
       if (ev.tipo === 'fimConversa') this.adicionarMensagem(`A conversa do treinador de ${this.partida.times[ev.time].nome} parou de fazer efeito.`);

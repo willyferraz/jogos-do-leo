@@ -1,8 +1,9 @@
 // Simulador de equilíbrio: joga milhares de partidas entre "técnicos robôs"
 // para conferir se nenhuma estratégia fica imbatível e se jogar bem compensa um time um pouco mais fraco.
 // Uso: node ferramentas/simular.js [partidas por confronto]
+import { pathToFileURL } from 'node:url';
 import { JOGADORES, JOGADOR_POR_ID } from '../src/dados/jogadores.js';
-import { FORMACOES, POSICOES, forcaNaVaga } from '../src/dados/posicoes.js';
+import { FORMACOES, POSICOES, forcaNaVaga, vagasDoTime } from '../src/dados/posicoes.js';
 import { Partida, MAX_TROCAS, calcularSetores, forcaEfetiva } from '../src/logica/partida.js';
 import { montarParaPartida } from '../src/logica/escalacao.js';
 import { escolherReservas } from '../src/logica/reservas.js';
@@ -16,12 +17,14 @@ const sorteio = (arr) => arr[Math.floor(rng() * arr.length)];
 const FORMS = Object.keys(FORMACOES);
 
 // Monta dois times: "nivel" de 0 (melhores) a 1 (piores) escolhe a faixa de jogadores de cada um.
-function montarTimes(nivelA, nivelB) {
+export function montarTimes(nivelA, nivelB, vagasA = null, vagasB = null) {
   const usados = new Set();
   const times = [nivelA, nivelB].map((nivel, i) => ({ nome: `T${i}`, cor: 0, formacao: sorteio(FORMS), titulares: [], reservas: [], nivel }));
+  if (vagasA) times[0].vagas = vagasA;
+  if (vagasB) times[1].vagas = vagasB;
   for (let k = 0; k < 11; k++) {
     for (const t of times) {
-      const vaga = FORMACOES[t.formacao][k];
+      const vaga = vagasDoTime(t)[k];
       const pool = JOGADORES.filter((j) => !usados.has(j.id) && j.pos === vaga.pos).sort((a, b) => b.forca - a.forca);
       const lista = pool.length ? pool : JOGADORES.filter((j) => !usados.has(j.id)).sort((a, b) => forcaNaVaga(b, vaga.pos) - forcaNaVaga(a, vaga.pos));
       const idx = Math.min(lista.length - 1, Math.floor(t.nivel * (lista.length - 1) + rng() * 1.5));
@@ -35,8 +38,8 @@ function montarTimes(nivelA, nivelB) {
   return times;
 }
 
-function forcaMedia(t) {
-  return t.titulares.reduce((s, id, i) => s + forcaNaVaga(JOGADOR_POR_ID[id], FORMACOES[t.formacao][i].pos), 0) / 11;
+export function forcaMedia(t) {
+  return t.titulares.reduce((s, id, i) => s + forcaNaVaga(JOGADOR_POR_ID[id], vagasDoTime(t)[i].pos), 0) / 11;
 }
 
 // ---------- técnicos robôs ----------
@@ -98,7 +101,7 @@ function bobo(p, ti) {
   if (p.minutosJogados === 30 && p.times[ti].trocas === 0) p.substituir(ti, 1 + Math.floor(rng() * 10), 0);
 }
 
-const BOTS = {
+export const BOTS = {
   passivo,
   esperto,
   bobo,
@@ -111,7 +114,7 @@ const BOTS = {
   soIncentivo: conversaSempre('incentivo'),
 };
 
-function jogar(times, botA, botB, semente) {
+export function jogar(times, botA, botB, semente) {
   const p = new Partida(times.map(montarParaPartida), rngSemente(semente));
   while (!p.encerrada) {
     BOTS[botA](p, 0);
@@ -137,8 +140,10 @@ function confronto(botA, botB, nivelA, nivelB) {
   return `${botA.padEnd(15)} x ${botB.padEnd(15)} | dif.força ${(dif / N).toFixed(1).padStart(5)} | V ${pct(v)} E ${pct(e)} D ${pct(d)} | gols ${(gp / N).toFixed(2)} x ${(gc / N).toFixed(2)} | aproveitamento ${Math.round(pontos * 100)}%`;
 }
 
+const principal = import.meta.url === pathToFileURL(process.argv[1]).href;
 const linhas = [];
 const L = (s) => { linhas.push(s); console.log(s); };
+if (principal) {
 L(`=== ${N} partidas por confronto ===`);
 L('-- Times parecidos --');
 for (const b of Object.keys(BOTS)) L(confronto(b, 'passivo', 0.15, 0.15));
@@ -150,3 +155,4 @@ L('-- Passivo com time mais fraco contra passivo (referência) --');
 for (const [na, nb] of [[0.25, 0.15], [0.35, 0.15], [0.45, 0.15], [0.6, 0.1]]) L(confronto('passivo', 'passivo', na, nb));
 L('-- Esperto x esperto --');
 L(confronto('esperto', 'esperto', 0.15, 0.15));
+}

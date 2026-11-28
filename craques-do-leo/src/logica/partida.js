@@ -25,6 +25,20 @@ const peso = (setor, pos) => PESOS[setor][pos] ?? 0;
 // Soma dos pesos num 4-3-3, para a força de cada setor ficar na mesma escala das notas.
 const BASE = Object.fromEntries(Object.keys(PESOS).map((s) => [s, FORMACOES['4-3-3'].reduce((t, v) => t + peso(s, v.pos), 0)]));
 
+// Chance máxima de criar uma jogada de gol num minuto (só chega perto disso contra uma defesa muito desfalcada).
+export const CHANCE_MAXIMA = 0.26;
+
+// Quanto atacar pelo meio ou pelos lados pode ajudar, no máximo (10%), para nenhum desenho ficar imbatível.
+const JEITO_MAXIMO = 1.1;
+// Contra-ataque contra time com pouca gente defendendo (ver chanceContraAtaque).
+const CONTRA_ATAQUE = 0.1;
+const FOLGA_CONTRA_ATAQUE = 1.15;
+
+// Jeito de um esquema (sem olhar os craques): defesa, meio e ataque comparados a um 4-3-3 (1 = igual).
+export function perfilDoEsquema(vagas) {
+  return Object.fromEntries(['def', 'meio', 'ata'].map((s) => [s, vagas.reduce((t, v) => t + peso(s, v.pos), 0) / BASE[s]]));
+}
+
 const limitar = (v, min, max) => Math.max(min, Math.min(max, v));
 
 // Força real de quem está em campo: nota na vaga + entrosamento + moral, diminuída pelo cansaço.
@@ -89,8 +103,8 @@ function confronto(s, tAtaque, tDefesa) {
   let chance = 1;
   // Atacar pelo meio ou pelos lados só ajuda quando o time é mais forte daquele jeito
   // e o adversário é mais fraco ali. O efeito é limitado para nenhuma formação ficar imbatível.
-  const jeitoAtaque = (s.ata.ataMeio / Math.max(1, s.ata.ataLados)) ** 0.25; // > 1: forte pelo meio
-  const jeitoDefesa = (s.def.defMeio / Math.max(1, s.def.defLados)) ** 0.25; // > 1: fecha bem o meio
+  const jeitoAtaque = limitar((s.ata.ataMeio / Math.max(1, s.ata.ataLados)) ** 0.25, 1 / JEITO_MAXIMO, JEITO_MAXIMO); // > 1: forte pelo meio
+  const jeitoDefesa = limitar((s.def.defMeio / Math.max(1, s.def.defLados)) ** 0.25, 1 / JEITO_MAXIMO, JEITO_MAXIMO); // > 1: fecha bem o meio
   if (tAtaque === 'meio') {
     ataque = ataque0 * jeitoAtaque;
     defesa = defesa0 * jeitoDefesa;
@@ -268,12 +282,20 @@ export class Partida {
 
     // Ataque forte contra defesa fraca cria mais chances de gol.
     const c = confronto({ ata: s[ataca], def: s[defende] }, tat[ataca], tat[defende]);
-    const pChance = limitar(0.105 * (c.ataque / c.defesa) ** 2 * c.chance, 0.03, 0.26);
+    const pChance = limitar(0.105 * (c.ataque / c.defesa) ** 2 * c.chance, 0.03, CHANCE_MAXIMA);
     const pFalta = 0.1 * (tat[defende] === 'pressao' ? 1.4 : 1);
     const r = this.rng();
     if (r < pChance) eventos.push(this.chute(ataca, s[defende].gol, false));
     else if (r < pChance + pFalta) eventos.push(...this.falta(defende, ataca, s[defende].gol));
+    else if (r < pChance + pFalta + this.chanceContraAtaque(ataca)) eventos.push({ ...this.chute(defende, s[ataca].gol, false), contraAtaque: true });
     return eventos;
+  }
+
+  // Contra-ataque: um time com poucos jogadores que defendem (esquema muito ofensivo, ou com expulsos)
+  // perde a bola e leva o contra-ataque. Num esquema equilibrado isso quase não acontece.
+  chanceContraAtaque(ti) {
+    const defesa = this.times[ti].campo.reduce((t, e) => t + (e.expulso ? 0 : peso('def', e.vaga.pos)), 0) / BASE.def;
+    return limitar(CONTRA_ATAQUE * (1 / Math.max(defesa, 0.1) - FOLGA_CONTRA_ATAQUE), 0, 0.2);
   }
 
   // Melhor batedor de pênalti em campo (usado quando ninguém escolhe, como no simulador).

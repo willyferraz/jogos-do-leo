@@ -283,3 +283,39 @@ test('pênalti na partida: espera escolher o batedor e bate com quem foi escolhi
   const [auto] = p.passo();
   assert.equal(auto.idx, p.melhorCobrador(1));
 });
+
+// ---------- Editar posicionamento (esquema livre) ----------
+import { LIMITES, esquemaValido, nomeDoEsquema, posicaoDaRegiao, vagasDoTime } from '../src/dados/posicoes.js';
+import { perfilDoEsquema } from '../src/logica/partida.js';
+
+test('formações prontas: cada bolinha está na região da sua posição', () => {
+  for (const [f, vagas] of Object.entries(FORMACOES)) {
+    for (const v of vagas) assert.equal(posicaoDaRegiao(v.x, v.y), v.pos, `${f}: ${v.pos}`);
+    assert.ok(esquemaValido(vagas), f);
+  }
+});
+
+test('esquema livre respeita os limites de cada posição', () => {
+  const base = FORMACOES['4-3-3'];
+  assert.equal(LIMITES.GOL, 1);
+  assert.ok(!esquemaValido(base.map((v, i) => (i === 1 ? { ...v, pos: 'GOL' } : v))), 'dois goleiros');
+  assert.ok(!esquemaValido(base.map((v, i) => (i === 2 ? { ...v, pos: 'LE' } : v))), 'dois laterais esquerdos');
+  assert.ok(!esquemaValido(base.map((v, i) => (i === 8 ? { ...v, pos: 'PD' } : v))), 'duas pontas direitas');
+  assert.ok(esquemaValido(base.map((v, i) => (i === 6 || i === 7 ? { ...v, pos: 'MEI' } : v))), 'dois meias');
+  assert.equal(nomeDoEsquema(FORMACOES['3-5-2']), '3-5-2');
+});
+
+test('esquema livre vai para a partida e muda o jeito do time', () => {
+  const tresMeias = FORMACOES['4-3-3'].map((v, i) => (i >= 6 && i <= 8 ? { pos: 'MEI', x: 0.55, y: 0.3 + (i - 6) * 0.2 } : v));
+  const time = { nome: 'T', cor: 0, formacao: nomeDoEsquema(tresMeias), vagas: tresMeias, titulares: ESCALACOES[0], reservas: [] };
+  assert.equal(vagasDoTime(time), tresMeias);
+  const m = montarParaPartida(time);
+  assert.deepEqual(m.titulares.map((x) => x.vaga.pos), tresMeias.map((v) => v.pos));
+  const p = perfilDoEsquema(tresMeias);
+  assert.ok(p.def < 1 && p.ata > 1, 'mais criação, menos defesa');
+  // Sem ninguém defendendo, o time leva contra-ataques; num 4-3-3 quase não.
+  const semDefesa = [FORMACOES['4-3-3'][0], ...Array.from({ length: 4 }, () => ({ pos: 'MC', x: 0.45, y: 0.5 })), ...Array.from({ length: 3 }, () => ({ pos: 'MEI', x: 0.55, y: 0.5 })), ...Array.from({ length: 3 }, () => ({ pos: 'ATA', x: 0.68, y: 0.5 }))];
+  const pt = new Partida([montarParaPartida({ ...time, vagas: semDefesa }), montarParaPartida({ ...time, vagas: null, formacao: '4-3-3', titulares: ESCALACOES[1] })]);
+  assert.ok(pt.chanceContraAtaque(0) > 0.1);
+  assert.equal(pt.chanceContraAtaque(1), 0);
+});

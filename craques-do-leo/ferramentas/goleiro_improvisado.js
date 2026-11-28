@@ -2,7 +2,7 @@
 // placar médio, goleadas e duração das disputas de pênaltis.
 // Uso: node ferramentas/goleiro_improvisado.js [partidas]
 import { JOGADORES, JOGADOR_POR_ID } from '../src/dados/jogadores.js';
-import { FORMACOES } from '../src/dados/posicoes.js';
+import { FORMACOES, vagasDoTime } from '../src/dados/posicoes.js';
 import { Partida } from '../src/logica/partida.js';
 import { DisputaPenaltis } from '../src/logica/penaltis.js';
 import { montarParaPartida } from '../src/logica/escalacao.js';
@@ -17,7 +17,7 @@ function times(improvisados) {
   const ts = [0, 1].map((i) => ({ nome: `T${i}`, cor: 0, formacao: '4-3-3', titulares: [], reservas: [] }));
   for (let k = 0; k < 11; k++) {
     for (const [ti, t] of ts.entries()) {
-      const vaga = FORMACOES[t.formacao][k];
+      const vaga = vagasDoTime(t)[k];
       const quer = vaga.pos === 'GOL' && improvisados[ti] ? 'ATA' : vaga.pos;
       const pool = JOGADORES.filter((j) => !usados.has(j.id) && j.pos === quer);
       const j = pool[Math.floor(rng() * Math.min(8, pool.length))];

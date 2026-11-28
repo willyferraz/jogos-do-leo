@@ -7,14 +7,14 @@
 // Só se acabarem todos os craques entra um garoto da base (na prática não acontece).
 
 import { JOGADORES } from '../dados/jogadores.js';
-import { FORMACOES, POSICOES, forcaNaVaga } from '../dados/posicoes.js';
+import { POSICOES, forcaNaVaga, vagasDoTime } from '../dados/posicoes.js';
 
 export const COTA_RESERVAS = { GOL: 1, DEF: 2, MEI: 2, ATA: 2 };
 const POSICAO_DA_BASE = { GOL: 'GOL', DEF: 'ZAG', MEI: 'MC', ATA: 'ATA' };
 
 export function mediaDosSetores(time, porId) {
   const somas = {};
-  FORMACOES[time.formacao].forEach((vaga, i) => {
+  vagasDoTime(time).forEach((vaga, i) => {
     const j = porId[time.titulares[i]];
     if (!j) return;
     const g = POSICOES[vaga.pos].grupo;

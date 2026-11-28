@@ -23,6 +23,13 @@ Para pegar a versão nova: pare o jogo, rode `git pull` e depois `npm install` e
    Sempre começa com Léo (azul bem claro) e Papai (amarelo).
 1. **Esquema tático**: cada um escolhe o desenho do time entre 8 opções: 4-3-3, 4-4-2,
    4-2-3-1, 4-1-4-1, 4-3-1-2 (losango), 3-4-3, 5-3-2 e 3-5-2.
+   **Editar posicionamento** (botão "Mudar" no cartão, ou "Posicionamento" antes do primeiro craque):
+   arraste as bolinhas pelo campo. Cada região colorida é uma posição; levar um meio-campo
+   para a beirada de trás vira lateral, por exemplo. Limites: 1 GOL (fixo), 1 LE, 1 LD,
+   até 4 ZAG, 3 VOL, 4 MC, 3 MEI, 3 ATA, 1 PE e 1 PD. As barras "Jeito do time" mostram
+   como fica a defesa, o meio e o ataque. O desenho muda o jogo: mais gente na frente cria mais,
+   mas defende menos, e um time com pouca gente atrás leva contra-ataques.
+   Durante a partida o esquema não muda.
 2. **Escalação**: um de cada vez, cada um coloca um craque numa posição do seu campo.
    Dá para **arrastar** a carta até a bolinha, ou **tocar numa bolinha vazia** e depois no craque.
    Ao tocar na bolinha, a lista já mostra os jogadores daquela posição, com foto.

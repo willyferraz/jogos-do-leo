@@ -1,9 +1,9 @@
 // Converte o time do estado para o formato que a Partida usa.
 import { JOGADOR_POR_ID } from '../dados/jogadores.js';
-import { FORMACOES } from '../dados/posicoes.js';
+import { vagasDoTime } from '../dados/posicoes.js';
 
 export function montarParaPartida(time) {
-  const vagas = FORMACOES[time.formacao];
+  const vagas = vagasDoTime(time);
   return {
     nome: time.nome,
     cor: time.cor,
