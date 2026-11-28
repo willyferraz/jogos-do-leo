@@ -48,7 +48,7 @@ export const CARREIRAS = {
   43: [['RB Leipzig', 2013, 2014], ['Bayern de Munique', 2015, 2025]],
   44: [['Independiente del Valle', 2019, 2020], ['Beerschot', 2021, 2021], ['Brighton', 2021, 2022], ['Chelsea', 2023, 2025]],
   45: [['Argentinos Juniors', 2016, 2019], ['Brighton', 2019, 2022], ['Liverpool', 2023, 2025]],
-  46: [['Athletico Paranaense', 2017, 2019], ['Lyon', 2019, 2021], ['Newcastle', 2021, 2025]],
+  46: [['Athletico Paranaense', 2017, 2019], ['Lyon', 2019, 2021], ['Newcastle', 2021, 2024], ['Arsenal', 2025, 2025]],
   47: [['Real Sociedad', 2019, 2024], ['Arsenal', 2025, 2025]],
   48: [['Bordeaux', 2018, 2019], ['Monaco', 2019, 2021], ['Real Madrid', 2022, 2025]],
   49: [['Ajax', 2018, 2021], ['Bayern de Munique', 2022, 2022], ['Liverpool', 2023, 2025]],

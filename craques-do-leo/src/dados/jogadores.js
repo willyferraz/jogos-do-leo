@@ -63,7 +63,7 @@ export const JOGADORES = [
   { id: 43, nome: 'Joshua Kimmich', curto: 'Kimmich', clube: 'Bayern de Munique', pais: 'GER', pos: 'VOL', forca: 87, temperamento: 'orientacao', foto: true },
   { id: 44, nome: 'Moisés Caicedo', curto: 'Caicedo', clube: 'Chelsea', pais: 'ECU', pos: 'VOL', forca: 86, temperamento: 'bronca', foto: true },
   { id: 45, nome: 'Alexis Mac Allister', curto: 'Mac Allister', clube: 'Liverpool', pais: 'ARG', pos: 'VOL', forca: 86, temperamento: 'incentivo', foto: true },
-  { id: 46, nome: 'Bruno Guimarães', curto: 'Bruno Guimarães', clube: 'Newcastle', pais: 'BRA', pos: 'VOL', forca: 85, temperamento: 'orientacao', foto: true },
+  { id: 46, nome: 'Bruno Guimarães', curto: 'Bruno Guimarães', clube: 'Arsenal', pais: 'BRA', pos: 'VOL', forca: 85, temperamento: 'orientacao', foto: true },
   { id: 47, nome: 'Martín Zubimendi', curto: 'Zubimendi', clube: 'Arsenal', pais: 'ESP', pos: 'VOL', forca: 85, temperamento: 'bronca', foto: true },
   { id: 48, nome: 'Aurélien Tchouaméni', curto: 'Tchouaméni', clube: 'Real Madrid', pais: 'FRA', pos: 'VOL', forca: 85, temperamento: 'incentivo', foto: true },
   { id: 49, nome: 'Ryan Gravenberch', curto: 'Gravenberch', clube: 'Liverpool', pais: 'NED', pos: 'VOL', forca: 85, temperamento: 'orientacao', foto: true },

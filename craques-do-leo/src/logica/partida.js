@@ -400,7 +400,7 @@ export class Partida {
   trocarPosicoes(ti, a, b) {
     const campo = this.times[ti].campo;
     if (campo[a].expulso || campo[b].expulso) return { ok: false, msg: 'Jogador expulso não pode mudar de lugar.' };
-    for (const k of ['jogador', 'energia', 'amarelos', 'moral']) [campo[a][k], campo[b][k]] = [campo[b][k], campo[a][k]];
+    for (const k of ['jogador', 'energia', 'amarelos', 'moral', 'animo']) [campo[a][k], campo[b][k]] = [campo[b][k], campo[a][k]];
     this.atualizarEntrosamento(ti);
     return { ok: true, msg: `${campo[b].jogador.curto} e ${campo[a].jogador.curto} trocaram de lugar.` };
   }
