@@ -147,11 +147,18 @@ export default class CenaPartida extends Phaser.Scene {
     }
     this.posse = ti;
     if (chute) {
+      // Jogada que termina em chute: a bola chega ao atacante perto da área e ele chuta.
       const atirador = fichas[chute.idx];
       atirador.alvoForcado = this.pontoDeChute(ti, false);
-      this.depois(380, () => this.portador !== atirador && this.passar(atirador));
-      this.depois(680, () => this.chutar(chute, atirador));
+      atirador.corrida = true; // corre para a área
+      this.limiteConducao = 0.9;
+      const longe = this.portador && this.paraTime(ti, this.portador.x, this.portador.y).d < 0.55;
+      if (longe && this.portador !== atirador) this.depois(150, () => this.passarParaFrente(ti, atirador));
+      this.depois(longe ? 420 : 250, () => this.portador !== atirador && this.passar(atirador));
+      this.depois(longe ? 780 : 650, () => this.chutar(chute, atirador));
     } else {
+      // Sem chance de gol neste minuto: o time troca passes e não chega na cara do gol.
+      this.limiteConducao = 0.68;
       this.depois(350, () => this.passarParaFrente(ti));
       if (Math.random() < 0.6) this.depois(720, () => this.passarParaFrente(ti));
     }
@@ -197,14 +204,31 @@ export default class CenaPartida extends Phaser.Scene {
     const ti = ev.time;
     const golX = ti === 0 ? CAMPO.x + CAMPO.w + 8 : CAMPO.x - 8;
     const golY = CAMPO.y + CAMPO.h / 2;
-    let alvo = { x: golX, y: golY + Phaser.Math.Between(-28, 28) };
-    if (ev.resultado === 'fora') alvo = { x: golX, y: golY + (Math.random() < 0.5 ? -1 : 1) * Phaser.Math.Between(60, 110) };
+    const canto = Math.random() < 0.5 ? -1 : 1;
+    let alvo = { x: golX, y: golY + canto * Phaser.Math.Between(10, 30) };
+    if (ev.resultado === 'fora') alvo = { x: golX + (ti === 0 ? 14 : -14), y: golY + canto * Phaser.Math.Between(55, 100) };
     const goleiro = this.goleiroDe(1 - ti);
-    if (ev.resultado === 'defesa' && goleiro) alvo = goleiro;
+    if (goleiro) {
+      goleiro.mergulho = true;
+      // O goleiro pula: na direção certa quando defende, para o outro lado quando é gol.
+      const xg = golX + (ti === 0 ? -16 : 16);
+      if (ev.resultado === 'defesa') {
+        alvo = { x: xg, y: golY + canto * Phaser.Math.Between(8, 24) };
+        goleiro.alvoForcado = { x: xg, y: alvo.y };
+      } else if (ev.resultado === 'gol') goleiro.alvoForcado = { x: xg, y: golY - canto * 22 };
+      else goleiro.alvoForcado = { x: xg, y: golY + canto * 14 };
+    }
 
+    // Marca o chute: um estalo no pé do atacante e o rastro da bola.
+    const estalo = this.add.circle(this.bola.x, this.bola.y, 6, 0xffffff, 0.9).setDepth(5);
+    this.tweens.add({ targets: estalo, radius: 22, alpha: 0, duration: 300, onComplete: () => estalo.destroy() });
+    this.rastro = { x: this.bola.x, y: this.bola.y };
     this.portador = null;
-    this.voarBola(alvo, 2.2, () => {
+    this.voarBola(alvo, 2.6, () => {
+      this.rastro = null;
       atirador.alvoForcado = null;
+      atirador.corrida = false;
+      if (goleiro) this.depois(500, () => ((goleiro.alvoForcado = null), (goleiro.mergulho = false)));
       if (ev.resultado === 'gol') {
         this.textoPlacar.setText(`${p.placar[0]}  x  ${p.placar[1]}`);
         this.mostrarAviso('GOOOL!', corHex(p.times[ti].cor), `${ev.jogador.curto} (${p.times[ti].nome})`);
@@ -274,11 +298,11 @@ export default class CenaPartida extends Phaser.Scene {
     this.voarBola(ficha, 1, () => (this.portador = ficha));
   }
 
-  passarParaFrente(ti) {
+  passarParaFrente(ti, exceto) {
     const atual = this.portador;
     if (!atual || atual.ti !== ti || this.posse !== ti) return;
     const vagaAtual = this.vagaDe(atual);
-    const opcoes = this.fichas[ti].filter((f) => f !== atual && f.visible && this.vagaDe(f).pos !== 'GOL' && this.vagaDe(f).x >= vagaAtual.x - 0.08);
+    const opcoes = this.fichas[ti].filter((f) => f !== atual && f !== exceto && f.visible && this.vagaDe(f).pos !== 'GOL' && this.vagaDe(f).x >= vagaAtual.x - 0.08);
     if (!opcoes.length) return;
     const preferidos = PREFERIDOS[this.partida.times[ti].tatica];
     const doJeito = preferidos ? opcoes.filter((f) => preferidos.includes(this.vagaDe(f).pos)) : [];
@@ -327,7 +351,7 @@ export default class CenaPartida extends Phaser.Scene {
         const dx = alvo.x - f.x;
         const dy = alvo.y - f.y;
         const dist = Math.hypot(dx, dy);
-        const vmax = (f === this.portador ? VELOCIDADE_COM_BOLA : VELOCIDADE_JOGADOR) * f.folego * dt;
+        const vmax = (f === this.portador ? VELOCIDADE_COM_BOLA : VELOCIDADE_JOGADOR) * f.folego * dt * (f.alvoForcado && f.mergulho ? 5 : f.alvoForcado && f.corrida ? 1.8 : 1);
         if (dist > 0.5) {
           const passo = Math.min(dist, vmax);
           f.x += (dx / dist) * passo;
@@ -338,6 +362,12 @@ export default class CenaPartida extends Phaser.Scene {
 
     this.desenharEntrosamento();
 
+    if (!this.linhaRastro) this.linhaRastro = this.add.graphics().setDepth(4);
+    this.linhaRastro.clear();
+    if (this.rastro && this.voo) {
+      this.linhaRastro.lineStyle(5, 0xffffff, 0.35).lineBetween(this.rastro.x, this.rastro.y, this.bola.x, this.bola.y);
+      this.linhaRastro.lineStyle(2, 0xffffff, 0.7).lineBetween(this.rastro.x, this.rastro.y, this.bola.x, this.bola.y);
+    }
     if (this.voo) {
       const v = this.voo;
       v.t += (delta * this.velocidade) / v.dur;
@@ -366,7 +396,8 @@ export default class CenaPartida extends Phaser.Scene {
     if (f === this.portador && !this.voo) {
       // Conduz a bola em direção ao gol.
       const atual = this.paraTime(ti, f.x, f.y);
-      return this.naTela(ti, Math.min(atual.d + 0.15, 0.86), atual.l + (0.5 - atual.l) * 0.15);
+      const limite = this.limiteConducao ?? 0.7;
+      return this.naTela(ti, Math.min(Math.max(atual.d, Math.min(atual.d + 0.15, limite)), limite + 0.02), atual.l + (0.5 - atual.l) * 0.15);
     }
 
     let d = vaga.x;
