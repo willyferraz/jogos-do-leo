@@ -1,0 +1,111 @@
+# Craques do Léo ⚽
+
+Um jogo de futebol para duas pessoas no mesmo computador, feito pelo Léo e pelo papai.
+Ganha quem montar o melhor time e der as melhores instruções durante o jogo!
+Feito com [Phaser 3](https://phaser.io/) e [Vite](https://vite.dev/), roda no navegador.
+
+## Como rodar
+
+No terminal do VS Code (a primeira parte do caminho pode mudar no seu computador):
+```
+cd C:\Users\willy\jogos-do-leo\craques-do-leo
+npm install
+npm run dev
+```
+O navegador abre sozinho no jogo. Para parar, aperte `Ctrl + C` no terminal.
+Para pegar a versão nova: pare o jogo, rode `git pull` e depois `npm install` e `npm run dev`.
+
+## Como se joga
+
+0. **Quem vai jogar?**: escreva o nome de cada time (pode ser o Léo, o papai ou um amigo) e
+   escolha a cor entre 32 opções. Se um time pega uma cor, o outro não pode usar nenhuma cor
+   da mesma família (por exemplo, nenhum outro tom de azul). A última escolha fica guardada.
+1. **Esquema tático**: cada um escolhe o desenho do time entre 8 opções: 4-3-3, 4-4-2,
+   4-2-3-1, 4-1-4-1, 4-3-1-2 (losango), 3-4-3, 5-3-2 e 3-5-2.
+2. **Escalação**: um de cada vez, cada um coloca um craque numa posição do seu campo.
+   Dá para **arrastar** a carta até a bolinha, ou **tocar numa bolinha vazia** e depois no craque.
+   Ao tocar na bolinha, a lista já mostra os jogadores daquela posição, com foto.
+   São 100 craques dos principais times da Europa. Quem pegou primeiro, levou.
+   Errou? Use o botão **Desfazer**.
+3. **Reservas automáticos**: cada time recebe 7 reservas (1 goleiro, 2 de defesa, 2 de meio e
+   2 de ataque), sempre com nota **menor que a média dos titulares** daquele setor.
+4. **Partida**: simulada minuto a minuto, com passes, chutes, defesas, faltas, cartões,
+   pênaltis, intervalo e acréscimos.
+5. **Instruções**: durante o jogo, cada time pode mudar a instrução a qualquer momento
+   (veja abaixo).
+6. **Substituições**: aperte **ESPAÇO** para pausar. Clique num jogador do campo e depois
+   num reserva para trocar. Até 5 trocas por time. No intervalo a tela de trocas abre sozinha.
+
+## O que deixa um time mais forte
+
+- **Posição certa**: cada jogador tem uma nota na posição dele. Fora dela a nota cai
+  (verde = posição certa, amarelo = parecida, laranja e vermelho = longe).
+- **Entrosamento**: jogadores da **mesma seleção** jogando perto um do outro ganham **+2**
+  cada (até +4). No campo da escalação aparece uma **linha verde** ligando os dois.
+- **Cansaço**: todo mundo cansa durante o jogo e corre menos. Um reserva entra descansado.
+- **Rivalidades**: quando um jogador faz gol, os rivais dele no outro time reagem.
+  Goleiros e defensores ficam **abalados** (-5) e meias e atacantes ficam **motivados** (+4)
+  até o fim do jogo. São rivais: jogadores de clássicos (Real Madrid x Barcelona,
+  Manchester City x Manchester United, Bayern x Dortmund...), de seleções rivais
+  (Brasil x Argentina, Espanha x Portugal...) e duelos famosos (Messi x Cristiano Ronaldo).
+
+## Instruções durante o jogo
+
+| Instrução | O que faz | Bom contra | Cuidado |
+| --- | --- | --- | --- |
+| Normal | Joga do jeito de sempre | | |
+| Pelo meio | Ataca com meias e centroavante contra os zagueiros | zagueiros fracos | retranca fecha o meio |
+| Pelas laterais | Ataca com pontas e laterais contra os laterais | laterais fracos e retranca | |
+| Pressionar | Rouba a bola lá na frente (mais posse) | times que tocam a bola | cansa muito, faz mais faltas e quem passa da pressão acha espaço |
+| Tudo ao ataque | Muito mais chances de gol | quando precisa virar o jogo | o adversário também chega muito e o time cansa |
+| Retranca | Todo mundo defende | segurar uma vitória | ataca pouco e perde para quem ataca pelas laterais |
+
+## Onde fica cada coisa
+
+```
+craques-do-leo/
+├── index.html                  a página que mostra o jogo
+├── src/
+│   ├── config.js               nomes e cores dos times
+│   ├── main.js                 configuração do jogo (tamanho da tela, cenas)
+│   ├── dados/
+│   │   ├── jogadores.js        os 100 craques (nome, clube, seleção, posição, nota, foto)
+│   │   ├── posicoes.js         posições, formações e quanto a nota cai fora da posição
+│   │   ├── rivalidades.js      rivais e entrosamento
+│   │   └── taticas.js          as instruções do jogo
+│   ├── logica/
+│   │   ├── partida.js          o "motor" que simula a partida
+│   │   ├── reservas.js         a regra dos reservas automáticos
+│   │   └── escalacao.js        prepara o time para a partida
+│   └── scenes/                 as telas do jogo
+├── tests/                      testes automáticos do motor (npm test)
+├── CREDITOS_FOTOS.md           autores e licenças das fotos
+└── public/assets/
+    ├── jogadores/              fotos dos craques (<id>.png)
+    ├── imagens/                desenhos do Léo, escudos, uniformes
+    └── sons/                   sons e músicas
+```
+
+## Mudanças fáceis para fazer com o Léo
+
+- **Nomes e cores que aparecem primeiro**: em `src/config.js` (lá também estão as 32 cores e as famílias).
+- **Notas e jogadores**: em `src/dados/jogadores.js`. Para adicionar um craque, copie uma
+  linha, use um `id` novo (101, 102...) e, se tiver foto, salve como
+  `public/assets/jogadores/101.png` (quadrada, de preferência 128 x 128) e marque `foto: true`.
+- **Rivalidades**: em `src/dados/rivalidades.js`.
+- **Velocidade da partida**: em `src/scenes/CenaPartida.js`, mude `MS_POR_MINUTO`.
+- **Número de trocas**: em `src/logica/partida.js`, mude `MAX_TROCAS`.
+
+## Fotos
+
+As fotos vêm do [Wikimedia Commons](https://commons.wikimedia.org), com licenças livres
+(Creative Commons ou domínio público). Os autores e as licenças estão em
+[CREDITOS_FOTOS.md](CREDITOS_FOTOS.md). Elas foram recortadas e diminuídas para o jogo.
+
+## Testes
+
+```
+npm test
+```
+Roda milhares de partidas de mentira para conferir o motor: se o jogo termina, se times
+iguais ficam equilibrados, se as instruções funcionam e se os reservas seguem a regra.

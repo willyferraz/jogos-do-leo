@@ -1,0 +1,302 @@
+// O "motor" da partida: decide minuto a minuto o que acontece no jogo.
+// Não desenha nada na tela, só faz as contas. A cena CenaPartida mostra o resultado.
+
+import { FORMACOES, forcaNaVaga } from '../dados/posicoes.js';
+import { ABALO, LIMITE_MORAL, MOTIVACAO, calcularEntrosamento, motivoRivalidade, reacaoAoGol } from '../dados/rivalidades.js';
+
+export const MAX_TROCAS = 5;
+
+// Quanto cada posição ajuda em cada parte do jogo.
+const PESOS = {
+  def: { ZAG: 1, LE: 0.7, LD: 0.7, VOL: 0.5, MC: 0.2, MEI: 0.1, PE: 0.1, PD: 0.1 },
+  meio: { ZAG: 0.1, LE: 0.3, LD: 0.3, VOL: 0.8, MC: 1, MEI: 0.8, PE: 0.3, PD: 0.3, ATA: 0.2 },
+  ata: { LE: 0.2, LD: 0.2, VOL: 0.1, MC: 0.3, MEI: 0.6, PE: 1, PD: 1, ATA: 1 },
+  // Ataque e defesa pelo meio e pelos lados (usados pelas táticas).
+  ataMeio: { LE: 0.05, LD: 0.05, VOL: 0.1, MC: 0.4, MEI: 0.8, PE: 0.35, PD: 0.35, ATA: 1 },
+  ataLados: { LE: 0.7, LD: 0.7, MC: 0.2, MEI: 0.3, PE: 1, PD: 1, ATA: 0.35 },
+  defMeio: { ZAG: 1, LE: 0.25, LD: 0.25, VOL: 0.8, MC: 0.3, MEI: 0.1 },
+  defLados: { ZAG: 0.35, LE: 1, LD: 1, VOL: 0.2, MC: 0.2, PE: 0.35, PD: 0.35 },
+};
+const peso = (setor, pos) => PESOS[setor][pos] ?? 0;
+
+// Soma dos pesos num 4-3-3, para a força de cada setor ficar na mesma escala das notas.
+const BASE = Object.fromEntries(Object.keys(PESOS).map((s) => [s, FORMACOES['4-3-3'].reduce((t, v) => t + peso(s, v.pos), 0)]));
+
+const limitar = (v, min, max) => Math.max(min, Math.min(max, v));
+
+// Força real de quem está em campo: nota na vaga + entrosamento + moral, diminuída pelo cansaço.
+export function forcaEfetiva(e) {
+  if (!e || !e.jogador || e.expulso) return 0;
+  const energia = e.energia ?? 100;
+  const base = forcaNaVaga(e.jogador, e.vaga.pos) + (e.entrosamento ?? 0) + (e.moral ?? 0);
+  return base * (0.72 + (0.28 * energia) / 100);
+}
+
+// Força do time em cada parte do campo.
+export function calcularSetores(campo) {
+  const soma = Object.fromEntries(Object.keys(PESOS).map((s) => [s, 0]));
+  let gol = 20; // sem goleiro, fica quase impossível defender
+  for (const e of campo) {
+    if (!e || !e.jogador || e.expulso) continue;
+    const f = forcaEfetiva(e);
+    if (e.vaga.pos === 'GOL') {
+      gol = f;
+      continue;
+    }
+    for (const s of Object.keys(PESOS)) soma[s] += peso(s, e.vaga.pos) * f;
+  }
+  const r = { gol };
+  for (const s of Object.keys(PESOS)) r[s] = soma[s] / BASE[s];
+  return r;
+}
+
+function sortearComPeso(itens, pesoDe, rng) {
+  const pesos = itens.map(pesoDe);
+  const total = pesos.reduce((a, b) => a + b, 0);
+  if (total <= 0) return itens[Math.floor(rng() * itens.length)];
+  let r = rng() * total;
+  for (let i = 0; i < itens.length; i++) {
+    r -= pesos[i];
+    if (r <= 0) return itens[i];
+  }
+  return itens[itens.length - 1];
+}
+
+// Efeito das táticas. "ataque" e "defesa" são a força que o time leva para a jogada.
+// "chance" multiplica a chance de criar uma jogada de gol.
+function confronto(s, tAtaque, tDefesa) {
+  let ataque = s.ata.ata;
+  let defesa = s.def.def;
+  let chance = 1;
+  if (tAtaque === 'meio') {
+    ataque = s.ata.ataMeio * 1.04;
+    defesa = s.def.defMeio;
+    if (tDefesa === 'retranca') chance *= 0.8; // o meio fica entupido de defensores
+  } else if (tAtaque === 'laterais') {
+    ataque = s.ata.ataLados * 1.04;
+    defesa = s.def.defLados;
+    if (tDefesa === 'retranca') chance *= 1.15; // a retranca fecha o meio e deixa os lados
+  } else if (tAtaque === 'tudo') {
+    ataque *= 1.1;
+    chance *= 1.3;
+  } else if (tAtaque === 'retranca') {
+    chance *= 0.55;
+  }
+  if (tDefesa === 'retranca' && tAtaque !== 'laterais') defesa *= 1.15;
+  if (tDefesa === 'tudo') {
+    defesa *= 0.85; // contra-ataque com o campo aberto
+    chance *= 1.3;
+  }
+  if (tDefesa === 'pressao') chance *= 1.15; // quem passa da pressão encontra espaço
+  return { ataque, defesa, chance };
+}
+
+const GASTO_TATICA = { normal: 1, meio: 1, laterais: 1.05, pressao: 1.5, tudo: 1.3, retranca: 0.9 };
+const MEIO_TATICA = { normal: 1, meio: 1.02, laterais: 1, pressao: 1.1, tudo: 1.03, retranca: 0.93 };
+
+export class Partida {
+  // times: [{ nome, cor, titulares: [{ jogador, vaga }] (11), reservas: [jogador] }]
+  constructor(times, rng = Math.random) {
+    this.rng = rng;
+    this.times = times.map((t) => ({
+      nome: t.nome,
+      cor: t.cor,
+      campo: t.titulares.map((x) => ({ jogador: x.jogador, vaga: x.vaga, energia: 100, amarelos: 0, expulso: false, moral: 0, entrosamento: 0 })),
+      banco: t.reservas.map((j) => ({ jogador: j, energia: 100 })),
+      trocas: 0,
+      sairam: [],
+      tatica: 'normal',
+      pares: [],
+    }));
+    this.times.forEach((_, ti) => this.atualizarEntrosamento(ti));
+    this.placar = [0, 0];
+    this.gols = [];
+    this.tempo = 1;
+    this.minuto = 0;
+    this.acrescimo = [1 + this.inteiro(3), 2 + this.inteiro(4)];
+    this.posse = null;
+    this.encerrada = false;
+    this.estatisticas = { posse: [0, 0], chutes: [0, 0], noGol: [0, 0] };
+  }
+
+  inteiro(n) {
+    return Math.floor(this.rng() * n);
+  }
+
+  get rotuloMinuto() {
+    if (this.tempo === 1 && this.minuto > 45) return `45+${this.minuto - 45}'`;
+    if (this.tempo === 2 && this.minuto > 90) return `90+${this.minuto - 90}'`;
+    return `${this.minuto}'`;
+  }
+
+  // Posse de bola em porcentagem, ex.: [55, 45].
+  get posseEmPorcento() {
+    const [a, b] = this.estatisticas.posse;
+    if (a + b === 0) return [50, 50];
+    const pa = Math.round((100 * a) / (a + b));
+    return [pa, 100 - pa];
+  }
+
+  emCampo(ti) {
+    return this.times[ti].campo.map((e, idx) => ({ e, idx })).filter(({ e }) => !e.expulso);
+  }
+
+  goleiro(ti) {
+    return this.times[ti].campo.find((e) => e.vaga.pos === 'GOL' && !e.expulso) ?? null;
+  }
+
+  mudarTatica(ti, tatica) {
+    this.times[ti].tatica = tatica;
+  }
+
+  atualizarEntrosamento(ti) {
+    const t = this.times[ti];
+    const { bonus, pares } = calcularEntrosamento(t.campo);
+    t.campo.forEach((e, i) => (e.entrosamento = bonus[i]));
+    t.pares = pares;
+  }
+
+  // Avança um minuto e devolve a lista do que aconteceu.
+  passo() {
+    if (this.encerrada) return [];
+    if (this.tempo === 1 && this.minuto >= 45 + this.acrescimo[0]) {
+      this.tempo = 2;
+      this.minuto = 45;
+      this.descansar();
+      return [{ tipo: 'intervalo' }];
+    }
+    if (this.tempo === 2 && this.minuto >= 90 + this.acrescimo[1]) {
+      this.encerrada = true;
+      return [{ tipo: 'fim' }];
+    }
+
+    this.minuto++;
+    const eventos = [];
+    if ((this.tempo === 1 && this.minuto === 45) || (this.tempo === 2 && this.minuto === 90)) {
+      eventos.push({ tipo: 'acrescimo', minutos: this.acrescimo[this.tempo - 1] });
+    }
+    this.cansar();
+
+    const s = [calcularSetores(this.times[0].campo), calcularSetores(this.times[1].campo)];
+    const tat = [this.times[0].tatica, this.times[1].tatica];
+    // Quem tem o meio-campo mais forte fica mais com a bola.
+    const m = [0, 1].map((ti) => s[ti].meio * MEIO_TATICA[tat[ti]]);
+    const pA = limitar(m[0] ** 3 / (m[0] ** 3 + m[1] ** 3), 0.3, 0.7);
+    const ataca = this.rng() < pA ? 0 : 1;
+    const defende = 1 - ataca;
+    this.posse = ataca;
+    this.estatisticas.posse[ataca]++;
+    eventos.push({ tipo: 'posse', time: ataca });
+
+    // Ataque forte contra defesa fraca cria mais chances de gol.
+    const c = confronto({ ata: s[ataca], def: s[defende] }, tat[ataca], tat[defende]);
+    const pChance = limitar(0.105 * (c.ataque / c.defesa) ** 2 * c.chance, 0.03, 0.26);
+    const pFalta = 0.1 * (tat[defende] === 'pressao' ? 1.4 : 1);
+    const r = this.rng();
+    if (r < pChance) eventos.push(this.chute(ataca, s[defende].gol, false));
+    else if (r < pChance + pFalta) eventos.push(...this.falta(defende, ataca, s[defende].gol));
+    return eventos;
+  }
+
+  chute(ti, forcaGoleiro, penalti) {
+    const candidatos = this.emCampo(ti).filter(({ e }) => e.vaga.pos !== 'GOL');
+    const pesoChute = ({ e }) => (peso('ata', e.vaga.pos) + 0.05) * forcaEfetiva(e);
+    const escolhido = penalti
+      ? candidatos.reduce((melhor, c) => (pesoChute(c) > pesoChute(melhor) ? c : melhor))
+      : sortearComPeso(candidatos, pesoChute, this.rng);
+    const { e, idx } = escolhido;
+    const f = forcaEfetiva(e);
+    const pGol = penalti ? limitar(0.75 * Math.sqrt(f / forcaGoleiro), 0.6, 0.92) : limitar(0.28 * (f / forcaGoleiro) ** 1.5, 0.1, 0.5);
+    const x = this.rng();
+    const resultado = x < pGol ? 'gol' : x < pGol + (1 - pGol) * 0.55 ? 'defesa' : 'fora';
+    this.estatisticas.chutes[ti]++;
+    if (resultado !== 'fora') this.estatisticas.noGol[ti]++;
+    const ev = { tipo: 'chute', time: ti, idx, jogador: e.jogador, resultado, penalti, goleiro: this.goleiro(1 - ti)?.jogador ?? null, reacoes: [] };
+    if (resultado === 'gol') {
+      this.placar[ti]++;
+      this.gols.push({ time: ti, jogador: e.jogador, minuto: this.rotuloMinuto, penalti });
+      ev.reacoes = this.reagirAoGol(e.jogador, 1 - ti);
+    }
+    return ev;
+  }
+
+  // Rivais do autor do gol, no time que sofreu, ficam abalados ou motivados.
+  reagirAoGol(autor, timeQueSofreu) {
+    const reacoes = [];
+    for (const r of this.times[timeQueSofreu].campo) {
+      if (r.expulso) continue;
+      const motivo = motivoRivalidade(autor, r.jogador);
+      if (!motivo) continue;
+      const tipo = reacaoAoGol(r.jogador);
+      const antes = r.moral;
+      r.moral = limitar(r.moral + (tipo === 'abalado' ? ABALO : MOTIVACAO), -LIMITE_MORAL, LIMITE_MORAL);
+      if (r.moral !== antes) reacoes.push({ jogador: r.jogador, tipo, motivo, autor });
+    }
+    return reacoes;
+  }
+
+  falta(ti, adversario, forcaGoleiro) {
+    const candidatos = this.emCampo(ti).filter(({ e }) => e.vaga.pos !== 'GOL');
+    const { e, idx } = sortearComPeso(candidatos, ({ e }) => peso('def', e.vaga.pos) + 0.2, this.rng);
+    const ev = { tipo: 'falta', time: ti, idx, jogador: e.jogador, cartao: null };
+    const c = this.rng();
+    if (c < 0.008) {
+      ev.cartao = 'vermelho';
+    } else if (c < 0.24) {
+      e.amarelos++;
+      ev.cartao = e.amarelos >= 2 ? 'vermelho' : 'amarelo';
+      ev.segundoAmarelo = e.amarelos >= 2;
+    }
+    if (ev.cartao === 'vermelho') {
+      e.expulso = true;
+      this.atualizarEntrosamento(ti);
+    }
+    const eventos = [ev];
+    if (this.rng() < 0.04) {
+      eventos.push({ tipo: 'penalti', time: adversario });
+      eventos.push(this.chute(adversario, forcaGoleiro, true));
+    }
+    return eventos;
+  }
+
+  cansar() {
+    for (const t of this.times) {
+      const fator = GASTO_TATICA[t.tatica];
+      for (const e of t.campo) {
+        if (e.expulso) continue;
+        const gasto = e.vaga.pos === 'GOL' ? 0.12 : (0.5 + this.rng() * 0.3) * fator;
+        e.energia = Math.max(0, e.energia - gasto);
+      }
+    }
+  }
+
+  descansar() {
+    for (const t of this.times) for (const e of t.campo) e.energia = Math.min(100, e.energia + 8);
+  }
+
+  // Coloca um reserva no lugar de um jogador em campo.
+  substituir(ti, idxCampo, idxBanco) {
+    const t = this.times[ti];
+    if (this.encerrada) return { ok: false, msg: 'O jogo já acabou.' };
+    if (t.trocas >= MAX_TROCAS) return { ok: false, msg: `${t.nome} já fez as ${MAX_TROCAS} trocas.` };
+    const e = t.campo[idxCampo];
+    if (!e || e.expulso) return { ok: false, msg: 'Jogador expulso não pode ser substituído.' };
+    const b = t.banco[idxBanco];
+    if (!b) return { ok: false, msg: 'Escolha um reserva.' };
+    t.sairam.push(e.jogador);
+    t.campo[idxCampo] = { jogador: b.jogador, vaga: e.vaga, energia: b.energia, amarelos: 0, expulso: false, moral: 0, entrosamento: 0 };
+    t.banco.splice(idxBanco, 1);
+    t.trocas++;
+    this.atualizarEntrosamento(ti);
+    return { ok: true, msg: `Saiu ${e.jogador.curto}, entrou ${b.jogador.curto}.` };
+  }
+
+  // Troca dois jogadores de lugar dentro do campo (não conta como substituição).
+  trocarPosicoes(ti, a, b) {
+    const campo = this.times[ti].campo;
+    if (campo[a].expulso || campo[b].expulso) return { ok: false, msg: 'Jogador expulso não pode mudar de lugar.' };
+    for (const k of ['jogador', 'energia', 'amarelos', 'moral']) [campo[a][k], campo[b][k]] = [campo[b][k], campo[a][k]];
+    this.atualizarEntrosamento(ti);
+    return { ok: true, msg: `${campo[b].jogador.curto} e ${campo[a].jogador.curto} trocaram de lugar.` };
+  }
+}

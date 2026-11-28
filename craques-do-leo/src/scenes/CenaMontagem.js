@@ -1,0 +1,372 @@
+// Montagem dos times, tudo numa tela só:
+// 1) cada um escolhe o esquema tático;
+// 2) um de cada vez, escolhe um craque para uma posição do seu campo
+//    (arrastando a carta até a bolinha, ou tocando na bolinha e depois na carta);
+// 3) quando os 22 titulares estão no lugar, os reservas são escolhidos automaticamente.
+import Phaser from 'phaser';
+import { JOGADORES, JOGADOR_POR_ID } from '../dados/jogadores.js';
+import { FORMACOES, POSICOES, corDaPosicao, fatorPosicao, forcaNaVaga } from '../dados/posicoes.js';
+import { calcularEntrosamento } from '../dados/rivalidades.js';
+import { calcularSetores } from '../logica/partida.js';
+import { escolherReservas, mediaDosSetores } from '../logica/reservas.js';
+import { AZUL_ESCURO, FONTE_FORTE, botao, corDoFator, corHex, estilo, estiloForte, fotoJogador, textoQueCabe } from '../ui.js';
+
+const ABAS = ['GOL', 'LD', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PD', 'PE', 'ATA'];
+const CARTA_L = 226;
+const CARTA_A = 62;
+const LISTA_X = 12;
+const LISTA_Y = 128;
+const CAMPO = { x: 500, y: 52, w: 404, h: 628 };
+const MINI = { x: 1000, y: 62, w: 196, h: 304 };
+
+export default class CenaMontagem extends Phaser.Scene {
+  constructor() {
+    super('CenaMontagem');
+  }
+
+  create({ estado }) {
+    this.estado = estado;
+    this.vez = 0;
+    this.aba = 'GOL';
+    this.selecionado = null; // id do craque escolhido
+    this.vagaSelecionada = null; // índice da vaga escolhida no campo
+    this.historico = [];
+
+    this.camadaFundo = this.add.container(0, 0);
+    this.camadaCampos = this.add.container(0, 0);
+    this.camadaCartas = this.add.container(0, 0);
+    this.camadaTopo = this.add.container(0, 0).setDepth(50);
+
+    this.input.dragDistanceThreshold = 8;
+    this.input.on('dragstart', (ponteiro, carta) => this.comecarArrastar(ponteiro, carta));
+    this.input.on('drag', (ponteiro) => this.fantasma?.setPosition(ponteiro.x, ponteiro.y));
+    this.input.on('dragend', (ponteiro, carta) => this.soltar(ponteiro, carta));
+
+    if (this.estado.times.every((t) => t.formacao)) this.faseJogadores();
+    else this.faseEsquema();
+  }
+
+  // ---------- fase 1: esquema tático ----------
+
+  faseEsquema() {
+    this.limparTudo();
+    const ti = this.estado.times.findIndex((t) => !t.formacao);
+    const t = this.estado.times[ti];
+    this.camadaTopo.add(this.add.text(640, 50, `${t.nome}, escolha o seu esquema tático`, estiloForte(40, corHex(t.cor))).setOrigin(0.5));
+    this.camadaTopo.add(this.add.text(640, 100, 'É o desenho do time em campo. Depois vocês escolhem os craques para cada posição.', estilo(22, '#ffe082')).setOrigin(0.5));
+    Object.keys(FORMACOES).forEach((f, i) => {
+      const x = 170 + (i % 4) * 313;
+      const y = 175 + Math.floor(i / 4) * 272 + 125;
+      const fundo = this.add.rectangle(x, y, 290, 260, 0x0d1b3e).setStrokeStyle(4, 0xffffff).setInteractive({ useHandCursor: true });
+      fundo.on('pointerover', () => fundo.setStrokeStyle(6, 0xffeb3b));
+      fundo.on('pointerout', () => fundo.setStrokeStyle(4, 0xffffff));
+      fundo.on('pointerdown', () => {
+        t.formacao = f;
+        if (this.estado.times.every((tt) => tt.formacao)) this.faseJogadores();
+        else this.faseEsquema();
+      });
+      this.camadaTopo.add(fundo);
+      this.camadaTopo.add(this.add.text(x - 130, y - 12, f, estiloForte(28)).setOrigin(0, 0.5));
+      const c = { x: x + 5, y: y - 117, w: 150, h: 234 };
+      this.desenharGramado(this.camadaTopo, c, 0xffffff);
+      for (const v of FORMACOES[f]) {
+        const p = this.naTela(c, v);
+        this.camadaTopo.add(this.add.circle(p.x, p.y, 8, t.cor).setStrokeStyle(2, 0xffffff));
+      }
+    });
+  }
+
+  // ---------- fase 2: escolha dos jogadores ----------
+
+  faseJogadores() {
+    this.limparTudo();
+    this.titulo = this.add.text(LISTA_X, 8, '', estiloForte(30));
+    this.dica = this.add.text(LISTA_X, 48, '', estilo(15, '#ffe082', { wordWrap: { width: 470 } }));
+    this.camadaFundo.add([this.titulo, this.dica]);
+    this.abas = ABAS.map((pos, i) => {
+      const b = botao(this, LISTA_X + 22 + i * 47, 106, pos, () => this.mudarAba(pos), { largura: 44, altura: 30, cor: corDaPosicao(pos), corTexto: '#ffffff', tamanho: 12 });
+      this.camadaFundo.add(b);
+      return b;
+    });
+    this.botaoDesfazer = botao(this, 1180, 670, 'Desfazer', () => this.desfazer(), { largura: 150, altura: 44, tamanho: 18, cor: 0xcfd8dc });
+    this.camadaFundo.add(this.botaoDesfazer);
+    this.atualizar();
+  }
+
+  limparTudo() {
+    [this.camadaFundo, this.camadaCampos, this.camadaCartas, this.camadaTopo].forEach((c) => c.removeAll(true));
+  }
+
+  get timeDaVez() {
+    return this.estado.times[this.vez];
+  }
+
+  mudarAba(pos) {
+    this.aba = pos;
+    this.desenharCartas();
+  }
+
+  donoDe(id) {
+    return this.estado.times.findIndex((t) => t.titulares.includes(id));
+  }
+
+  completo() {
+    return this.estado.times.every((t) => t.titulares.every((id) => id != null));
+  }
+
+  // Campo em pé: o gol do time fica embaixo e o ataque em cima.
+  naTela(c, vaga) {
+    return { x: c.x + (0.1 + vaga.y * 0.8) * c.w, y: c.y + c.h - (0.06 + vaga.x * 1.22) * c.h };
+  }
+
+  // ---------- cliques e arrastos ----------
+
+  clicarVaga(i) {
+    if (this.completo() || this.timeDaVez.titulares[i] != null) return;
+    if (this.selecionado != null) {
+      this.colocar(i, this.selecionado);
+      return;
+    }
+    this.vagaSelecionada = this.vagaSelecionada === i ? null : i;
+    if (this.vagaSelecionada != null) this.aba = FORMACOES[this.timeDaVez.formacao][i].pos;
+    this.atualizar();
+  }
+
+  clicarCarta(id) {
+    if (this.vagaSelecionada != null) {
+      this.colocar(this.vagaSelecionada, id);
+      return;
+    }
+    this.selecionado = this.selecionado === id ? null : id;
+    this.atualizar();
+  }
+
+  comecarArrastar(ponteiro, carta) {
+    this.arrastou = true;
+    this.selecionado = carta.idJogador;
+    this.vagaSelecionada = null;
+    carta.setAlpha(0.5);
+    this.fantasma = fotoJogador(this, ponteiro.x, ponteiro.y, JOGADOR_POR_ID[carta.idJogador], 28, 0xffeb3b, 4).setDepth(200);
+    this.desenharCampos();
+  }
+
+  soltar(ponteiro, carta) {
+    const fantasma = this.fantasma;
+    this.fantasma = null;
+    fantasma?.destroy();
+    carta.setAlpha(1);
+    let melhor = null;
+    FORMACOES[this.timeDaVez.formacao].forEach((vaga, i) => {
+      if (this.timeDaVez.titulares[i] != null) return;
+      const p = this.naTela(CAMPO, vaga);
+      const d = Phaser.Math.Distance.Between(p.x, p.y, ponteiro.x, ponteiro.y);
+      if (d < 60 && (!melhor || d < melhor.d)) melhor = { i, d };
+    });
+    if (melhor) this.colocar(melhor.i, carta.idJogador);
+    else this.desenharCampos();
+  }
+
+  colocar(i, id) {
+    const times = this.estado.times;
+    times[this.vez].titulares[i] = id;
+    this.historico.push({ ti: this.vez, i });
+    this.selecionado = null;
+    this.vagaSelecionada = null;
+    const outro = 1 - this.vez;
+    if (times[outro].titulares.some((x) => x == null)) this.vez = outro;
+    this.atualizar();
+  }
+
+  desfazer() {
+    const ultimo = this.historico.pop();
+    if (!ultimo) return;
+    this.estado.times[ultimo.ti].titulares[ultimo.i] = null;
+    this.estado.times.forEach((t) => (t.reservas = []));
+    this.vez = ultimo.ti;
+    this.selecionado = null;
+    this.vagaSelecionada = null;
+    this.atualizar();
+  }
+
+  // ---------- desenho ----------
+
+  atualizar() {
+    if (this.completo()) {
+      this.titulo.setText('Titulares escolhidos!').setColor('#ffffff');
+      this.dica.setText('');
+    } else {
+      this.titulo.setText(`Vez de ${this.timeDaVez.nome}`).setColor(corHex(this.timeDaVez.cor));
+      this.dica.setText(
+        this.vagaSelecionada != null
+          ? 'Agora toque no craque que vai jogar nessa posição.'
+          : 'Arraste um craque até uma bolinha do campo, ou toque numa bolinha vazia.',
+      );
+    }
+    this.botaoDesfazer.setAtivo(this.historico.length > 0);
+    this.abas.forEach((aba, i) => aba.setAlpha(ABAS[i] === this.aba ? 1 : 0.45));
+    this.desenharCartas();
+    this.desenharCampos();
+    this.camadaTopo.removeAll(true);
+    if (this.completo()) this.mostrarReservas();
+  }
+
+  desenharCartas() {
+    this.camadaCartas.removeAll(true);
+    this.abas?.forEach((aba, i) => aba.setAlpha(ABAS[i] === this.aba ? 1 : 0.45));
+    const lista = JOGADORES.filter((j) => j.pos === this.aba).sort((a, b) => b.forca - a.forca);
+    lista.forEach((j, k) => {
+      const x = LISTA_X + (k % 2) * (CARTA_L + 8) + CARTA_L / 2;
+      const y = LISTA_Y + Math.floor(k / 2) * (CARTA_A + 5) + CARTA_A / 2;
+      this.camadaCartas.add(this.criarCarta(x, y, j));
+    });
+  }
+
+  criarCarta(x, y, j) {
+    const c = this.add.container(x, y);
+    c.idJogador = j.id;
+    const dono = this.donoDe(j.id);
+    const marcada = this.selecionado === j.id;
+    const fundo = this.add.rectangle(0, 0, CARTA_L, CARTA_A, dono >= 0 ? 0x37474f : 0xffffff).setStrokeStyle(marcada ? 4 : 2, marcada ? 0xffeb3b : AZUL_ESCURO);
+    c.add(fundo);
+    c.add(fotoJogador(this, -CARTA_L / 2 + 32, 0, j, 25, dono >= 0 ? this.estado.times[dono].cor : corDaPosicao(j.pos), 3));
+    const corNome = dono >= 0 ? '#ffffff' : '#1d2b53';
+    c.add(textoQueCabe(this, -CARTA_L / 2 + 64, -18, j.curto, 120, estilo(16, corNome, { fontFamily: FONTE_FORTE })));
+    c.add(textoQueCabe(this, -CARTA_L / 2 + 64, 6, dono >= 0 ? `time ${this.estado.times[dono].nome}` : j.clube, 120, estilo(12, dono >= 0 ? '#ffffff' : '#546e7a')));
+    c.add(this.add.text(CARTA_L / 2 - 10, -2, String(j.forca), estilo(24, corNome, { fontFamily: FONTE_FORTE })).setOrigin(1, 0.5));
+    if (this.vagaSelecionada != null && dono < 0) {
+      const vaga = FORMACOES[this.timeDaVez.formacao][this.vagaSelecionada];
+      c.add(this.add.rectangle(CARTA_L / 2 - 26, 21, 40, 16, corDoFator(fatorPosicao(j.pos, vaga.pos))));
+      c.add(this.add.text(CARTA_L / 2 - 26, 21, `${vaga.pos} ${forcaNaVaga(j, vaga.pos)}`, estilo(10, '#1d2b53', { fontFamily: FONTE_FORTE })).setOrigin(0.5));
+    }
+    if (dono >= 0) {
+      c.setAlpha(0.5);
+    } else if (!this.completo()) {
+      c.setSize(CARTA_L, CARTA_A).setInteractive({ useHandCursor: true, draggable: true });
+      c.on('pointerdown', () => (this.arrastou = false));
+      c.on('pointerup', () => !this.arrastou && this.clicarCarta(j.id));
+    }
+    return c;
+  }
+
+  desenharGramado(camada, c, corBorda, larguraBorda = 2) {
+    const g = this.add.graphics();
+    const faixas = 8;
+    for (let i = 0; i < faixas; i++) {
+      g.fillStyle(i % 2 ? 0x43a047 : 0x4caf50).fillRect(c.x, c.y + (c.h / faixas) * i, c.w, c.h / faixas);
+    }
+    g.lineStyle(2, 0xffffff, 0.75);
+    g.strokeRect(c.x, c.y, c.w, c.h);
+    g.lineBetween(c.x, c.y + c.h / 2, c.x + c.w, c.y + c.h / 2);
+    g.strokeCircle(c.x + c.w / 2, c.y + c.h / 2, c.w * 0.13);
+    g.strokeRect(c.x + c.w * 0.2, c.y, c.w * 0.6, c.h * 0.16);
+    g.strokeRect(c.x + c.w * 0.2, c.y + c.h * 0.84, c.w * 0.6, c.h * 0.16);
+    g.lineStyle(larguraBorda, corBorda).strokeRect(c.x - 1, c.y - 1, c.w + 2, c.h + 2);
+    camada.add(g);
+  }
+
+  desenharCampos() {
+    this.camadaCampos.removeAll(true);
+    const t = this.timeDaVez;
+    const outro = this.estado.times[1 - this.vez];
+    const vagas = FORMACOES[t.formacao];
+    const campo = vagas.map((vaga, i) => ({ jogador: JOGADOR_POR_ID[t.titulares[i]], vaga }));
+    const { bonus, pares } = calcularEntrosamento(campo);
+
+    // Campo grande do time da vez
+    const preenchidos = t.titulares.filter((x) => x != null).length;
+    this.camadaCampos.add(this.add.text(CAMPO.x + CAMPO.w / 2, 26, `${t.nome}  ·  ${t.formacao}  ·  ${preenchidos}/11`, estiloForte(24, corHex(t.cor))).setOrigin(0.5));
+    this.desenharGramado(this.camadaCampos, CAMPO, this.completo() ? 0x546e7a : t.cor, 5);
+    const linhas = this.add.graphics();
+    linhas.lineStyle(6, 0x76ff03, 0.8);
+    for (const [a, b] of pares) {
+      const pa = this.naTela(CAMPO, vagas[a]);
+      const pb = this.naTela(CAMPO, vagas[b]);
+      linhas.lineBetween(pa.x, pa.y, pb.x, pb.y);
+    }
+    this.camadaCampos.add(linhas);
+    const previa = this.selecionado != null ? JOGADOR_POR_ID[this.selecionado] : null;
+    vagas.forEach((vaga, i) => this.desenharVaga(i, vaga, campo[i].jogador, bonus[i], previa));
+
+    // Campo pequeno do adversário
+    this.camadaCampos.add(this.add.text(MINI.x + MINI.w / 2, 30, `Adversário: ${outro.nome}`, estiloForte(18, corHex(outro.cor))).setOrigin(0.5));
+    this.desenharGramado(this.camadaCampos, MINI, outro.cor);
+    FORMACOES[outro.formacao].forEach((vaga, i) => {
+      const p = this.naTela(MINI, vaga);
+      const j = JOGADOR_POR_ID[outro.titulares[i]];
+      if (j) this.camadaCampos.add(fotoJogador(this, p.x, p.y, j, 13, outro.cor, 2));
+      else this.camadaCampos.add(this.add.circle(p.x, p.y, 7, 0xffffff, 0.6));
+    });
+
+    // Força dos dois times
+    const y0 = 395;
+    this.camadaCampos.add(this.add.text(1098, y0, 'Força dos times', estilo(18, '#ffffff', { fontFamily: FONTE_FORTE })).setOrigin(0.5));
+    this.estado.times.forEach((tt, k) => {
+      const cp = FORMACOES[tt.formacao].map((vaga, i) => ({ jogador: JOGADOR_POR_ID[tt.titulares[i]], vaga }));
+      const ent = calcularEntrosamento(cp);
+      cp.forEach((e, i) => (e.entrosamento = ent.bonus[i]));
+      const s = calcularSetores(cp);
+      const y = y0 + 34 + k * 62;
+      this.camadaCampos.add(this.add.text(940, y, tt.nome, estiloForte(18, corHex(tt.cor))));
+      this.camadaCampos.add(this.add.text(940, y + 26, `Def ${Math.round(s.def)}   Meio ${Math.round(s.meio)}   Ata ${Math.round(s.ata)}`, estilo(16)));
+    });
+    this.camadaCampos.add(
+      this.add.text(940, 560, 'Linha verde: jogadores da mesma\nseleção, perto um do outro (+2).\nNota: verde = posição certa,\namarelo = parecida, vermelho = longe.', estilo(14, '#b0bec5', { lineSpacing: 3 })),
+    );
+  }
+
+  desenharVaga(i, vaga, j, bonus, previa) {
+    const { x, y } = this.naTela(CAMPO, vaga);
+    const t = this.timeDaVez;
+    if (j) {
+      this.camadaCampos.add(fotoJogador(this, x, y, j, 26, t.cor, 4));
+      this.camadaCampos.add(
+        textoQueCabe(this, x, y + 37, j.curto, 88, estilo(13, '#ffffff', { fontFamily: FONTE_FORTE, stroke: '#000000', strokeThickness: 4 })).setOrigin(0.5),
+      );
+      this.badge(x + 28, y - 20, forcaNaVaga(j, vaga.pos) + bonus, corDoFator(fatorPosicao(j.pos, vaga.pos)));
+      return;
+    }
+    const marcada = this.vagaSelecionada === i;
+    const circulo = this.add.circle(x, y, 26, 0xffffff, 0.8).setStrokeStyle(marcada ? 6 : 3, marcada ? 0xffeb3b : AZUL_ESCURO);
+    if (!this.completo()) circulo.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.clicarVaga(i));
+    this.camadaCampos.add(circulo);
+    this.camadaCampos.add(this.add.text(x, y, vaga.pos, estilo(14, '#1d2b53', { fontFamily: FONTE_FORTE })).setOrigin(0.5));
+    if (previa) {
+      const fator = fatorPosicao(previa.pos, vaga.pos);
+      circulo.setStrokeStyle(5, corDoFator(fator));
+      this.badge(x + 28, y - 20, forcaNaVaga(previa, vaga.pos), corDoFator(fator));
+    }
+  }
+
+  badge(x, y, valor, cor) {
+    this.camadaCampos.add(this.add.rectangle(x, y, 32, 20, cor).setStrokeStyle(2, AZUL_ESCURO));
+    this.camadaCampos.add(this.add.text(x, y, String(valor), estilo(14, '#1d2b53', { fontFamily: FONTE_FORTE })).setOrigin(0.5));
+  }
+
+  // ---------- fase 3: reservas automáticos ----------
+
+  mostrarReservas() {
+    const times = this.estado.times;
+    const reservas = escolherReservas(times, JOGADOR_POR_ID);
+    times.forEach((t, ti) => (t.reservas = reservas[ti]));
+
+    this.camadaTopo.add(this.add.rectangle(240, 365, 476, 710, 0x0d1b3e, 0.98).setStrokeStyle(3, 0xffffff));
+    this.camadaTopo.add(this.add.text(240, 34, 'Reservas', estiloForte(30)).setOrigin(0.5));
+    this.camadaTopo.add(
+      this.add.text(240, 76, 'Escolhidos sozinhos: sempre mais fracos que\na média dos titulares de cada setor.', estilo(15, '#ffe082', { align: 'center' })).setOrigin(0.5),
+    );
+    times.forEach((t, ti) => {
+      const x0 = 14 + ti * 234;
+      const medias = mediaDosSetores(t, JOGADOR_POR_ID);
+      this.camadaTopo.add(this.add.text(x0, 108, t.nome, estiloForte(22, corHex(t.cor))));
+      t.reservas.forEach((j, k) => {
+        const y = 162 + k * 56;
+        this.camadaTopo.add(fotoJogador(this, x0 + 22, y, j, 21, corDaPosicao(j.pos), 3));
+        this.camadaTopo.add(textoQueCabe(this, x0 + 50, y - 18, j.curto, 160, estilo(16)));
+        const grupo = POSICOES[j.pos].grupo;
+        this.camadaTopo.add(this.add.text(x0 + 50, y + 3, `${j.pos} · nota ${j.forca} (média ${Math.round(medias[grupo])})`, estilo(12, '#90a4ae')));
+      });
+    });
+    this.camadaTopo.add(botao(this, 240, 588, 'Começar o jogo!', () => this.scene.start('CenaPartida', { estado: this.estado }), { largura: 300, altura: 60, tamanho: 26 }));
+    this.camadaTopo.add(botao(this, 240, 662, 'Desfazer a última escolha', () => this.desfazer(), { largura: 300, altura: 44, tamanho: 16, cor: 0xcfd8dc }));
+  }
+}

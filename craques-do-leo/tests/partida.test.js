@@ -1,0 +1,187 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { JOGADORES, JOGADOR_POR_ID } from '../src/dados/jogadores.js';
+import { FORMACOES, POSICOES, fatorPosicao } from '../src/dados/posicoes.js';
+import { calcularEntrosamento, motivoRivalidade } from '../src/dados/rivalidades.js';
+import { Partida, MAX_TROCAS } from '../src/logica/partida.js';
+import { montarParaPartida } from '../src/logica/escalacao.js';
+import { COTA_RESERVAS, escolherReservas, mediaDosSetores } from '../src/logica/reservas.js';
+
+function rngFixo(semente) {
+  let s = semente;
+  return () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
+}
+
+// 4-3-3: GOL LE ZAG ZAG LD VOL MC MC PE ATA PD
+const id = (curto) => JOGADORES.find((j) => j.curto === curto).id;
+const ESCALACOES = [
+  ['Courtois', 'Nuno Mendes', 'Van Dijk', 'Saliba', 'Hakimi', 'Rodri', 'Pedri', 'Vitinha', 'Vinícius Jr.', 'Mbappé', 'Lamine Yamal'].map(id),
+  ['Alisson', 'Davies', 'Gabriel Magalhães', 'Rúben Dias', 'Alexander-Arnold', 'Rice', 'Valverde', 'João Neves', 'Raphinha', 'Haaland', 'Salah'].map(id),
+];
+const FORA_DE_POSICAO = [...ESCALACOES[1].slice(0, 8), ...['Bellingham', 'Musiala', 'Wirtz'].map(id)];
+
+function doisTimes(escalacoes = ESCALACOES) {
+  const times = escalacoes.map((titulares, i) => ({ nome: `T${i}`, cor: 0, formacao: '4-3-3', titulares, reservas: [] }));
+  const reservas = escolherReservas(times, JOGADOR_POR_ID);
+  times.forEach((t, i) => (t.reservas = reservas[i]));
+  return times;
+}
+
+function jogar(times, semente) {
+  const p = new Partida(times.map(montarParaPartida), rngFixo(semente));
+  while (!p.encerrada) p.passo();
+  return p;
+}
+
+test('a base tem 100 jogadores com posições válidas e ids únicos', () => {
+  assert.equal(JOGADORES.length, 100);
+  assert.equal(new Set(JOGADORES.map((j) => j.id)).size, 100);
+  for (const j of JOGADORES) assert.ok(POSICOES[j.pos], j.nome);
+});
+
+test('jogar longe da posição diminui a força', () => {
+  assert.equal(fatorPosicao('ZAG', 'ZAG'), 1);
+  assert.ok(fatorPosicao('ZAG', 'VOL') > fatorPosicao('ZAG', 'ATA'));
+  assert.ok(fatorPosicao('ATA', 'GOL') < 0.3);
+});
+
+test('reservas: 7 por time, proporcionais e mais fracos que a média do setor', () => {
+  const times = doisTimes();
+  const usados = new Set(times.flatMap((t) => t.titulares));
+  times.forEach((t) => {
+    assert.equal(t.reservas.length, 7);
+    const medias = mediaDosSetores(t, JOGADOR_POR_ID);
+    for (const [grupo, qtd] of Object.entries(COTA_RESERVAS)) {
+      const doGrupo = t.reservas.filter((j) => POSICOES[j.pos].grupo === grupo);
+      assert.equal(doGrupo.length, qtd, grupo);
+      for (const j of doGrupo) assert.ok(j.forca < medias[grupo], `${j.nome} ${j.forca} >= ${medias[grupo]}`);
+    }
+    for (const j of t.reservas) if (!j.daBase) assert.ok(!usados.has(j.id), 'reserva não pode ser titular');
+  });
+  const ids = times.flatMap((t) => t.reservas.map((j) => j.id));
+  assert.equal(new Set(ids).size, ids.length, 'o mesmo reserva não vai para os dois times');
+});
+
+test('reservas: sem ninguém abaixo da média, entra um jogador da base', () => {
+  // Joan García (83) é o goleiro mais fraco da base: ninguém pode ser reserva dele.
+  const times = doisTimes([[id('Joan García'), ...ESCALACOES[0].slice(1)], ESCALACOES[1]]);
+  const gol = times[0].reservas.find((j) => j.pos === 'GOL');
+  assert.ok(gol.daBase);
+  assert.ok(gol.forca < 83);
+});
+
+test('uma partida chega ao fim com intervalo e placar certo', () => {
+  for (let semente = 1; semente <= 30; semente++) {
+    const p = new Partida(doisTimes().map(montarParaPartida), rngFixo(semente));
+    const tipos = [];
+    for (let i = 0; i < 200 && !p.encerrada; i++) tipos.push(...p.passo().map((e) => e.tipo));
+    assert.ok(p.encerrada);
+    assert.equal(tipos.filter((t) => t === 'intervalo').length, 1);
+    assert.equal(p.gols.length, p.placar[0] + p.placar[1]);
+  }
+});
+
+test('times iguais: ninguém tem vantagem e goleadas são raras', () => {
+  const iguais = doisTimes([ESCALACOES[0], ESCALACOES[0]]);
+  let vitorias = [0, 0];
+  let goleadas = 0;
+  let gols = 0;
+  const N = 1000;
+  for (let s = 1; s <= N; s++) {
+    const p = jogar(iguais, s * 7);
+    gols += p.placar[0] + p.placar[1];
+    if (p.placar[0] > p.placar[1]) vitorias[0]++;
+    if (p.placar[1] > p.placar[0]) vitorias[1]++;
+    if (Math.abs(p.placar[0] - p.placar[1]) >= 5) goleadas++;
+  }
+  assert.ok(Math.abs(vitorias[0] - vitorias[1]) < N * 0.08, `vitórias ${vitorias}`);
+  assert.ok(goleadas < N * 0.02, `goleadas ${goleadas}`);
+  assert.ok(gols / N > 2 && gols / N < 4, `média de gols ${gols / N}`);
+});
+
+test('time com jogadores fora de posição perde mais, mas não sempre', () => {
+  // Time 1 com meias jogando de pontas e atacante.
+  const times = doisTimes([ESCALACOES[0], FORA_DE_POSICAO]);
+  let v = [0, 0];
+  for (let s = 1; s <= 1000; s++) {
+    const p = jogar(times, s * 13);
+    if (p.placar[0] > p.placar[1]) v[0]++;
+    if (p.placar[1] > p.placar[0]) v[1]++;
+  }
+  assert.ok(v[0] > v[1] * 1.8, `vitórias ${v}`);
+  assert.ok(v[1] > 100, `o mais fraco também ganha às vezes: ${v}`);
+});
+
+test('substituições: no máximo 5 e o reserva entra na mesma vaga', () => {
+  const p = new Partida(doisTimes().map(montarParaPartida), rngFixo(3));
+  const vaga = p.times[0].campo[5].vaga;
+  const entra = p.times[0].banco[0].jogador;
+  assert.ok(p.substituir(0, 5, 0).ok);
+  assert.equal(p.times[0].campo[5].jogador, entra);
+  assert.equal(p.times[0].campo[5].vaga, vaga);
+  for (let i = 0; i < MAX_TROCAS - 1; i++) assert.ok(p.substituir(0, i + 1, 0).ok);
+  assert.equal(p.substituir(0, 9, 0).ok, false);
+});
+
+function placarMedio(times, taticas, n = 1500) {
+  const gols = [0, 0];
+  for (let s = 1; s <= n; s++) {
+    const p = new Partida(times.map(montarParaPartida), rngFixo(s * 31));
+    taticas.forEach((t, ti) => p.mudarTatica(ti, t));
+    while (!p.encerrada) p.passo();
+    gols[0] += p.placar[0];
+    gols[1] += p.placar[1];
+  }
+  return gols.map((g) => g / n);
+}
+
+test('táticas: tudo ao ataque faz e toma mais gols; retranca toma menos', () => {
+  const times = doisTimes([ESCALACOES[0], ESCALACOES[0]]);
+  const normal = placarMedio(times, ['normal', 'normal']);
+  const tudo = placarMedio(times, ['tudo', 'normal']);
+  const retranca = placarMedio(times, ['retranca', 'normal']);
+  assert.ok(tudo[0] > normal[0] * 1.15, `tudo faz mais: ${tudo} vs ${normal}`);
+  assert.ok(tudo[1] > normal[1] * 1.15, `tudo toma mais: ${tudo} vs ${normal}`);
+  assert.ok(retranca[1] < normal[1] * 0.9, `retranca toma menos: ${retranca} vs ${normal}`);
+  assert.ok(retranca[0] < normal[0] * 0.75, `retranca ataca pouco: ${retranca} vs ${normal}`);
+});
+
+test('táticas: contra retranca, atacar pelas laterais é melhor que pelo meio', () => {
+  const times = doisTimes([ESCALACOES[0], ESCALACOES[0]]);
+  const meio = placarMedio(times, ['meio', 'retranca']);
+  const lados = placarMedio(times, ['laterais', 'retranca']);
+  assert.ok(lados[0] > meio[0] * 1.15, `laterais ${lados} vs meio ${meio}`);
+});
+
+test('pressionar cansa mais o time', () => {
+  const p = new Partida(doisTimes().map(montarParaPartida), rngFixo(5));
+  p.mudarTatica(0, 'pressao');
+  for (let i = 0; i < 40; i++) p.passo();
+  const media = (ti) => p.times[ti].campo.filter((e) => e.vaga.pos !== 'GOL').reduce((t, e) => t + e.energia, 0) / 10;
+  assert.ok(media(0) < media(1) - 5, `${media(0)} x ${media(1)}`);
+});
+
+test('entrosamento: compatriotas perto ganham bônus', () => {
+  // Saliba e Upamecano (franceses) lado a lado na zaga.
+  const campo = FORMACOES['4-3-3'].map((vaga, i) => ({ jogador: JOGADOR_POR_ID[ESCALACOES[1][i]], vaga }));
+  campo[2].jogador = JOGADOR_POR_ID[id('Saliba')];
+  campo[3].jogador = JOGADOR_POR_ID[id('Upamecano')];
+  const { bonus, pares } = calcularEntrosamento(campo);
+  assert.ok(pares.some(([a, b]) => a === 2 && b === 3));
+  assert.ok(bonus[2] >= 2 && bonus[3] >= 2);
+});
+
+test('rivalidade: gol de rival abala o zagueiro e motiva o atacante', () => {
+  const p = new Partida(doisTimes().map(montarParaPartida), rngFixo(9));
+  const messi = JOGADOR_POR_ID[id('Messi')];
+  const cr7 = JOGADOR_POR_ID[id('Cristiano Ronaldo')];
+  const vini = JOGADOR_POR_ID[id('Vinícius Jr.')];
+  assert.equal(motivoRivalidade(messi, cr7), 'duelo');
+  assert.equal(motivoRivalidade(vini, JOGADOR_POR_ID[id('Pedri')]), 'clássico');
+  assert.equal(motivoRivalidade(vini, JOGADOR_POR_ID[id('Rodrygo')]), null);
+  // Gol do Foden (City) abala o Gabriel Magalhães (Arsenal): Arsenal x City é clássico.
+  const reacoes = p.reagirAoGol(JOGADOR_POR_ID[id('Foden')], 1);
+  const gabriel = reacoes.find((r) => r.jogador.curto === 'Gabriel Magalhães');
+  assert.equal(gabriel?.tipo, 'abalado');
+  assert.ok(p.times[1].campo.find((e) => e.jogador.curto === 'Gabriel Magalhães').moral < 0);
+});
