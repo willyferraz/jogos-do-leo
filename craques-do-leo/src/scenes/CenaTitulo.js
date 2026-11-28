@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import { JOGADORES } from '../dados/jogadores.js';
 import { jogadoresPadrao } from '../estado.js';
+import { NOVIDADES } from '../dados/novidades.js';
 import { TEMA, botao, caixa, corTextoSobre, estilo, estiloForte, fotoJogador, telaHD } from '../ui.js';
 
 const VERSAO = typeof __VERSAO__ === 'string' ? __VERSAO__ : '';
@@ -64,25 +65,50 @@ export default class CenaTitulo extends Phaser.Scene {
     this.add.text(1268, 712, `versão ${VERSAO}`, estilo(14, TEMA.textoSuave)).setOrigin(1, 1).setAlpha(0.7);
   }
 
-  // Janelinha "Sobre": como o jogo foi feito.
-  abrirSobre() {
-    if (this.sobre) return;
+  // Janelinha "Sobre": como o jogo foi feito, e as novidades de cada versão.
+  abrirSobre(aba = 'sobre') {
+    const trocandoDeAba = !!this.sobre;
+    this.fecharSobre();
     const c = this.add.container(640, 360).setDepth(100);
-    const fundo = this.add.rectangle(0, 0, 1280, 720, 0x000000, 0.6).setInteractive();
-    c.add(fundo);
-    c.add(caixa(this, 0, 0, 760, 560, { cor: TEMA.painelEscuro, raio: 28, borda: 0xffd54f, bordaAlfa: 0.8, larguraBorda: 3, sombra: 0.6 }));
-    c.add(this.add.text(0, -236, 'Sobre o jogo', estiloForte(38, '#ffd54f')).setOrigin(0.5));
-    const texto = [
-      'O Craques do Léo Ferraz foi criado em novembro de 2026 pelo Léo (Leonardo Ferraz, 6 anos) e pelo papai, com a ajuda do Claude, uma inteligência artificial.',
-      'As ideias vieram do Léo e do papai: quais craques entram, como o time é montado, o que acontece no jogo. O papai conversava com o Claude, que escrevia o código, desenhava as telas e testava tudo com milhares de partidas de mentirinha.',
-      'Como o Léo ainda está aprendendo a ler, quase tudo tem foto, cor ou desenho.',
-      'Foi crescendo aos poucos: 210 craques com foto, entrosamento de quem jogou junto, conversa do treinador, pênaltis, editar o posicionamento, contusões e jogar no tablet.',
-    ].join('\n\n');
-    c.add(this.add.text(-340, -196, texto, estilo(18, '#ffffff', { wordWrap: { width: 680 }, lineSpacing: 4 })));
-    c.add(this.add.text(0, 196, `Versão ${VERSAO}  ·  Novembro de 2026`, estilo(15, TEMA.textoSuave)).setOrigin(0.5));
-    c.add(botao(this, 0, 240, 'Fechar', () => this.fecharSobre(), { icone: 'ok', largura: 180, altura: 46, tamanho: 18, cor: 0xdfe6f5 }));
-    c.setScale(0.6);
-    this.tweens.add({ targets: c, scale: 1, duration: 220, ease: 'Back.easeOut' });
+    c.add(this.add.rectangle(0, 0, 1280, 720, 0x000000, 0.6).setInteractive());
+    c.add(caixa(this, 0, 0, 800, 620, { cor: TEMA.painelEscuro, raio: 28, borda: 0xffd54f, bordaAlfa: 0.8, larguraBorda: 3, sombra: 0.6 }));
+    // Abas
+    [
+      ['sobre', 'Sobre o jogo', -130],
+      ['novidades', 'Novidades', 130],
+    ].forEach(([id, nome, x]) => {
+      const ativa = aba === id;
+      const b = botao(this, x, -262, nome, () => this.abrirSobre(id), { largura: 230, altura: 50, tamanho: 20, cor: ativa ? 0xffd54f : 0x3a4675, corTexto: ativa ? '#1d2b53' : '#ffffff' });
+      c.add(b);
+    });
+    if (aba === 'sobre') {
+      const texto = [
+        'O Craques do Léo Ferraz foi criado em novembro de 2026 pelo Léo (Leonardo Ferraz, 6 anos) e pelo papai, com a ajuda do Claude, uma inteligência artificial.',
+        'As ideias vieram do Léo e do papai: quais craques entram, como o time é montado, o que acontece no jogo. O papai conversava com o Claude, que escrevia o código, desenhava as telas e testava tudo com milhares de partidas de mentirinha.',
+        'Como o Léo ainda está aprendendo a ler, quase tudo tem foto, cor ou desenho.',
+        'Foi crescendo aos poucos: 210 craques com foto, entrosamento de quem jogou junto, conversa do treinador, pênaltis, editar o posicionamento, contusões e jogar no tablet.',
+      ].join('\n\n');
+      c.add(this.add.text(-350, -210, texto, estilo(18, '#ffffff', { wordWrap: { width: 700 }, lineSpacing: 4 })));
+    } else {
+      let y = -214;
+      for (const v of NOVIDADES) {
+        c.add(this.add.text(-350, y, `Versão ${v.versao}`, estiloForte(20, '#ffd54f')).setOrigin(0, 0.5));
+        c.add(this.add.text(-350 + 150, y + 1, v.data, estilo(14, TEMA.textoSuave)).setOrigin(0, 0.5));
+        y += 26;
+        for (const item of v.itens) {
+          const t = this.add.text(-336, y, item, estilo(15, '#ffffff', { wordWrap: { width: 680 } })).setOrigin(0, 0.5);
+          c.add(t);
+          y += Math.max(22, t.height + 2);
+        }
+        y += 10;
+      }
+    }
+    c.add(this.add.text(0, 228, `Versão ${VERSAO}  ·  Novembro de 2026`, estilo(15, TEMA.textoSuave)).setOrigin(0.5));
+    c.add(botao(this, 0, 270, 'Fechar', () => this.fecharSobre(), { icone: 'ok', largura: 180, altura: 44, tamanho: 18, cor: 0xdfe6f5 }));
+    if (!trocandoDeAba) {
+      c.setScale(0.6);
+      this.tweens.add({ targets: c, scale: 1, duration: 220, ease: 'Back.easeOut' });
+    }
     this.sobre = c;
   }
 

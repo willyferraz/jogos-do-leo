@@ -1,11 +1,10 @@
-# Publica o Craques do Léo no GitHub Pages a cada push na branch principal.
+# Publica o Craques do Léo no GitHub Pages. Só quando alguém manda publicar
+# (GitHub > Actions > Publicar o jogo > Run workflow), para o Léo testar com calma antes.
 # O site fica em https://willyferraz.github.io/jogos-do-leo/ e pode ser instalado no tablet
 # (Chrome > menu ⋮ > "Adicionar à tela inicial").
 name: Publicar o jogo
 
 on:
-  push:
-    branches: [claude/project-thread-sats9r]
   workflow_dispatch:
 
 permissions:

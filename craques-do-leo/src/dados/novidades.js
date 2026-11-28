@@ -1,0 +1,37 @@
+// Novidades de cada versão (aparecem no jogo em "Sobre > Novidades").
+// A 0.9 foi a primeira versão oficial. A mais nova fica em cima.
+// Para uma versão nova: acrescente um item no começo da lista e mude a versão no package.json.
+export const NOVIDADES = [
+  {
+    versao: '0.9.4',
+    data: 'ainda não publicada',
+    itens: ['📰 Tela de Novidades: mostra o que mudou em cada versão (é esta aqui!).'],
+  },
+  {
+    versao: '0.9.3',
+    data: '28 de novembro de 2026',
+    itens: ['👦 Crédito do Léo na tela inicial.', 'ℹ️ Botão "Sobre" contando como o jogo foi feito.'],
+  },
+  {
+    versao: '0.9.2',
+    data: '28 de novembro de 2026',
+    itens: ['⚽ Novo nome: Craques do Léo Ferraz.', '🎯 O jogo fica certinho no meio da tela, em qualquer tamanho.'],
+  },
+  {
+    versao: '0.9.1',
+    data: '28 de novembro de 2026',
+    itens: [
+      '🚑 Contusões: um craque pode se machucar no meio do jogo e precisa ser trocado.',
+      '🩹 Quem se machuca muito na vida real se machuca mais no jogo. Cansado também.',
+      '🔟 Sem trocas sobrando, o time fica com um a menos.',
+    ],
+  },
+  {
+    versao: '0.9',
+    data: '28 de novembro de 2026  ·  primeira versão oficial',
+    itens: [
+      '📱 Dá para instalar no tablet: abre em tela cheia e funciona sem internet.',
+      '⭐ 210 craques com foto, entrosamento, treinador, pênaltis e editar o posicionamento.',
+    ],
+  },
+];

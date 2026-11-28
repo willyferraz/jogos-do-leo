@@ -193,8 +193,9 @@ Lembrar o Willy disto quando formos colocar o jogo na internet.
 
 ## Jogar no tablet (Android)
 
-O jogo é publicado sozinho em **https://willyferraz.github.io/jogos-do-leo/** a cada mudança
-(veja `.github/workflows/publicar.yml`). No tablet, abra esse endereço no **Chrome**, toque no menu ⋮
+O jogo fica em **https://willyferraz.github.io/jogos-do-leo/**. Ele só é publicado quando alguém manda
+(GitHub > Actions > **Publicar o jogo** > **Run workflow**; veja `.github/workflows/publicar.yml`).
+As novidades de cada versão ficam em `src/dados/novidades.js` e aparecem no jogo em **Sobre > Novidades**. No tablet, abra esse endereço no **Chrome**, toque no menu ⋮
 e em **"Adicionar à tela inicial"** (ou **"Instalar app"**). O ícone abre o jogo em tela cheia e
 funciona sem internet depois da primeira vez (as fotos ficam guardadas no aparelho).
 A versão aparece no canto da tela de título.
