@@ -1,8 +1,8 @@
 // Nomes e cores que aparecem primeiro na tela "Quem vai jogar?".
 // No jogo dá para trocar os nomes e as cores antes de cada partida.
 export const TIMES = [
-  { nome: 'Léo', cor: 0xe53935 }, // vermelho
-  { nome: 'Papai', cor: 0x1e88e5 }, // azul
+  { nome: 'Léo', cor: 0x80deea }, // azul bem claro
+  { nome: 'Papai', cor: 0xfdd835 }, // amarelo médio
 ];
 
 export const TAMANHO_MAXIMO_NOME = 12;
@@ -21,3 +21,6 @@ export const FAMILIAS_DE_CORES = [
 ];
 
 export const familiaDaCor = (cor) => FAMILIAS_DE_CORES.findIndex((f) => f.cores.includes(cor));
+
+// Cor do anel do goleiro: amarelo, mas se o time já for amarelo, o goleiro usa preto (para se destacar).
+export const corDoGoleiro = (corDoTime) => (familiaDaCor(corDoTime) === 2 ? 0x212121 : 0xffeb3b);

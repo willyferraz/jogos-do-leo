@@ -3,6 +3,7 @@
 // 2) as cobranças vão alternando, com o goleiro pulando;
 // 3) se continuar empatado, cada um escolhe 1 batedor por vez (morte súbita).
 import Phaser from 'phaser';
+import { corDoGoleiro } from '../config.js';
 import { DisputaPenaltis } from '../logica/penaltis.js';
 import { forcaNaVaga } from '../dados/posicoes.js';
 import { TEMA, botao, caixa, clicavel, corHex, corTextoSobre, estilo, estiloForte, fotoJogador, telaHD, textoNome } from '../ui.js';
@@ -207,7 +208,7 @@ export default class CenaPenaltis extends Phaser.Scene {
     const goleiro = d.goleiro(1 - ti);
     const corGoleiro = d.times[1 - ti].cor;
     this.textoAviso.setText(`${t.nome}: ${jogador.curto} vai bater...`).setColor(corHex(t.cor));
-    const gk = fotoJogador(this, GOL.x, GOL.y + GOL.h - 40, goleiro.jogador, 30, 0xffeb3b, 4, corGoleiro);
+    const gk = fotoJogador(this, GOL.x, GOL.y + GOL.h - 40, goleiro.jogador, 30, corDoGoleiro(corGoleiro), 4, corGoleiro);
     const batedor = fotoJogador(this, MARCA.x - 40, MARCA.y + 110, jogador, 34, t.cor, 4, t.cor);
     const bola = this.add.circle(MARCA.x, MARCA.y - 2, 9, 0xffffff).setStrokeStyle(2, 0x1d2b53);
     const extras = [gk, batedor, bola];

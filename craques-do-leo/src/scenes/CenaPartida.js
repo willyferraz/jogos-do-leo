@@ -2,6 +2,7 @@
 // e esta cena mostra na tela, com os jogadores sempre se mexendo.
 // ESPAÇO pausa o jogo e abre a tela de substituições.
 import Phaser from 'phaser';
+import { corDoGoleiro } from '../config.js';
 import { icone } from '../icones.js';
 import { montarParaPartida } from '../logica/escalacao.js';
 import { Partida } from '../logica/partida.js';
@@ -576,7 +577,7 @@ export default class CenaPartida extends Phaser.Scene {
         if (ficha.jogador !== e.jogador) {
           ficha.foto?.destroy();
           ficha.foto = fotoJogador(this, 0, 0, e.jogador, 19, t.cor, 4, t.cor);
-          if (e.vaga.pos === 'GOL') ficha.foto.anel.setStrokeStyle(4, 0xffeb3b);
+          if (e.vaga.pos === 'GOL') ficha.foto.anel.setStrokeStyle(4, corDoGoleiro(t.cor));
           ficha.addAt(ficha.foto, 0);
           ficha.jogador = e.jogador;
           encaixarNome(ficha.nome, e.jogador.curto, 84);
