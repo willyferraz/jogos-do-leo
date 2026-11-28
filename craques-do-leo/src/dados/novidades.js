@@ -3,6 +3,14 @@
 // Para uma versão nova: acrescente um item no começo da lista e mude a versão no package.json.
 export const NOVIDADES = [
   {
+    versao: '1.0.1',
+    data: '28 de novembro de 2026',
+    itens: [
+      '🔑 Login com o botão oficial do Google, dentro do próprio jogo: agora funciona também no app instalado no tablet.',
+      '🧤 O goleiro usa o anel da cor do time, igual aos outros jogadores.',
+    ],
+  },
+  {
     versao: '1.0.0',
     data: '28 de novembro de 2026',
     itens: [
