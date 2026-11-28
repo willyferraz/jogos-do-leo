@@ -17,10 +17,11 @@ export default class CenaJogadores extends Phaser.Scene {
     super('CenaJogadores');
   }
 
-  create() {
+  // dados.jogadores: quando volta da montagem ou de uma partida abandonada, mantém nomes, cores e épocas.
+  create(dados = {}) {
     som.tocarTrilha('musica');
     telaHD(this);
-    this.jogadores = jogadoresPadrao().map((j, ti) => ({ ...j, era: ultimasEras[ti] }));
+    this.jogadores = dados.jogadores?.map((j) => ({ ...j })) ?? jogadoresPadrao().map((j, ti) => ({ ...j, era: ultimasEras[ti] }));
     this.editando = null; // qual time está escrevendo o nome
     this.add.text(640, 40, 'Quem vai jogar?', estiloForte(44)).setOrigin(0.5);
     this.add.text(640, 84, 'Toque no nome para mudar, escolha os craques e a cor do time.', estilo(18, TEMA.textoSuave)).setOrigin(0.5);

@@ -3,6 +3,17 @@
 // Para uma versão nova: acrescente um item no começo da lista e mude a versão no package.json.
 export const NOVIDADES = [
   {
+    versao: '0.9.7',
+    data: '28 de novembro de 2026',
+    itens: [
+      '🔁 Regra nova das substituições: até 5 trocas em no máximo 3 paradas (no intervalo não conta).',
+      '📋 Várias trocas ao mesmo tempo aparecem num quadro só, com quem sai e quem entra.',
+      '🏠 Botão Início nas telas de escalação, para voltar e escolher de novo Atuais ou Legends.',
+      '🏳️ Botão Abandonar na pausa da partida.',
+      '🎲 Aleatório de cada time: completa só o time da vez, até no meio da escolha.',
+    ],
+  },
+  {
     versao: '0.9.6',
     data: '28 de novembro de 2026',
     itens: [

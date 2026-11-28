@@ -3,10 +3,10 @@
 // Clicando em dois jogadores do campo, eles trocam de lugar (isso não conta como troca).
 import Phaser from 'phaser';
 import { corDaPosicao, fatorDoJogador, forcaNaVaga } from '../dados/posicoes.js';
-import { MAX_TROCAS, forcaEfetiva } from '../logica/partida.js';
+import { MAX_PARADAS, MAX_TROCAS, forcaEfetiva } from '../logica/partida.js';
 import { CONVERSAS } from '../dados/treinador.js';
 import { icone } from '../icones.js';
-import { FONTE_FORTE, TEMA, botao, caixa, clicavel, corDoFator, corHex, corTextoSobre, estilo, estiloForte, etiqueta, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
+import { FONTE_FORTE, TEMA, botao, confirmar, caixa, clicavel, corDoFator, corHex, corTextoSobre, estilo, estiloForte, etiqueta, fotoJogador, telaHD, textoQueCabe } from '../ui.js';
 
 const LINHA_A = 24;
 const Y_CAMPO = 160;
@@ -17,7 +17,8 @@ export default class CenaPausa extends Phaser.Scene {
     super('CenaPausa');
   }
 
-  create({ partida, motivo }) {
+  create({ partida, motivo, estado }) {
+    this.estado = estado;
     telaHD(this);
     this.partida = partida;
     this.sel = null; // { ti, idx } de um jogador em campo
@@ -37,9 +38,10 @@ export default class CenaPausa extends Phaser.Scene {
 
     this.camada = this.add.container(0, 0);
     this.textoMsg = this.add
-      .text(640, 646, `Clique num jogador do campo e depois num reserva para trocar (até ${MAX_TROCAS}).   👏 gosta de incentivo  📋 de orientação  😠 de bronca`, estilo(15, '#7fe3ff'))
+      .text(640, 646, `Clique num jogador e depois num reserva (até ${MAX_TROCAS} trocas em ${MAX_PARADAS} paradas; o intervalo não conta).   👏 gosta de incentivo  📋 de orientação  😠 de bronca`, estilo(15, '#7fe3ff'))
       .setOrigin(0.5);
     botao(this, 640, 692, 'Voltar ao jogo', () => this.voltar(), { largura: 340, altura: 50, tamanho: 20, icone: 'play' });
+    botao(this, 1130, 692, 'Abandonar', () => this.perguntarAbandonar(), { largura: 200, altura: 44, tamanho: 17, icone: 'bandeiraBranca', cor: 0xffcdd2 });
     this.input.keyboard.on('keydown-SPACE', () => this.voltar());
 
     // Jogador machucado: ele já vem marcado e o jogo só volta depois da troca.
@@ -54,6 +56,15 @@ export default class CenaPausa extends Phaser.Scene {
     const { time, idx } = this.partida.trocaPendente;
     const t = this.partida.times[time];
     this.textoMsg.setText(`🚑 ${t.campo[idx].jogador.curto} se machucou. ${t.nome}, toque num reserva para entrar no lugar dele.`);
+  }
+
+  // Abandonar a partida: confirma e volta para "Quem vai jogar?", com os mesmos nomes, cores e épocas.
+  perguntarAbandonar() {
+    confirmar(this, 'Abandonar a partida?', 'O jogo termina agora, sem resultado. Vocês voltam para a tela de escolher os times.', 'Abandonar', () => {
+      const jogadores = this.estado?.times.map((t) => ({ nome: t.nome, cor: t.cor, era: t.era })) ?? this.partida.times.map((t) => ({ nome: t.nome, cor: t.cor }));
+      this.scene.stop('CenaPartida');
+      this.scene.start('CenaJogadores', { jogadores });
+    }, { iconeSim: 'bandeiraBranca' });
   }
 
   voltar() {
@@ -104,7 +115,7 @@ export default class CenaPausa extends Phaser.Scene {
       // Fundo com a cor do time, para separar bem os dois lados.
       this.camada.add(caixa(this, x0 + 295, 369, 614, 522, { cor: t.cor, alfa: 0.1, raio: 18, borda: t.cor, bordaAlfa: 0.6, larguraBorda: 2, sombra: 0, brilho: 0 }));
       this.camada.add(this.add.text(x0, 118, t.nome, estiloForte(26, corHex(t.cor))));
-      this.camada.add(this.add.text(x0 + 590, 124, `Trocas: ${t.trocas}/${MAX_TROCAS}`, estilo(20)).setOrigin(1, 0));
+      this.camada.add(this.add.text(x0 + 590, 124, `Trocas ${t.trocas}/${MAX_TROCAS} · Paradas ${t.paradas.length}/${MAX_PARADAS}`, estilo(20)).setOrigin(1, 0));
 
       t.campo.forEach((e, idx) => {
         const y = Y_CAMPO + idx * LINHA_A;

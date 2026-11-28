@@ -12,7 +12,7 @@ import { historicoJuntos, nomeTemporada } from '../dados/carreiras.js';
 import { nomePais } from '../dados/paises.js';
 import { calcularSetores, perfilDoEsquema } from '../logica/partida.js';
 import { escolherReservas, mediaDosSetores } from '../logica/reservas.js';
-import { COR_ENTROSAMENTO, FONTE_FORTE, corTextoSobre, TEMA, botao, caixa, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, linhaEntrosamento, telaHD, textoNome, textoQueCabe } from '../ui.js';
+import { confirmar as confirmarNaTela, COR_ENTROSAMENTO, FONTE_FORTE, corTextoSobre, TEMA, botao, caixa, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, linhaEntrosamento, telaHD, textoNome, textoQueCabe } from '../ui.js';
 
 // Abas da lista de craques, uma por posição. O meio-campo usa tons de azul (volante escuro, meia claro).
 const ABAS = [
@@ -67,8 +67,17 @@ export default class CenaMontagem extends Phaser.Scene {
     this.input.on('drag', (ponteiro, obj) => (obj.vagaEditor != null ? this.editorMover(ponteiro, obj) : this.fantasma?.setPosition(ponteiro.worldX, ponteiro.worldY)));
     this.input.on('dragend', (ponteiro, obj) => (obj.vagaEditor != null ? this.editorSoltar(ponteiro, obj) : this.soltar(ponteiro, obj)));
 
+    // Casinha no canto: volta para "Quem vai jogar?" (onde se escolhe Atuais ou Legends). Fica em todas as fases.
+    this.botaoInicio = botao(this, 1203, 22, 'Início', () => this.perguntarInicio(), { icone: 'casa', largura: 84, altura: 32, tamanho: 14, cor: 0xdfe6f5 }).setDepth(60);
+
     if (this.estado.times.every((t) => t.formacao)) this.faseJogadores();
     else this.faseEsquema();
+  }
+
+  perguntarInicio() {
+    this.confirmar('Voltar ao início?', 'Os times montados até agora vão ser apagados. Vocês voltam para a tela de escolher nomes, cores e Atuais ou Legends.', 'Voltar', () => {
+      this.scene.start('CenaJogadores', { jogadores: this.estado.times.map((t) => ({ nome: t.nome, cor: t.cor, era: t.era })) });
+    });
   }
 
   // ---------- fase 1: esquema tático ----------
@@ -306,8 +315,8 @@ export default class CenaMontagem extends Phaser.Scene {
     });
     this.camadaFundo.add(this.botaoPosicionamento);
     // Antes da primeira escolha: sortear os dois times. Depois: apagar tudo e recomeçar.
-    this.botaoAleatorio = botao(this, 250, 694, 'Times aleatórios', () => this.perguntarAleatorio(), { icone: 'trocar', largura: 220, altura: 36, tamanho: 15, cor: 0xdfe6f5 });
-    this.botaoApagar = botao(this, 250, 694, 'Apagar tudo', () => this.perguntarApagar(), { icone: 'voltar', largura: 200, altura: 36, tamanho: 15, cor: 0xffcdd2 });
+    this.botaoAleatorio = botao(this, 135, 694, 'Aleatório', () => this.perguntarAleatorio(), { icone: 'trocar', largura: 230, altura: 36, tamanho: 15, cor: 0xdfe6f5 });
+    this.botaoApagar = botao(this, 370, 694, 'Apagar tudo', () => this.perguntarApagar(), { icone: 'voltar', largura: 200, altura: 36, tamanho: 15, cor: 0xffcdd2 });
     this.camadaFundo.add([this.botaoAleatorio, this.botaoApagar]);
     this.atualizar();
   }
@@ -482,35 +491,37 @@ export default class CenaMontagem extends Phaser.Scene {
   // ---------- sortear / apagar ----------
 
   perguntarAleatorio() {
+    const t = this.timeDaVez;
+    const escolhidos = t.titulares.filter((id) => id != null).length;
     this.confirmar(
-      'Times aleatórios?',
-      'Tem certeza que deseja gerar aleatório? A graça desse jogo é você montar o seu elenco junto com a pessoa que está ao seu lado.',
-      'Gerar',
-      () => this.gerarAleatorio(),
+      `Aleatório para ${t.nome}?`,
+      `${escolhidos ? `Os ${11 - escolhidos} craques que faltam` : 'O time todo'} de ${t.nome} vai ser sorteado. A graça desse jogo é você montar o seu elenco junto com a pessoa que está ao seu lado.`,
+      'Sortear',
+      () => this.gerarAleatorio(this.vez),
     );
   }
 
-  // Cada vaga recebe um craque sorteado daquela mesma posição (um de cada vez, alternando os times).
-  gerarAleatorio() {
+  // Completa só o time da vez: cada vaga vazia recebe um craque sorteado daquela posição (da época do time).
+  gerarAleatorio(ti = this.vez) {
     const times = this.estado.times;
-    const usados = new Set(times.flatMap((t) => t.titulares).filter((id) => id != null));
+    const t = times[ti];
+    const usados = new Set(times.flatMap((x) => x.titulares).filter((id) => id != null));
     const sortear = (lista) => lista[Math.floor(Math.random() * lista.length)];
-    for (let k = 0; k < 11; k++) {
-      times.forEach((t, ti) => {
-        if (t.titulares[k] != null) return;
-        const pos = vagasDoTime(t)[k].pos;
-        const livres = jogadoresDaEra(t.era).filter((j) => !usados.has(j.id));
-        const j = sortear(livres.filter((x) => x.pos === pos)) ?? sortear(livres);
-        usados.add(j.id);
-        t.titulares[k] = j.id;
-        this.historico.push({ ti, i: k });
-      });
-    }
-    this.vez = 0;
+    vagasDoTime(t).forEach((vaga, k) => {
+      if (t.titulares[k] != null) return;
+      const livres = jogadoresDaEra(t.era).filter((j) => !usados.has(j.id));
+      const j = sortear(livres.filter((x) => x.pos === vaga.pos)) ?? sortear(livres);
+      usados.add(j.id);
+      t.titulares[k] = j.id;
+      this.historico.push({ ti, i: k });
+    });
+    // A vez passa para o outro time, se ele ainda tiver vagas.
+    if (times[1 - ti].titulares.some((id) => id == null)) this.vez = 1 - ti;
     this.verTime = null;
     this.selecionado = null;
     this.vagaSelecionada = null;
     this.vagaParaTirar = null;
+    this.ajustarAba();
     this.atualizar();
   }
 
@@ -536,20 +547,7 @@ export default class CenaMontagem extends Phaser.Scene {
 
   // Janelinha de "tem certeza?" com Sim e Não.
   confirmar(titulo, texto, rotuloSim, aoSim) {
-    const c = this.add.container(640, 360).setDepth(300);
-    c.add(this.add.rectangle(0, 0, 1280, 720, 0x000000, 0.6).setInteractive());
-    c.add(caixa(this, 0, 0, 600, 300, { cor: TEMA.painelEscuro, raio: 28, borda: 0xffd54f, bordaAlfa: 0.8, larguraBorda: 3, sombra: 0.6 }));
-    c.add(this.add.text(0, -100, titulo, estiloForte(32, '#ffd54f')).setOrigin(0.5));
-    c.add(this.add.text(0, -20, texto, estilo(19, '#ffffff', { align: 'center', wordWrap: { width: 520 } })).setOrigin(0.5));
-    c.add(botao(this, -120, 90, 'Não', () => c.destroy(), { icone: 'voltar', largura: 180, altura: 50, tamanho: 20, cor: 0xdfe6f5 }));
-    c.add(
-      botao(this, 120, 90, rotuloSim, () => {
-        c.destroy();
-        aoSim();
-      }, { icone: 'ok', largura: 180, altura: 50, tamanho: 20, cor: 0xffd54f }),
-    );
-    c.setScale(0.6);
-    this.tweens.add({ targets: c, scale: 1, duration: 200, ease: 'Back.easeOut' });
+    confirmarNaTela(this, titulo, texto, rotuloSim, aoSim);
   }
 
   // ---------- desenho ----------
@@ -572,7 +570,9 @@ export default class CenaMontagem extends Phaser.Scene {
     this.botaoDesfazer.setAtivo(this.historico.length > 0);
     this.botaoPosicionamento.setVisible(!this.completo() && this.timeDaVez.titulares.every((id) => id == null));
     const nada = this.estado.times.every((t) => t.titulares.every((id) => id == null));
-    this.botaoAleatorio.setVisible(nada);
+    // Aleatório é de cada time: completa só o time da vez (do começo ou depois de já ter escolhido alguns).
+    this.botaoAleatorio.setVisible(!this.completo());
+    if (!this.completo()) this.botaoAleatorio.setTexto(`Aleatório: ${this.timeDaVez.nome}`);
     this.botaoApagar.setVisible(!nada && !this.completo()); // com tudo pronto, ele fica no quadro dos reservas
     this.abas.forEach((aba, i) => aba.setAlpha(ABAS[i].id === this.aba ? 1 : 0.45));
     this.desenharCartas();
@@ -690,7 +690,7 @@ export default class CenaMontagem extends Phaser.Scene {
     vagas.forEach((vaga, i) => this.desenharVaga(i, vaga, campo[i].jogador, bonus[i], previa));
 
     // Campo pequeno do adversário
-    this.camadaCampos.add(this.add.text(MINI.x + MINI.w / 2, 30, pronto ? outro.nome : `Adversário: ${outro.nome}`, estiloForte(18, corHex(outro.cor))).setOrigin(0.5));
+    this.camadaCampos.add(textoQueCabe(this, MINI.x - 4, 30, pronto ? outro.nome : `Adversário: ${outro.nome}`, 150, estiloForte(18, corHex(outro.cor))).setOrigin(0, 0.5));
     this.desenharGramado(this.camadaCampos, MINI, outro.cor);
     const vagasOutro = vagasDoTime(outro);
     const campoOutro = vagasOutro.map((vaga, i) => ({ jogador: JOGADOR_POR_ID[outro.titulares[i]], vaga }));

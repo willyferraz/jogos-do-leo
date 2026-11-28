@@ -8,6 +8,9 @@ import { BONUS_GOSTOU, DURACAO_CONVERSA, ESPERA_CONVERSA, PENALIDADE_BRONCA } fr
 import { ABALO, LIMITE_MORAL, MOTIVACAO, calcularEntrosamento, motivoRivalidade, reacaoAoGol } from '../dados/rivalidades.js';
 
 export const MAX_TROCAS = 5;
+// Regra da IFAB (Lei 3): as 5 trocas só podem ser feitas em no máximo 3 paradas durante o jogo.
+// Trocas no intervalo (ou antes do jogo começar) não contam como parada.
+export const MAX_PARADAS = 3;
 const MORAL_GOL = 2; // ânimo de quem fez o gol ou deu a assistência
 
 // Quanto cada posição ajuda em cada parte do jogo.
@@ -142,6 +145,7 @@ export class Partida {
       campo: t.titulares.map((x) => ({ jogador: x.jogador, vaga: x.vaga, energia: 100, amarelos: 0, expulso: false, moral: 0, entrosamento: 0 })),
       banco: t.reservas.map((j) => ({ jogador: j, energia: 100 })),
       trocas: 0,
+      paradas: [], // momentos do jogo em que o time parou para trocar (veja momentoDaTroca)
       sairam: [],
       tatica: 'normal',
       pares: [],
@@ -260,6 +264,7 @@ export class Partida {
       this.tempo = 2;
       this.minuto = 45;
       this.descansar();
+      this.noIntervalo = true;
       return [{ tipo: 'intervalo' }];
     }
     if (this.tempo === 2 && this.minuto >= 90 + this.acrescimo[1]) {
@@ -269,6 +274,7 @@ export class Partida {
 
     this.minuto++;
     this.minutosJogados++;
+    this.noIntervalo = false;
     const eventos = [];
     this.encerrarConversas(eventos);
     if ((this.tempo === 1 && this.minuto === 45) || (this.tempo === 2 && this.minuto === 90)) {
@@ -315,7 +321,7 @@ export class Partida {
         e.machucado = true;
         this.lances.push({ tipo: 'contusao', time: ti, minuto: this.rotuloMinuto, jogador: e.jogador });
         this.marcar(e.jogador, 'contusao');
-        const podeTrocar = t.trocas < MAX_TROCAS && t.banco.length > 0;
+        const podeTrocar = t.trocas < MAX_TROCAS && t.banco.length > 0 && this.podeParar(ti);
         if (podeTrocar) {
           // O jogo espera o treinador escolher quem entra (veja substituir).
           this.trocaPendente = { time: ti, idx };
@@ -469,11 +475,27 @@ export class Partida {
     for (const t of this.times) for (const e of t.campo) e.energia = Math.min(100, e.energia + 8);
   }
 
+  // Em que parada do jogo estamos: o minuto de agora, ou null no intervalo e antes do jogo começar (não contam).
+  momentoDaTroca() {
+    return this.noIntervalo || this.minutosJogados === 0 ? null : this.minutosJogados;
+  }
+
+  // O time ainda pode trocar agora? Se já parou para trocar neste momento, pode fazer mais trocas na mesma parada.
+  podeParar(ti) {
+    const momento = this.momentoDaTroca();
+    const p = this.times[ti].paradas;
+    return momento == null || p.includes(momento) || p.length < MAX_PARADAS;
+  }
+
   // Coloca um reserva no lugar de um jogador em campo.
   substituir(ti, idxCampo, idxBanco) {
     const t = this.times[ti];
     if (this.encerrada) return { ok: false, msg: 'O jogo já acabou.' };
     if (t.trocas >= MAX_TROCAS) return { ok: false, msg: `${t.nome} já fez as ${MAX_TROCAS} trocas.` };
+    if (!this.podeParar(ti)) {
+      const dica = this.tempo === 1 ? ' Dá para trocar no intervalo.' : '';
+      return { ok: false, msg: `${t.nome} já parou o jogo ${MAX_PARADAS} vezes para trocar.${dica}` };
+    }
     const e = t.campo[idxCampo];
     if (!e || e.expulso) return { ok: false, msg: e?.machucado ? 'Ele já saiu machucado.' : 'Jogador expulso não pode ser substituído.' };
     const pendente = this.trocaPendente;
@@ -486,6 +508,8 @@ export class Partida {
     t.campo[idxCampo] = { jogador: b.jogador, vaga: e.vaga, energia: b.energia, amarelos: 0, expulso: false, moral: 0, entrosamento: 0 };
     t.banco.splice(idxBanco, 1);
     t.trocas++;
+    const momento = this.momentoDaTroca();
+    if (momento != null && !t.paradas.includes(momento)) t.paradas.push(momento);
     this.lances.push({ tipo: 'troca', time: ti, minuto: this.rotuloMinuto, jogador: b.jogador, saiu: e.jogador });
     if (pendente && pendente.time === ti && pendente.idx === idxCampo) this.trocaPendente = null;
     this.atualizarEntrosamento(ti);

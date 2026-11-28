@@ -366,6 +366,22 @@ const GERAIS = {
     g.fillStyle(0xff8a80, 1);
     g.fillPoints(pts([[-s * 0.55, -s * 0.12], [-s * 0.45, -s * 0.12], [-s * 0.45, s * 0.12], [-s * 0.55, s * 0.12]]), true);
   },
+  // Casinha (voltar ao início).
+  casa(g, s) {
+    g.fillStyle(PRETO, 1);
+    g.fillTriangle(-s * 0.48, -s * 0.02, s * 0.48, -s * 0.02, 0, -s * 0.46);
+    g.fillRect(-s * 0.32, -s * 0.06, s * 0.64, s * 0.5);
+    g.fillStyle(0xdfe6f5, 1).fillRect(-s * 0.09, s * 0.14, s * 0.18, s * 0.3);
+  },
+  // Bandeira branca (abandonar a partida).
+  bandeiraBranca(g, s) {
+    g.fillStyle(PRETO, 1).fillRect(-s * 0.34, -s * 0.44, s * 0.08, s * 0.9);
+    g.fillStyle(0xffffff, 1);
+    g.lineStyle(Math.max(1, s * 0.05), PRETO, 1);
+    const pts = [[-s * 0.26, -s * 0.42], [s * 0.1, -s * 0.34], [s * 0.42, -s * 0.4], [s * 0.42, s * 0.02], [s * 0.1, s * 0.08], [-s * 0.26, 0]].map(([x, y]) => new Phaser.Geom.Point(x, y));
+    g.fillPoints(pts, true);
+    g.strokePoints(pts, true);
+  },
   // Engrenagem (configurações).
   engrenagem(g, s) {
     g.fillStyle(0x1d2b53, 1);

@@ -106,7 +106,7 @@ export default class CenaPartida extends Phaser.Scene {
       this.intervaloPendente = false;
     }
     this.lancesAntesDaPausa = this.partida.lances.length;
-    this.scene.launch('CenaPausa', { partida: this.partida, motivo });
+    this.scene.launch('CenaPausa', { partida: this.partida, motivo, estado: this.estado });
     this.scene.pause();
   }
 
@@ -117,7 +117,7 @@ export default class CenaPartida extends Phaser.Scene {
     this.atualizarFichas();
     // Voltando da tela do pênalti: mostra o resultado no campo.
     if (dados?.penalti) this.depoisDoPenalti(dados.penalti);
-    // Trocas feitas na pausa: um alerta rápido para cada uma ("sai fulano, entra beltrano").
+    // Trocas feitas na pausa: um quadro por time com todas as trocas ("sai fulano, entra beltrano").
     if (this.lancesAntesDaPausa != null) {
       const trocas = this.partida.lances.slice(this.lancesAntesDaPausa).filter((l) => l.tipo === 'troca');
       this.lancesAntesDaPausa = null;
@@ -125,18 +125,48 @@ export default class CenaPartida extends Phaser.Scene {
     }
   }
 
-  // Um alerta por troca, um depois do outro; o relógio espera.
+  // Um quadro por time (com todas as trocas que ele fez de uma vez), um depois do outro; o relógio espera.
   mostrarTrocas(trocas) {
     this.mostrandoTrocas = true;
-    const proxima = (k) => {
-      if (k >= trocas.length) {
+    const grupos = [0, 1].map((ti) => trocas.filter((l) => l.time === ti)).filter((g) => g.length);
+    const proximo = (k) => {
+      if (k >= grupos.length) {
         this.mostrandoTrocas = false;
         return;
       }
-      this.mostrarTroca(trocas[k]);
-      this.time.delayedCall(1900, () => proxima(k + 1));
+      const g = grupos[k];
+      const duracao = g.length === 1 ? 1500 : 2000 + 500 * g.length;
+      if (g.length === 1) this.mostrarTroca(g[0]);
+      else this.mostrarVariasTrocas(g, duracao);
+      this.time.delayedCall(duracao + 400, () => proximo(k + 1));
     };
-    proxima(0);
+    proximo(0);
+  }
+
+  // Várias trocas na mesma parada: um quadro só, uma linha por troca.
+  mostrarVariasTrocas(trocas, duracao) {
+    const t = this.partida.times[trocas[0].time];
+    const LINHA = 74;
+    const altura = 104 + trocas.length * LINHA;
+    const c = this.add.container(CAMPO.x + CAMPO.w / 2, CAMPO.y + CAMPO.h / 2).setDepth(10);
+    c.add(caixa(this, 0, 0, 620, altura, { cor: TEMA.painelEscuro, raio: 28, alfa: 0.95, borda: t.cor, bordaAlfa: 0.8, larguraBorda: 4, sombra: 0.6 }));
+    const topo = -altura / 2;
+    c.add(icone(this, -140, topo + 44, 'trocar', 30));
+    c.add(this.add.text(14, topo + 44, `${trocas.length} substituições`, estiloForte(32, corHex(t.cor))).setOrigin(0.5));
+    c.add(this.add.text(-150, topo + 84, 'Sai ▼', estiloForte(16, '#ff6b6b')).setOrigin(0.5));
+    c.add(this.add.text(150, topo + 84, 'Entra ▲', estiloForte(16, '#51cf66')).setOrigin(0.5));
+    trocas.forEach((l, k) => {
+      const y = topo + 104 + k * LINHA + LINHA / 2;
+      c.add(fotoJogador(this, -270, y, l.saiu, 26, t.cor, 3));
+      c.add(textoQueCabe(this, -234, y, l.saiu.curto, 170, estiloForte(22)).setOrigin(0, 0.5));
+      c.add(this.add.text(0, y, '➜', estiloForte(30, '#ffffff')).setOrigin(0.5));
+      c.add(fotoJogador(this, 50, y, l.jogador, 26, t.cor, 3));
+      c.add(textoQueCabe(this, 86, y, l.jogador.curto, 190, estiloForte(22)).setOrigin(0, 0.5));
+      this.adicionarMensagem(`🔁 ${t.nome}: sai ${l.saiu.curto}, entra ${l.jogador.curto}.`);
+    });
+    c.setScale(0.4);
+    this.tweens.add({ targets: c, scale: 1, duration: 250, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: c, alpha: 0, delay: duracao, duration: 300, onComplete: () => c.destroy() });
   }
 
   mostrarTroca(l) {

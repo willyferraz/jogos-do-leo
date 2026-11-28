@@ -366,3 +366,24 @@ test('contusão sem ninguém escolher (simulador): entra o melhor reserva sozinh
   assert.equal(p.times[1].trocas, 1);
   assert.ok(!p.times[1].campo[9].machucado);
 });
+
+test('regra da IFAB: 5 trocas em no máximo 3 paradas (o intervalo não conta)', () => {
+  const p = new Partida(doisTimes().map(montarParaPartida), rngFixo(7));
+  const trocar = (idx) => p.substituir(0, idx, 0);
+  const avancar = (n) => { for (let k = 0; k < n; k++) { p.trocaPendente = null; p.penaltiPendente = null; p.passo(); } };
+  avancar(10);
+  assert.ok(trocar(9).ok);
+  assert.ok(trocar(10).ok, 'duas trocas na mesma parada');
+  avancar(5);
+  assert.ok(trocar(8).ok);
+  avancar(5);
+  assert.ok(trocar(7).ok);
+  assert.equal(p.times[0].paradas.length, 3);
+  avancar(5);
+  const r = trocar(6);
+  assert.ok(!r.ok && r.msg.includes('3 vezes'), r.msg);
+  // No intervalo pode trocar mesmo depois das 3 paradas.
+  while (!p.noIntervalo) avancar(1);
+  assert.ok(trocar(6).ok);
+  assert.equal(p.times[0].trocas, 5);
+});
