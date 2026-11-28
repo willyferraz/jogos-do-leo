@@ -4,6 +4,8 @@ import { JOGADORES } from '../dados/jogadores.js';
 import { jogadoresPadrao } from '../estado.js';
 import { TEMA, botao, caixa, corTextoSobre, estilo, estiloForte, fotoJogador, telaHD } from '../ui.js';
 
+const VERSAO = typeof __VERSAO__ === 'string' ? __VERSAO__ : '';
+
 export default class CenaTitulo extends Phaser.Scene {
   constructor() {
     super('CenaTitulo');
@@ -18,6 +20,7 @@ export default class CenaTitulo extends Phaser.Scene {
 
   create() {
     telaHD(this);
+    this.sobre = null;
     // Craques flutuando de enfeite.
     const comFoto = JOGADORES.filter((j) => j.foto && this.textures.exists(`foto-${j.id}`));
     const escolhidos = Phaser.Utils.Array.Shuffle([...comFoto]).slice(0, 14);
@@ -47,10 +50,44 @@ export default class CenaTitulo extends Phaser.Scene {
     });
     this.add.text(640, 375, 'x', estiloForte(40, '#ffffff')).setOrigin(0.5);
 
-    const comecar = () => this.scene.start('CenaJogadores');
-    botao(this, 640, 490, 'Começar!', comecar, { largura: 300, altura: 80, tamanho: 36, icone: 'play' });
-    this.add.text(640, 553, 'ou aperte ESPAÇO', estilo(18, TEMA.textoSuave)).setOrigin(0.5);
-    this.input.keyboard.once('keydown-SPACE', comecar);
-    this.add.text(1268, 712, `versão ${typeof __VERSAO__ === 'string' ? __VERSAO__ : ''}`, estilo(14, TEMA.textoSuave)).setOrigin(1, 1).setAlpha(0.7);
+    const comecar = () => !this.sobre && this.scene.start('CenaJogadores');
+    botao(this, 640, 482, 'Começar!', comecar, { largura: 300, altura: 80, tamanho: 36, icone: 'play' });
+    this.add.text(640, 540, 'ou aperte ESPAÇO', estilo(16, TEMA.textoSuave)).setOrigin(0.5);
+    this.input.keyboard.on('keydown-SPACE', comecar);
+
+    // Crédito, bem discreto, no pé do quadro.
+    this.add
+      .text(640, 568, 'Desenvolvido por Leonardo Ferraz aos seus 6 anos de idade, com a ajuda do Claude  ·  Novembro de 2026', estilo(14, TEMA.textoSuave))
+      .setOrigin(0.5)
+      .setAlpha(0.85);
+    botao(this, 66, 700, 'Sobre', () => this.abrirSobre(), { largura: 108, altura: 34, tamanho: 15, cor: 0xdfe6f5 });
+    this.add.text(1268, 712, `versão ${VERSAO}`, estilo(14, TEMA.textoSuave)).setOrigin(1, 1).setAlpha(0.7);
+  }
+
+  // Janelinha "Sobre": como o jogo foi feito.
+  abrirSobre() {
+    if (this.sobre) return;
+    const c = this.add.container(640, 360).setDepth(100);
+    const fundo = this.add.rectangle(0, 0, 1280, 720, 0x000000, 0.6).setInteractive();
+    c.add(fundo);
+    c.add(caixa(this, 0, 0, 760, 560, { cor: TEMA.painelEscuro, raio: 28, borda: 0xffd54f, bordaAlfa: 0.8, larguraBorda: 3, sombra: 0.6 }));
+    c.add(this.add.text(0, -236, 'Sobre o jogo', estiloForte(38, '#ffd54f')).setOrigin(0.5));
+    const texto = [
+      'O Craques do Léo Ferraz foi criado em novembro de 2026 pelo Léo (Leonardo Ferraz, 6 anos) e pelo papai, com a ajuda do Claude, uma inteligência artificial.',
+      'As ideias vieram do Léo e do papai: quais craques entram, como o time é montado, o que acontece no jogo. O papai conversava com o Claude, que escrevia o código, desenhava as telas e testava tudo com milhares de partidas de mentirinha.',
+      'Como o Léo ainda está aprendendo a ler, quase tudo tem foto, cor ou desenho.',
+      'Foi crescendo aos poucos: 210 craques com foto, entrosamento de quem jogou junto, conversa do treinador, pênaltis, editar o posicionamento, contusões e jogar no tablet.',
+    ].join('\n\n');
+    c.add(this.add.text(-340, -196, texto, estilo(18, '#ffffff', { wordWrap: { width: 680 }, lineSpacing: 4 })));
+    c.add(this.add.text(0, 196, `Versão ${VERSAO}  ·  Novembro de 2026`, estilo(15, TEMA.textoSuave)).setOrigin(0.5));
+    c.add(botao(this, 0, 240, 'Fechar', () => this.fecharSobre(), { icone: 'ok', largura: 180, altura: 46, tamanho: 18, cor: 0xdfe6f5 }));
+    c.setScale(0.6);
+    this.tweens.add({ targets: c, scale: 1, duration: 220, ease: 'Back.easeOut' });
+    this.sobre = c;
+  }
+
+  fecharSobre() {
+    this.sobre?.destroy();
+    this.sobre = null;
   }
 }
