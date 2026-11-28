@@ -41,8 +41,13 @@ const FOLGA_CONTRA_ATAQUE = 1.15;
 
 // Jeito de um esquema (sem olhar os craques): defesa, meio e ataque comparados a um 4-3-3 (1 = igual).
 export function perfilDoEsquema(vagas) {
-  return Object.fromEntries(['def', 'meio', 'ata'].map((s) => [s, vagas.reduce((t, v) => t + peso(s, v.pos), 0) / BASE[s]]));
+  const perfil = Object.fromEntries(['def', 'meio', 'ata'].map((s) => [s, vagas.reduce((t, v) => t + peso(s, v.pos), 0) / BASE[s]]));
+  perfil.def *= buracosNaDefesa(vagas).total;
+  return perfil;
 }
+
+// Quanto a defesa furada deixa o goleiro exposto (chute vira gol com mais facilidade).
+const EXPOSICAO_GOLEIRO = 1.2;
 
 const limitar = (v, min, max) => Math.max(min, Math.min(max, v));
 
@@ -67,6 +72,34 @@ export const forcaDoGoleiro = (f) => Math.max(f, PISO_GOLEIRO);
 const FOLGA_GOLEADA = 3;
 const RELAXO_POR_GOL = 0.75;
 
+// Esquema esquisito na defesa leva punição grande (vale para o esquema montado e para o editado no campo):
+// - só 1 zagueiro (ou nenhum): o meio da defesa fica aberto;
+// - com menos de 3 zagueiros, cada lado sem lateral fica aberto;
+// - menos de 3 jogadores na linha de defesa (zagueiros + laterais).
+// Olha só o desenho (as vagas), não quem foi expulso: isso já pesa de outro jeito.
+export function buracosNaDefesa(vagas) {
+  const n = (pos) => vagas.filter((v) => v.pos === pos).length;
+  const zag = n('ZAG');
+  let meio = zag === 0 ? 0.3 : zag === 1 ? 0.5 : 1;
+  let lados = 1;
+  const motivos = [];
+  if (zag <= 1) motivos.push(zag === 0 ? 'sem zagueiro' : 'só 1 zagueiro');
+  if (zag < 3) {
+    const semLado = ['LE', 'LD'].filter((p) => n(p) === 0).length;
+    lados = 0.7 ** semLado;
+    if (semLado) motivos.push(semLado === 2 ? 'sem laterais' : n('LE') ? 'sem lateral direito' : 'sem lateral esquerdo');
+  }
+  const linha = zag + n('LE') + n('LD');
+  let total = Math.sqrt(meio * lados);
+  if (linha < 3) {
+    total *= 0.8;
+    meio *= 0.85;
+    lados *= 0.85;
+    motivos.push(`só ${linha} na defesa`);
+  }
+  return { meio, lados, total, motivos };
+}
+
 // Força do time em cada parte do campo.
 export function calcularSetores(campo) {
   const soma = Object.fromEntries(Object.keys(PESOS).map((s) => [s, 0]));
@@ -82,6 +115,10 @@ export function calcularSetores(campo) {
   }
   const r = { gol };
   for (const s of Object.keys(PESOS)) r[s] = soma[s] / BASE[s];
+  const buraco = buracosNaDefesa(campo.filter((e) => e?.vaga).map((e) => e.vaga));
+  r.def *= buraco.total;
+  r.defMeio *= buraco.meio;
+  r.defLados *= buraco.lados;
   return r;
 }
 
@@ -394,7 +431,9 @@ export class Partida {
     const f = forcaEfetiva(e);
     const saldo = this.placar[ti] - this.placar[1 - ti];
     const relaxo = !penalti && saldo >= FOLGA_GOLEADA ? RELAXO_POR_GOL ** (saldo - FOLGA_GOLEADA + 1) : 1;
-    const pGol = penalti ? chanceDeGolPenalti(e.jogador, forcaGoleiro) : limitar(0.28 * (f / forcaGoleiro) ** 1.5, 0.1, 0.5) * relaxo;
+    // Defesa furada (esquema esquisito): o atacante chega mais livre na cara do goleiro.
+    const furo = penalti ? 1 : 1 + EXPOSICAO_GOLEIRO * (1 - buracosNaDefesa(this.times[1 - ti].campo.map((o) => o.vaga)).total);
+    const pGol = penalti ? chanceDeGolPenalti(e.jogador, forcaGoleiro) : limitar(0.28 * (f / forcaGoleiro) ** 1.5 * furo, 0.1, 0.6) * relaxo;
     const x = this.rng();
     const resultado = x < pGol ? 'gol' : x < pGol + (1 - pGol) * 0.55 ? 'defesa' : 'fora';
     this.estatisticas.chutes[ti]++;

@@ -10,7 +10,7 @@ import { FORMACOES, LIMITES, POSICOES, REGIOES, AREA_LIVRE, contarPosicoes, corD
 import { BONUS_ENTROSAMENTO, calcularEntrosamento, mesmaEpocaNaSelecao } from '../dados/rivalidades.js';
 import { historicoJuntos, nomeTemporada } from '../dados/carreiras.js';
 import { nomePais } from '../dados/paises.js';
-import { calcularSetores, perfilDoEsquema } from '../logica/partida.js';
+import { buracosNaDefesa, calcularSetores, perfilDoEsquema } from '../logica/partida.js';
 import { escolherReservas, mediaDosSetores } from '../logica/reservas.js';
 import { confirmar as confirmarNaTela, COR_ENTROSAMENTO, FONTE_FORTE, corTextoSobre, TEMA, botao, caixa, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, linhaEntrosamento, telaHD, textoNome, textoQueCabe } from '../ui.js';
 
@@ -226,7 +226,14 @@ export default class CenaMontagem extends Phaser.Scene {
       gb.lineStyle(3, 0xffffff, 0.9).lineBetween(x0 + larg / 2, y - 5, x0 + larg / 2, y + 21);
     });
     this.camadaCampos.add(gb);
-    this.camadaCampos.add(this.add.text(1070, 410, 'A risca branca é um time equilibrado.', estilo(13, TEMA.textoSuave)).setOrigin(0.5));
+    // Defesa furada (só 1 zagueiro, sem laterais...): avisa em vermelho, porque o time vai levar muitos gols.
+    const furos = buracosNaDefesa(ed.vagas).motivos;
+    if (furos.length) {
+      this.camadaCampos.add(textoQueCabe(this, 1070, 398, '⚠️ Defesa furada!', 300, estiloForte(18, '#ff8a80')).setOrigin(0.5));
+      this.camadaCampos.add(textoQueCabe(this, 1070, 420, furos.join(', '), 300, estilo(13, '#ffcdd2')).setOrigin(0.5));
+    } else {
+      this.camadaCampos.add(this.add.text(1070, 410, 'A risca branca é um time equilibrado.', estilo(13, TEMA.textoSuave)).setOrigin(0.5));
+    }
   }
 
   editorNome() {

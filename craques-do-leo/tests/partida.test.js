@@ -403,3 +403,16 @@ test('motivação para a partida: rivalidade aumenta a chance de motivação e o
   assert.equal(e.motivacao, EFEITO_MOTIVACAO[e.humor]);
   assert.equal(Math.round(forcaEfetiva({ ...e, motivacao: 0 })) + e.motivacao, Math.round(forcaEfetiva(e)));
 });
+
+// ---------- Defesa furada ----------
+import { buracosNaDefesa } from '../src/logica/partida.js';
+
+test('defesa furada: formações prontas não levam punição; esquemas esquisitos levam', () => {
+  for (const [f, vagas] of Object.entries(FORMACOES)) assert.equal(buracosNaDefesa(vagas).total, 1, f);
+  const base = FORMACOES['4-3-3'];
+  const umZagueiro = base.map((v, i) => (i === 3 ? { ...v, pos: 'VOL' } : v));
+  const semLaterais = base.map((v, i) => (i === 1 ? { ...v, pos: 'VOL' } : i === 4 ? { ...v, pos: 'MEI' } : v));
+  assert.ok(buracosNaDefesa(umZagueiro).total < 0.8);
+  assert.ok(buracosNaDefesa(semLaterais).total < 0.8);
+  assert.ok(perfilDoEsquema(umZagueiro).def < perfilDoEsquema(base).def * 0.8);
+});
