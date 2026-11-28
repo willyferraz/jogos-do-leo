@@ -191,7 +191,20 @@ export default class CenaMontagem extends Phaser.Scene {
     this.vagaSelecionada = null;
     const outro = 1 - this.vez;
     if (times[outro].titulares.some((x) => x == null)) this.vez = outro;
+    this.ajustarAba();
     this.atualizar();
+  }
+
+  // Se o time da vez já preencheu as vagas da aba aberta, pula para uma aba que ainda tem vaga.
+  ajustarAba() {
+    const t = this.timeDaVez;
+    const vagas = FORMACOES[t.formacao];
+    const livres = vagas.filter((v, i) => t.titulares[i] == null).map((v) => abaDaPosicao(v.pos));
+    if (!livres.length || livres.includes(this.aba)) return;
+    const ordem = ABAS.map((a) => a.id);
+    const atual = ordem.indexOf(this.aba);
+    // A aba livre mais perto da que estava aberta.
+    this.aba = livres.sort((a, b) => Math.abs(ordem.indexOf(a) - atual) - Math.abs(ordem.indexOf(b) - atual))[0];
   }
 
   desfazer() {
