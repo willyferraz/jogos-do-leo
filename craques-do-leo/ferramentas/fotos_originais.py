@@ -21,9 +21,9 @@ def get(url):
 for i in sys.argv[1:]:
     m = re.search(r"\{ id: %s, nome: '((?:[^'\\]|\\.)*)'" % i, lendas)
     nome = m.group(1).replace("\\'", "'")
-    c = re.search(r"^\| %s \| \[[^\]]*\]\(https://commons\.wikimedia\.org/wiki/(File:[^)\s]+)\)" % re.escape(nome), creditos, re.M)
+    c = re.search(r"^\| %s \| \[([^\]]+)\]" % re.escape(nome), creditos, re.M)
     if not c: print("sem crédito:", i, nome, flush=True); continue
-    titulo = urllib.parse.unquote(c.group(1))
+    titulo = "File:" + c.group(1)
     ii = None
     for host in ("commons.wikimedia.org", "en.wikipedia.org"):
         try:
