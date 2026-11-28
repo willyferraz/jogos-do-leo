@@ -42,6 +42,7 @@ export default class CenaMontagem extends Phaser.Scene {
     telaHD(this);
     this.estado = estado;
     this.vez = 0;
+    this.vagaParaTirar = null; // craque marcado para sair do campo
     this.aba = 'GOL';
     this.selecionado = null; // id do craque escolhido
     this.vagaSelecionada = null; // índice da vaga escolhida no campo
@@ -140,6 +141,7 @@ export default class CenaMontagem extends Phaser.Scene {
 
   clicarVaga(i) {
     if (this.completo() || this.timeDaVez.titulares[i] != null) return;
+    this.vagaParaTirar = null;
     if (this.selecionado != null) {
       this.colocar(i, this.selecionado);
       return;
@@ -150,6 +152,7 @@ export default class CenaMontagem extends Phaser.Scene {
   }
 
   clicarCarta(id) {
+    this.vagaParaTirar = null;
     if (this.vagaSelecionada != null) {
       this.colocar(this.vagaSelecionada, id);
       return;
@@ -187,6 +190,7 @@ export default class CenaMontagem extends Phaser.Scene {
     const times = this.estado.times;
     times[this.vez].titulares[i] = id;
     this.historico.push({ ti: this.vez, i });
+    this.vagaParaTirar = null;
     this.selecionado = null;
     this.vagaSelecionada = null;
     const outro = 1 - this.vez;
@@ -207,9 +211,39 @@ export default class CenaMontagem extends Phaser.Scene {
     this.aba = livres.sort((a, b) => Math.abs(ordem.indexOf(a) - atual) - Math.abs(ordem.indexOf(b) - atual))[0];
   }
 
+  marcarParaTirar(i) {
+    this.vagaParaTirar = i;
+    this.selecionado = null;
+    this.vagaSelecionada = null;
+    this.atualizar();
+  }
+
+  // Tira um craque do campo. A vez continua do mesmo time: ele escolhe outro para jogar.
+  tirar(i) {
+    const t = this.timeDaVez;
+    const id = t.titulares[i];
+    if (id == null) return;
+    t.titulares[i] = null;
+    this.historico.push({ ti: this.vez, i, tirado: id });
+    this.vagaParaTirar = null;
+    this.vagaSelecionada = i;
+    this.aba = abaDaPosicao(FORMACOES[t.formacao][i].pos);
+    this.atualizar();
+  }
+
   desfazer() {
     const ultimo = this.historico.pop();
     if (!ultimo) return;
+    this.vagaParaTirar = null;
+    if (ultimo.tirado != null) {
+      // Desfazer uma retirada: o craque volta para a mesma vaga.
+      this.estado.times[ultimo.ti].titulares[ultimo.i] = ultimo.tirado;
+      this.vez = ultimo.ti;
+      this.selecionado = null;
+      this.vagaSelecionada = null;
+      this.atualizar();
+      return;
+    }
     this.estado.times[ultimo.ti].titulares[ultimo.i] = null;
     this.estado.times.forEach((t) => (t.reservas = []));
     this.vez = ultimo.ti;
@@ -227,7 +261,9 @@ export default class CenaMontagem extends Phaser.Scene {
     } else {
       this.titulo.setText(`Vez de ${this.timeDaVez.nome}`).setColor(corHex(this.timeDaVez.cor));
       this.dica.setText(
-        this.vagaSelecionada != null
+        this.vagaParaTirar != null
+          ? 'Toque de novo no craque (ou no X) para tirar ele do campo.'
+          : this.vagaSelecionada != null
           ? 'Agora toque no craque que vai jogar nessa posição.'
           : 'Arraste um craque até uma bolinha do campo, ou toque numa bolinha vazia.',
       );
@@ -389,7 +425,7 @@ export default class CenaMontagem extends Phaser.Scene {
       this.camadaCampos.add(g);
     });
     this.camadaCampos.add(
-      this.add.text(940, 572, 'Tracejado: entrosamento (+2). Verde = mesma\nseleção, amarelo = jogaram juntos num clube.\nNota: verde = posição certa, amarelo =\nparecida, vermelho = longe.', estilo(12, TEMA.textoSuave, { lineSpacing: 2 })),
+      this.add.text(940, 564, 'Tracejado: entrosamento (+2). Verde = mesma\nseleção, amarelo = jogaram juntos num clube.\nNota: verde = posição certa, amarelo =\nparecida, vermelho = longe.', estilo(12, TEMA.textoSuave, { lineSpacing: 2 })),
     );
   }
 
@@ -397,7 +433,24 @@ export default class CenaMontagem extends Phaser.Scene {
     const { x, y } = this.naTela(CAMPO, vaga);
     const t = this.timeDaVez;
     if (j) {
-      this.camadaCampos.add(fotoJogador(this, x, y, j, 26, t.cor, 4));
+      const foto = fotoJogador(this, x, y, j, 26, t.cor, 4);
+      this.camadaCampos.add(foto);
+      if (!this.completo()) {
+        // Tocar num craque já escolhido marca ele; tocar de novo (ou no X) tira ele do campo.
+        const alvo = this.add.circle(x, y, 28, 0xffffff, 0.001).setInteractive({ useHandCursor: true });
+        alvo.on('pointerdown', () => (this.vagaParaTirar === i ? this.tirar(i) : this.marcarParaTirar(i)));
+        this.camadaCampos.add(alvo);
+      }
+      if (this.vagaParaTirar === i) {
+        this.camadaCampos.add(this.add.circle(x, y, 31).setStrokeStyle(4, 0xff5252, 1));
+        const xb = this.add.circle(x - 28, y - 22, 14, 0xff5252).setStrokeStyle(2, 0xffffff).setInteractive({ useHandCursor: true });
+        xb.on('pointerdown', () => this.tirar(i));
+        const gx = this.add.graphics();
+        gx.lineStyle(3.5, 0xffffff, 1);
+        gx.lineBetween(x - 33, y - 27, x - 23, y - 17);
+        gx.lineBetween(x - 23, y - 27, x - 33, y - 17);
+        this.camadaCampos.add([xb, gx]);
+      }
       this.camadaCampos.add(
         textoNome(this, x, y + 28, j.curto, 90, estilo(14, '#ffffff', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 4, align: 'center' })).setOrigin(0.5, 0),
       );
