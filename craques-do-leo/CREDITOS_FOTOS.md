@@ -445,3 +445,9 @@ Estas não vieram do Wikimedia Commons: foram enviadas para o jogo (uso pessoal,
 - Rogério Ceni
 - Sylvinho
 - Rivaldo
+- Júlio César
+- Juanfran
+- Leonardo
+- Fernandinho
+- Stefan Effenberg
+- Juninho Paulista
