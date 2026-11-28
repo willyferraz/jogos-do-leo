@@ -4,7 +4,10 @@ Os jogos que o Léo e o papai estão criando juntos. Cada jogo fica na sua próp
 
 | Jogo | Pasta | O que é |
 | --- | --- | --- |
-| ⚽ **Craques do Léo** | [`craques-do-leo/`](craques-do-leo/) | Futebol para dois: monte o time com craques de verdade e desafie o adversário. |
+| ⚽ **Craques do Léo Ferraz** | [`craques-do-leo/`](craques-do-leo/) | Futebol para dois: monte o time com craques de verdade e desafie o adversário. |
+
+📖 **[A história de como o Craques do Léo Ferraz foi feito](craques-do-leo/README.md)**, contada para o Léo ler quando crescer.
+🎮 Jogue em https://willyferraz.github.io/jogos-do-leo/
 
 ## Preparando o notebook (só na primeira vez)
 
@@ -18,7 +21,7 @@ Os jogos que o Léo e o papai estão criando juntos. Cada jogo fica na sua próp
 
 ## Jogando um jogo
 
-Entre na pasta do jogo e rode os comandos dele. Para o Craques do Léo:
+Entre na pasta do jogo e rode os comandos dele. Para o Craques do Léo Ferraz (detalhes em [COMO-FUNCIONA.md](craques-do-leo/COMO-FUNCIONA.md)):
 ```
 cd C:\Users\willy\jogos-do-leo\craques-do-leo
 npm install

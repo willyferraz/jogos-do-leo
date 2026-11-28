@@ -1,201 +1,268 @@
-# Craques do Léo ⚽
+# Craques do Léo Ferraz ⚽
 
-Um jogo de futebol para duas pessoas no mesmo computador, feito pelo Léo e pelo papai.
-Ganha quem montar o melhor time e der as melhores instruções durante o jogo!
-Feito com [Phaser 3](https://phaser.io/) e [Vite](https://vite.dev/), roda no navegador.
+### A história de como este jogo foi feito
 
-## Como rodar
+> Léo, este texto é para você ler quando crescer.
+> Ele conta como você e o papai fizeram o seu primeiro jogo de videogame, em novembro de 2026,
+> quando você tinha 6 anos e ainda estava aprendendo a ler.
 
-No terminal do VS Code (a primeira parte do caminho pode mudar no seu computador):
-```
-cd C:\Users\willy\jogos-do-leo\craques-do-leo
-npm install
-npm run dev
-```
-O navegador abre sozinho no jogo. Para parar, aperte `Ctrl + C` no terminal.
-Para pegar a versão nova: pare o jogo, rode `git pull` e depois `npm install` e `npm run dev`.
+Para jogar: **https://willyferraz.github.io/jogos-do-leo/**
+A parte técnica (como rodar, as regras e onde fica cada coisa) está em [COMO-FUNCIONA.md](COMO-FUNCIONA.md).
 
-## Como se joga
+---
 
-0. **Quem vai jogar?**: escreva o nome de cada time (pode ser o Léo, o papai ou um amigo) e
-   escolha a cor entre 32 opções. Se um time pega uma cor, o outro não pode usar nenhuma cor
-   da mesma família (por exemplo, nenhum outro tom de azul).
-   Sempre começa com Léo (azul bem claro) e Papai (amarelo).
-1. **Esquema tático**: cada um escolhe o desenho do time entre 8 opções: 4-3-3, 4-4-2,
-   4-2-3-1, 4-1-4-1, 4-3-1-2 (losango), 3-4-3, 5-3-2 e 3-5-2.
-   **Editar posicionamento** (botão "Mudar" no cartão, ou "Posicionamento" antes do primeiro craque):
-   arraste as bolinhas pelo campo. Cada região colorida é uma posição; levar um meio-campo
-   para a beirada de trás vira lateral, por exemplo. Limites: 1 GOL (fixo), 1 LE, 1 LD,
-   até 4 ZAG, 3 VOL, 4 MC, 3 MEI, 3 ATA, 1 PE e 1 PD. As barras "Jeito do time" mostram
-   como fica a defesa, o meio e o ataque. O desenho muda o jogo: mais gente na frente cria mais,
-   mas defende menos, e um time com pouca gente atrás leva contra-ataques.
-   Durante a partida o esquema não muda.
-2. **Escalação**: um de cada vez, cada um coloca um craque numa posição do seu campo.
-   Dá para **arrastar** a carta até a bolinha, ou **tocar numa bolinha vazia** e depois no craque.
-   Ao tocar na bolinha, a lista já mostra os jogadores daquela posição, com foto.
-   Cada posição tem a sua aba (GOL, LD, ZAG, LE, VOL, MC, MEI, PD, PE, ATA), sem barra de rolagem.
-   O meio-campo usa tons de azul: escuro = volante (VOL), médio = meio-campo (MC), claro = meia (MEI).
-   Exceções (craques que jogam bem em mais de uma posição): Vitinha também de volante, Raphinha (centroavante) também nas duas pontas,
-   Messi também de ponta direita e Cristiano Ronaldo também de ponta esquerda. Dá para criar outras em `POSICOES_EXTRAS`, no arquivo `src/dados/posicoes.js`.
-   São 100 craques dos principais times da Europa. Quem pegou primeiro, levou.
-   Errou? Use o botão **Desfazer**.
-3. **Reservas automáticos**: cada time recebe 7 reservas (1 goleiro, 2 de defesa, 2 de meio e
-   2 de ataque), sempre com nota **menor que a média dos titulares** daquele setor.
-4. **Partida**: simulada minuto a minuto, com passes, chutes, defesas, faltas, cartões,
-   pênaltis, intervalo e acréscimos.
-5. **Instruções**: durante o jogo, cada time pode mudar a instrução a qualquer momento
-   (veja abaixo).
-6. **Substituições**: aperte **ESPAÇO** para pausar. Clique num jogador do campo e depois
-   num reserva para trocar. Até 5 trocas por time. No intervalo a tela de trocas abre sozinha.
+## Antes do jogo: as escalações
 
-## O que deixa um time mais forte
+Tudo começou bem antes de qualquer computador. O Léo e o papai passavam um tempão montando
+escalações. Cada um fazia o seu time ideal, com os craques que mais gostava, e os dois discutiam
+quem tinha o melhor time.
 
-- **Posição certa**: cada jogador tem uma nota na posição dele. Fora dela a nota cai
-  (verde = posição certa, amarelo = parecida, laranja e vermelho = longe). Posições
-  parecidas perdem pouco (meio-campista de volante perde 6%); muito diferentes perdem
-  bastante (centroavante na lateral perde 40%). A tabela completa está em `src/dados/posicoes.js`.
-- **Entrosamento** (tracejado entre os dois no campo):
-  - **linha roxa (+4 cada)**: jogaram juntos no mesmo clube por **5 temporadas completas ou mais** (é raro);
-  - **linha verde (+2 cada)**: jogadores da **mesma seleção**, ou que jogaram juntos no mesmo clube
-    por **3 ou 4 temporadas completas**;
-  - **linha laranja (+1 cada)**: jogaram juntos no mesmo clube por **1 ou 2 temporadas completas**;
-  - menos de 1 temporada completa juntos: nada.
-  Cada jogador ganha no máximo +6. Só vale entre setores vizinhos: goleiro com defesa,
-  defesa com defesa e meio, meio com todos (menos o goleiro), ataque com meio e ataque.
-- **Como manter as carreiras (refazer sempre que entrar um craque novo)**: em
-  `src/dados/carreiras.js` cada craque tem a lista `[clube, primeira temporada, última temporada]`
-  (a temporada é o ano em que começa: 2023 = 2023/24). Ao adicionar um jogador:
-  1. pesquise a carreira dele (Wikipédia ou Transfermarkt) e escreva todos os clubes, com empréstimos
-     no clube onde ele jogou de fato;
-  2. se ele trocou de clube no meio de uma temporada, coloque aquele ano nos dois clubes: o jogo
-     entende que naquele ano ele não completou a temporada em nenhum dos dois;
-  3. confira também a carreira dos craques que jogaram com ele, e atualize quem mudou de clube;
-  4. rode `npm test`. O jogo calcula sozinho os pares verdes e laranjas a partir dessa tabela.
-- **Cansaço**: todo mundo cansa durante o jogo e corre menos. Um reserva entra descansado.
-- **Rivalidades**: quando um jogador faz gol, os rivais dele no outro time reagem.
-  Goleiros e defensores ficam **abalados** (-5) e meias e atacantes ficam **motivados** (+4)
-  até o fim do jogo. São rivais: jogadores de clássicos (Real Madrid x Barcelona,
-  Manchester City x Manchester United, Bayern x Dortmund...), de seleções rivais
-  (Brasil x Argentina, Espanha x Portugal...) e duelos famosos (Messi x Cristiano Ronaldo).
+Depois de um tempo, a gente começou a colocar essas escalações no Gemini, uma inteligência
+artificial, para ele simular as partidas e dizer quem ganhava. Era divertido, mas faltava
+alguma coisa: ver o jogo acontecendo, fazer as trocas, gritar no gol.
 
-## Instruções durante o jogo
+Daí veio a ideia: **e se a gente fizesse o nosso próprio jogo?** Um lugar para montar os times,
+ver quem ganha e fazer aquela resenha boa entre pai e filho, discutindo quem é melhor jogador do que quem.
 
-Cada botão tem um desenho para o Léo entender sem ler: um campinho visto de cima, com o time atacando para cima.
+O jogo foi feito com a ajuda do **Claude**, outra inteligência artificial. O papai explicava o que
+queria, falando (muitas vezes com você do lado, ouvindo e dando palpite), e o Claude escrevia o código,
+desenhava as telas, procurava as fotos dos jogadores e testava tudo com milhares de partidas de mentirinha.
 
-| Instrução | Desenho | O que faz | Bom contra | Cuidado |
-| --- | --- | --- | --- | --- |
-| Normal | bola no meio | Joga do jeito de sempre | | |
-| Pelo meio | uma seta amarela pelo meio | Ataca com meias e centroavante contra os zagueiros | zagueiros fracos | retranca fecha o meio |
-| Pelas laterais | duas setas pelos lados | Ataca com pontas e laterais contra os laterais | laterais fracos e retranca | |
-| Pressionar | setas vermelhas em cima da bola | Rouba a bola lá na frente (mais posse) | times que tocam a bola | cansa muito, faz mais faltas e quem passa da pressão acha espaço |
-| Tudo ao ataque | três setas laranja para frente | Muito mais chances de gol | quando precisa virar o jogo | o adversário também chega muito e o time cansa |
-| Retranca | um muro de tijolos na frente do gol | Todo mundo defende | segurar uma vitória | ataca pouco e perde para quem ataca pelas laterais |
+---
 
-## Treinador
+## Sexta-feira, 27 de novembro de 2026, à noite
 
-Embaixo das instruções ficam três botões do treinador, cada um com um desenho:
+### 19h36: "Estamos começando a fazer um jogo"
 
-| Botão | Desenho | O que faz |
+A primeira mensagem do papai foi assim:
+
+> *"Estamos começando a fazer um projeto de um jogo que eu vou fazer com meu filho, Léo.
+> Ele é uma criança de 6 anos..."*
+
+Antes de pensar no jogo, foi preciso preparar o notebook. O papai instalou o Node.js, o VS Code
+e o Git, que são as ferramentas de quem programa. Deu erro logo de cara: o Windows não deixava os
+comandos rodarem, e o Git ainda não estava instalado. Resolvido isso, apareceu na tela o primeiro
+"jogo": uma bolinha amarela que andava com as setas e pegava estrelas. Era só um teste, para
+ver se tudo funcionava.
+
+| A primeira tela | O "jogo" de teste |
+| --- | --- |
+| ![Primeira tela](historia/01-esqueleto-titulo.jpg) | ![Bolinha pegando estrelas](historia/02-esqueleto-jogo.jpg) |
+
+### 20h03: a ideia do jogo
+
+O papai mostrou um site de futebol chamado 7a0 como inspiração. Mas o nosso jogo seria diferente:
+
+> *"O nosso é um jogo para eu e ele jogarmos montando escalações e fazendo jogos simulados
+> utilizando regras do futebol. A habilidade será de quem montar melhores times para enfrentar o outro."*
+
+As primeiras regras foram estas:
+- jogadores de verdade dos principais times da Europa, cada um com uma nota;
+- quem joga fora da sua posição fica pior;
+- 11 titulares e 7 reservas;
+- a barra de espaço pausa o jogo para fazer substituições.
+
+### 20h20: a primeira versão
+
+Uma hora depois, o **Craques do Léo** já existia: 50 craques, um de cada vez escolhendo,
+a escalação e uma partida simulada com bolinhas correndo no campo.
+
+| Escolha dos craques | Escalação |
+| --- | --- |
+| ![Primeira versão: escolha](historia/03-v1-escolha.jpg) | ![Primeira versão: escalação](historia/04-v1-escalacao.jpg) |
+| **A partida** | **As substituições** |
+| ![Primeira versão: partida](historia/05-v1-partida.jpg) | ![Primeira versão: trocas](historia/06-v1-substituicoes.jpg) |
+
+Era tudo bem simples: texto pequeno, bolinhas com letras e muita coisa escrita.
+
+### 20h45: tudo numa tela só
+
+A escolha e a escalação viraram uma tela só: você arrasta o craque direto para a bolinha do
+campo. Os reservas passaram a ser escolhidos sozinhos, sempre um pouco piores que os titulares.
+
+| Escolher o esquema | Arrastar o craque | Reservas automáticos |
 | --- | --- | --- |
-| Incentivar | carinha feliz | anima o time |
-| Orientar | prancheta com a jogada | explica o que fazer |
-| Dar bronca | carinha brava | chama a atenção do time |
+| ![Esquema](historia/07-v2-esquema.jpg) | ![Arrastar](historia/08-v2-arrastar.jpg) | ![Reservas](historia/09-v2-reservas.jpg) |
 
-Cada jogador tem um jeito: uns gostam de incentivo, outros de orientação, outros de bronca (aparece na tela de pausa: 👏, 📋 ou 😠).
-Quem gosta do jeito escolhido joga um pouquinho melhor por alguns minutos e ganha um **+** verde no campo.
-Bronca em quem não gosta atrapalha um pouco (**−** vermelho). Depois de conversar, o treinador precisa esperar um tempo para falar de novo.
-Qual é a melhor hora de usar cada coisa? Isso vocês descobrem jogando!
+### 21h30: fotos, cores e um jogo para quem ainda não lê
 
-## Contusões
+Aqui o jogo começou a ganhar a cara de hoje:
+- **100 craques**, quase todos com foto, baixadas do Wikimedia Commons (fotos livres para usar);
+- **8 esquemas táticos**: 4-3-3, 4-4-2, 4-2-3-1, 4-1-4-1, 4-3-1-2, 3-4-3, 5-3-2 e 3-5-2;
+- a tela **"Quem vai jogar?"**: sempre começa com Léo e Papai, mas dá para trocar o nome
+  (para quando um amigo quiser jogar) e escolher entre 32 cores. Se um pega azul, o outro não pode
+  pegar nenhum azul, para não confundir;
+- o **treinador**: durante o jogo dá para incentivar, orientar ou dar bronca no time.
+  Cada craque tem um jeito e gosta mais de um deles.
 
-Durante o jogo um craque pode se machucar (mais ou menos uma vez a cada 2 ou 3 partidas).
-Aparece o alerta **"Machucou!"** com a foto dele, e a tela de trocas abre com ele marcado:
-o jogo só continua depois de escolher o reserva que entra. Se o time já fez as 5 trocas
-(ou não tem ninguém no banco), ele sai e o time fica com um a menos.
-Quem tem histórico de muitas lesões na carreira se machuca bem mais, e o cansaço aumenta a chance.
-O histórico de cada craque fica em `src/dados/lesoes.js` (levantado nas biografias da Wikipédia
-e conferido com as lesões mais conhecidas).
+E então veio a regra mais importante do jogo todo. O papai pediu:
 
-## Onde fica cada coisa
+> *"O foco principal desse jogo é eu poder jogar junto com o Léo, que ainda não sabe ler.
+> Então você pode deixar escrito tudo, mas você tem que achar um ícone para que o Léo entenda."*
 
-```
-craques-do-leo/
-├── index.html                  a página que mostra o jogo
-├── src/
-│   ├── config.js               nomes e cores dos times
-│   ├── main.js                 configuração do jogo (tamanho da tela, cenas)
-│   ├── icones.js               os desenhos dos botões (para quem ainda não lê)
-│   ├── ui.js                   botões, campo e fotos usados em várias telas
-│   ├── dados/
-│   │   ├── jogadores.js        os 100 craques (nome, clube, seleção, posição, nota, foto)
-│   │   ├── posicoes.js         posições, formações e quanto a nota cai fora da posição
-│   │   ├── rivalidades.js      rivais e entrosamento
-│   │   ├── taticas.js          as instruções do jogo
-│   │   └── treinador.js        incentivar, orientar e dar bronca
-│   ├── logica/
-│   │   ├── partida.js          o "motor" que simula a partida
-│   │   ├── reservas.js         a regra dos reservas automáticos
-│   │   └── escalacao.js        prepara o time para a partida
-│   └── scenes/                 as telas do jogo
-├── tests/                      testes automáticos do motor (npm test)
-├── ferramentas/simular.js      técnicos robôs jogam milhares de partidas para conferir o equilíbrio
-├── CREDITOS_FOTOS.md           autores e licenças das fotos
-└── public/assets/
-    ├── jogadores/              fotos dos craques (<id>.png)
-    ├── imagens/                desenhos do Léo, escudos, uniformes
-    └── sons/                   sons e músicas
-```
+Desde então, **todo botão tem um desenho**: carinha feliz para incentivar, prancheta para orientar,
+carinha brava para dar bronca, setas para atacar e um muro de tijolos para a retranca.
 
-## Mudanças fáceis para fazer com o Léo
+| Quem vai jogar? | Botões com desenhos |
+| --- | --- |
+| ![Quem vai jogar](historia/10-quem-vai-jogar.jpg) | ![Botões com desenhos](historia/11-botoes-com-desenhos.jpg) |
 
-- **Nomes e cores que aparecem primeiro**: em `src/config.js` (lá também estão as 32 cores e as famílias).
-- **Notas e jogadores**: em `src/dados/jogadores.js`. Para adicionar um craque, copie uma
-  linha, use um `id` novo (101, 102...) e, se tiver foto, salve como
-  `public/assets/jogadores/101.png` (quadrada, de preferência 128 x 128) e marque `foto: true`.
-- **Rivalidades**: em `src/dados/rivalidades.js`.
-- **Velocidade da partida**: em `src/scenes/CenaPartida.js`, mude `MS_POR_MINUTO`.
-- **Número de trocas**: em `src/logica/partida.js`, mude `MAX_TROCAS`.
+### 21h50: "está parecendo o Elifoot de 1998"
 
-## Fotos
+O papai achou o visual velho, parecido com o Elifoot, um jogo de futebol famoso de quando ele era
+criança. Pediu algo moderno, inspirado no Football Manager, mas com cores vivas para criança.
+O jogo passou para Full HD, ganhou letras novas, painéis com sombra e fotos recortadas no rosto
+(antes às vezes só aparecia um olho ou a boca do jogador!).
 
-As fotos vêm do [Wikimedia Commons](https://commons.wikimedia.org), com licenças livres
-(Creative Commons ou domínio público). Os autores e as licenças estão em
-[CREDITOS_FOTOS.md](CREDITOS_FOTOS.md). Elas foram recortadas e diminuídas para o jogo.
+| Tela inicial | Montagem |
+| --- | --- |
+| ![Visual novo: título](historia/12-visual-novo-titulo.jpg) | ![Visual novo: montagem](historia/13-visual-novo-montagem.jpg) |
+| **Partida** | **Fim de jogo** |
+| ![Visual novo: partida](historia/14-visual-novo-partida.jpg) | ![Visual novo: fim](historia/15-visual-novo-fim.jpg) |
 
-## Testes
+### 22h00: o segredo do jogo
 
-```
-npm test
-```
-Roda milhares de partidas de mentira para conferir o motor: se o jogo termina, se times
-iguais ficam equilibrados, se as instruções funcionam e se os reservas seguem a regra.
+O papai pediu uma coisa especial. O Claude devia jogar milhares de partidas entre "técnicos robôs"
+para ter certeza de que nenhuma estratégia ficava imbatível, e de que um técnico esperto conseguia
+vencer mesmo com um time um pouco pior. Mas com uma condição:
 
-## Conferir o equilíbrio
+> *"Eu não quero que você me conte qual é a regra. A gente vai ter que descobrir isso jogando juntos."*
 
-`npm run simular` faz técnicos robôs jogarem milhares de partidas entre si e mostra quantas cada um ganhou.
-Serve para conferir que nenhuma estratégia fica imbatível depois de mudar alguma regra.
-(O resultado mostra os segredos do jogo: se não quiser saber, não leia!)
+Por isso, até hoje, nem o papai sabe a melhor hora de fazer cada coisa. É para vocês dois descobrirem.
 
-## Ideias para quando o jogo for online
+### 22h15 até a meia-noite: muitas ideias seguidas
 
-Lembrar o Willy disto quando formos colocar o jogo na internet.
+O papai ia jogando com você e mandando ideias, uma atrás da outra:
+- o meio-campo foi separado em **volante, meio-campo e meia** (VOL, MC e MEI), cada um com um tom de azul;
+- alguns craques jogam bem em mais de uma posição: **Vitinha** de volante, **Raphinha** de atacante e
+  nas pontas, **Messi** na ponta direita e **Cristiano Ronaldo** na ponta esquerda;
+- o **entrosamento**: uma linha tracejada liga craques que jogaram juntos na seleção ou no mesmo clube,
+  e os dois ficam um pouco melhores;
+- **marcas no campo** ao lado de quem fez gol, deu assistência (uma chuteira laranja) ou levou cartão;
+- **disputa de pênaltis** quando o jogo empata, com cada um escolhendo quem bate;
+- tocar **2 vezes** num craque tira ele do campo;
+- a **comemoração do gol** ficou mais longa, com a foto grande de quem marcou.
+  Foi por sua causa: você sempre perguntava **"gol de quem?"** e não dava tempo de ver;
+- um **placar grande**, porque o pequeno ninguém entendia;
+- o **pênalti durante o jogo**: o time escolhe o batedor, e a chance de gol vem do aproveitamento
+  real dele na carreira;
+- **alertas com a foto** do jogador em todo cartão e pênalti;
+- o **cansaço** ficou mais leve no primeiro tempo;
+- a bola virou a **bola clássica de gomos pretos e brancos**, como a da Copa de 1970;
+- a **tela final** mostra tudo o que aconteceu: gols, assistências, cartões, trocas e cada pênalti.
 
-- **Histórico das partidas**: guardar o resultado de cada jogo, a data, os times, quem fez os gols e quem deu as **assistências**, e os cartões.
-- **Estatísticas dos craques**, que vão crescendo conforme vocês jogam:
-  - artilheiros e gols por minuto jogado;
-  - assistências;
-  - cartões amarelos e vermelhos;
-  - goleiros com menos gols sofridos por jogo e por minuto jogado;
-  - craques mais escolhidos.
-- **Onde guardar**: no Firebase (Firestore), com login só da conta do Willy. Ninguém mais acessa por enquanto.
-- O GitHub não serve bem como banco de dados (cada jogo viraria um "commit"); o Firebase tem um plano grátis que dá e sobra para isso.
-- Até lá dá para guardar no próprio navegador como teste, mas some se trocar de computador.
+Numa disputa de pênaltis, o time do papai errou 3 seguidos e ele achou que era defeito. O Claude
+simulou 5.000 disputas e viu que era só azar: acontece mais ou menos 1 vez a cada 35.
 
-## Jogar no tablet (Android)
+### Meia-noite e meia: 210 craques
 
-O jogo fica em **https://willyferraz.github.io/jogos-do-leo/**. Ele só é publicado quando alguém manda
-(GitHub > Actions > **Publicar o jogo** > **Run workflow**; veja `.github/workflows/publicar.yml`).
-As novidades de cada versão ficam em `src/dados/novidades.js` e aparecem no jogo em **Sobre > Novidades**. No tablet, abra esse endereço no **Chrome**, toque no menu ⋮
-e em **"Adicionar à tela inicial"** (ou **"Instalar app"**). O ícone abre o jogo em tela cheia e
-funciona sem internet depois da primeira vez (as fotos ficam guardadas no aparelho).
-A versão aparece no canto da tela de título.
+O papai pediu **21 craques em cada posição**, 210 no total, e só jogadores que tivessem foto.
+Entraram até alguns que jogam no Brasil. As regras do entrosamento também foram revisadas uma por uma,
+olhando a carreira de cada craque. Uns 30 erros foram corrigidos, a maioria de empréstimos contados errado.
+
+Já era tarde. O papai perguntou se podia fechar o notebook. Podia: o trabalho continuava na nuvem.
+Durante a madrugada, as fotos de todos os 210 craques foram baixadas, e milhares de partidas foram
+jogadas para caçar defeitos. Um deles congelava a tela na revanche quando alguém era expulso.
+
+---
+
+## Sábado, 28 de novembro de 2026, de manhã
+
+### 8h20: ver os dois times e a bola de estrelas
+
+- Com os times prontos, um botão troca o campo grande entre **Léo e Papai**, e passar o dedo
+  numa linha de entrosamento mostra de onde ela vem (clube e anos, ou seleção).
+- A marca de gol era muito parecida com a bola do jogo. O papai mandou desenhos de bolas diferentes,
+  e a marca virou uma **bola dourada de estrelas**, que fica **vermelha no hat-trick** (3 gols).
+- Quem jogou junto **5 anos ou mais** ganhou uma **linha roxa**, que vale mais. Ninguém pode
+  ganhar mais que +6 de entrosamento, para não ficar forte demais.
+
+![Marca de gol](historia/16-marca-de-gol.jpg)
+
+### 8h50: o seu próprio esquema
+
+Agora dá para **arrastar as bolinhas** e inventar o esquema que quiser. Cada parte do campo é uma
+posição, mas com limites: só um goleiro, só um lateral de cada lado, até 4 zagueiros, e por aí vai.
+Um time com muita gente no ataque cria mais, mas leva contra-ataques.
+
+Logo depois vieram as **contusões**: um craque pode se machucar no meio do jogo e precisa sair.
+Quem se machuca muito na vida real se machuca mais no jogo também.
+
+| Editar posicionamento | Machucou! |
+| --- | --- |
+| ![Editor](historia/17-editor-posicionamento.jpg) | ![Machucou](historia/18-machucou.jpg) |
+
+### 9h05: versão 0.9, o jogo vai para o tablet
+
+O papai perguntou se dava para jogar no tablet. Dava! O jogo foi publicado num site, e no tablet
+ele vira um ícone, abre em tela cheia e funciona até sem internet. Essa foi a **versão 0.9**,
+a primeira versão oficial.
+
+Depois vieram:
+- **0.9.1**: as contusões;
+- **0.9.2**: o jogo ficou centralizado na tela e ganhou o nome **Craques do Léo Ferraz**;
+- **0.9.3**: na tela inicial, a frase *"Desenvolvido por Leonardo Ferraz aos seus 6 anos de idade,
+  com a ajuda do Claude · Novembro de 2026"* e o botão **Sobre**, que conta esta história em resumo.
+
+Enquanto isso você perguntava: *"Papai, queria jogar, sabe quando?"* 😄
+
+| Tela inicial | Sobre o jogo | Novidades |
+| --- | --- | --- |
+| ![Tela inicial](historia/19-tela-inicial.jpg) | ![Sobre](historia/20-sobre.jpg) | ![Novidades](historia/21-novidades.jpg) |
+
+### 9h20: o som do estádio
+
+O jogo ganhou som, todo feito pelo próprio jogo, com código, sem gravação nenhuma:
+- música suave e baixinha nas telas de escolha;
+- a torcida cantando o jogo inteiro;
+- o apito do juiz por cima da torcida, na falta, no cartão e no pênalti;
+- e o **grito de gol** da arquibancada, que cobre todo o resto.
+
+O papai não quis botão de som em todas as telas, então ficou só uma engrenagem pequenininha ⚙️ no canto.
+
+### 9h30: o Neymar
+
+Depois de montar o time inteiro, você viu que o **Neymar** estava na lista e ficou doido para tê-lo
+no time. Mas não dava para trocar sem desfazer tudo. Então o jogo mudou: com os times prontos,
+cada um pode fazer **uma troca final**. Toca 2 vezes no craque e escolhe outro.
+Também entraram os botões **Times aleatórios** (com o aviso: *"a graça desse jogo é você montar
+o seu elenco junto com a pessoa que está ao seu lado"*) e **Apagar tudo**.
+
+![Troca final](historia/22-troca-final.jpg)
+
+### 9h35: versão 0.9.4
+
+Tudo isso foi publicado na **versão 0.9.4**, para vocês testarem o som no tablet.
+
+---
+
+## Em números
+
+- **14 horas** da primeira mensagem até a versão 0.9.4 (com uma noite de sono no meio).
+- **Mais de 50 versões** salvas no GitHub, uma para cada ideia.
+- **210 craques**, todos com foto.
+- **8 esquemas** prontos, e quantos mais vocês inventarem.
+- **Milhares de partidas** jogadas por técnicos robôs para deixar o jogo justo.
+
+## As regras que nasceram de vocês dois
+
+| Ideia | De onde veio |
+| --- | --- |
+| Tudo tem desenho | O Léo ainda não sabia ler |
+| Comemoração longa com foto | O Léo perguntava "gol de quem?" |
+| Placar grande | O Léo não sabia quem estava ganhando |
+| Troca final de um craque | O Léo queria o Neymar |
+| O segredo do jogo fica escondido | Para o papai não levar vantagem sobre o Léo |
+| Times começam com Léo (azul) e Papai (amarelo) | Porque o jogo é de vocês dois |
+
+## O que ainda vem por aí
+
+Uma ideia guardada para quando o jogo for para a internet: um **histórico de todas as partidas**,
+com quem fez os gols, as assistências e os cartões, e as estatísticas dos craques (artilheiros,
+goleiros que levam menos gols, os mais escolhidos). Assim, daqui a muitos anos, vai dar para lembrar:
+*"olha esse jogo, quando a gente jogou com esse time e esse craque fez gol!"*
+
+---
+
+<sub>As fotos dos jogadores são do Wikimedia Commons, com licenças livres. Os autores estão em
+[CREDITOS_FOTOS.md](CREDITOS_FOTOS.md). Os horários são de Brasília.</sub>
