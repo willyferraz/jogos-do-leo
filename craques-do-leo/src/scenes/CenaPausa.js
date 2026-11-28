@@ -52,6 +52,22 @@ export default class CenaPausa extends Phaser.Scene {
     this.desenhar();
   }
 
+  // Apertou "Voltar ao jogo" com um machucado esperando a troca: um aviso grande no meio da tela.
+  alertaTrocaAntes() {
+    this.alerta?.destroy();
+    const { time, idx } = this.partida.trocaPendente;
+    const nome = this.partida.times[time].campo[idx].jogador.curto;
+    const c = this.add.container(640, 360).setDepth(100);
+    c.add(caixa(this, 0, 0, 620, 150, { cor: 0xb71c1c, raio: 26, borda: 0xffffff, bordaAlfa: 0.8, larguraBorda: 4, sombra: 0.6 }));
+    c.add(this.add.text(0, -26, '🚑 Faça a substituição antes', estiloForte(32)).setOrigin(0.5));
+    c.add(this.add.text(0, 14, 'de voltar para a partida!', estiloForte(32)).setOrigin(0.5));
+    c.add(textoQueCabe(this, 0, 52, `${nome} se machucou: toque num reserva para entrar no lugar dele.`, 580, estilo(16, '#ffe0e0')).setOrigin(0.5));
+    this.alerta = c;
+    c.setScale(0.6).setAlpha(0);
+    this.tweens.add({ targets: c, scale: 1, alpha: 1, duration: 180, ease: 'Back.out' });
+    this.tweens.add({ targets: c, alpha: 0, delay: 2600, duration: 400, onComplete: () => c.destroy() });
+  }
+
   avisarMachucado() {
     const { time, idx } = this.partida.trocaPendente;
     const t = this.partida.times[time];
@@ -72,6 +88,7 @@ export default class CenaPausa extends Phaser.Scene {
       this.sel = { ti: this.partida.trocaPendente.time, idx: this.partida.trocaPendente.idx };
       this.avisarMachucado();
       this.desenhar();
+      this.alertaTrocaAntes();
       return;
     }
     this.scene.resume('CenaPartida');
