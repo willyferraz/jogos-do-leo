@@ -1,7 +1,7 @@
 // Login com Google e banco de dados das estatísticas (Firebase).
 // O Firebase só é carregado quando precisa, para o jogo abrir rápido (e funcionar sem internet).
 // Quem joga sem entrar continua jogando normal: só os jogos de quem entrou contam nas estatísticas.
-import { FIREBASE_CONFIG } from './config-firebase.js';
+import { FIREBASE_CONFIG, GOOGLE_CLIENT_ID } from './config-firebase.js';
 
 // As estatísticas começam na versão 1.0.0: jogos de versões antes dela não são guardados.
 export const VERSAO_MINIMA_ESTATISTICAS = [1, 0, 0];
@@ -72,6 +72,13 @@ export async function entrar() {
   const fb = await carregar();
   if (!fb) return null;
   const { auth, a } = fb;
+  if (GOOGLE_CLIENT_ID) {
+    // Botão oficial do Google por cima do jogo: o login acontece aqui mesmo, sem sair da página.
+    const token = await pedirTokenDoGoogle();
+    if (!token) return null;
+    await auth.signInWithCredential(a, auth.GoogleAuthProvider.credential(token));
+    return usuarioAtual;
+  }
   const provedor = new auth.GoogleAuthProvider();
   provedor.setCustomParameters({ prompt: 'select_account' });
   try {
@@ -90,6 +97,7 @@ export async function entrar() {
 export async function sair() {
   const fb = await carregar();
   if (fb) await fb.auth.signOut(fb.a);
+  if (gis) (await gis).disableAutoSelect();
 }
 
 // Guarda o resumo de uma partida (de estatisticas.js), só se a pessoa entrou e a versão conta.
@@ -110,4 +118,50 @@ export async function buscarPartidas(maximo = 5000) {
   const q = fs.query(fs.collection(db, 'partidas'), fs.orderBy('criadaEm', 'desc'), fs.limit(maximo));
   const snap = await fs.getDocs(q);
   return snap.docs.map((d) => d.data());
+}
+
+// ---------- Botão oficial "Fazer login com o Google" (Google Identity Services) ----------
+let gis = null;
+function carregarGIS() {
+  gis ??= new Promise((ok, falhar) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://accounts.google.com/gsi/client';
+    sc.async = true;
+    sc.onload = () => ok(window.google.accounts.id);
+    sc.onerror = () => {
+      gis = null;
+      falhar(new Error('sem acesso ao Google'));
+    };
+    document.head.appendChild(sc);
+  });
+  return gis;
+}
+
+// Mostra uma janelinha com o botão do Google. Devolve o token de quem entrou, ou null se cancelou.
+async function pedirTokenDoGoogle() {
+  const id = await carregarGIS();
+  return new Promise((ok) => {
+    const fundo = document.createElement('div');
+    fundo.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:1000;font-family:Nunito,Arial,sans-serif';
+    const caixa = document.createElement('div');
+    caixa.style.cssText = 'background:#1d2b53;border:3px solid #ffd54f;border-radius:20px;padding:24px 28px;display:flex;flex-direction:column;align-items:center;gap:16px;color:#fff;max-width:90vw';
+    const titulo = document.createElement('div');
+    titulo.textContent = 'Entrar para contar nas estatísticas';
+    titulo.style.cssText = 'font-size:20px;font-weight:800';
+    const lugar = document.createElement('div');
+    const cancelar = document.createElement('button');
+    cancelar.textContent = 'Cancelar';
+    cancelar.style.cssText = 'background:#dfe6f5;color:#1d2b53;border:0;border-radius:12px;padding:10px 22px;font-size:16px;font-weight:700;cursor:pointer';
+    caixa.append(titulo, lugar, cancelar);
+    fundo.append(caixa);
+    document.body.append(fundo);
+    const fechar = (token) => {
+      fundo.remove();
+      ok(token);
+    };
+    cancelar.onclick = () => fechar(null);
+    fundo.onclick = (e) => e.target === fundo && fechar(null);
+    id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r) => fechar(r.credential ?? null), ux_mode: 'popup', use_fedcm_for_button: true });
+    id.renderButton(lugar, { type: 'standard', theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill', locale: 'pt_BR' });
+  });
 }

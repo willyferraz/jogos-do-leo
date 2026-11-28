@@ -90,7 +90,9 @@ export default class CenaTitulo extends Phaser.Scene {
 
   entrarComGoogle(msg) {
     msg.setText('Abrindo o Google...');
-    entrar().catch(() => msg.active && msg.setText('Não deu para entrar agora. Tente de novo.'));
+    entrar()
+      .then((u) => !u && msg.active && msg.setText('Sem entrar também dá para jogar.'))
+      .catch(() => msg.active && msg.setText('Não deu para entrar agora. Tente de novo.'));
   }
 
   // Janelinha "Sobre": como o jogo foi feito, e as novidades de cada versão.

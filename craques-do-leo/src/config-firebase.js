@@ -9,3 +9,8 @@ export const FIREBASE_CONFIG = {
   messagingSenderId: '430206128454',
   appId: '1:430206128454:web:60b1be5d59ee4687375547',
 };
+
+// ID do cliente Web do Google (Authentication > Google > Configuração do SDK da Web).
+// Com ele, o login usa o botão oficial do Google dentro do jogo (funciona no app instalado no tablet).
+// null = usa a janelinha do Firebase (funciona no computador).
+export const GOOGLE_CLIENT_ID = null;
