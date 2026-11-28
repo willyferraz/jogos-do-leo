@@ -306,6 +306,25 @@ const GERAIS = {
   assistenciaTripla(g, s) {
     chuteiraDeAssistencia(g, 0, 0, s * 0.42, 0xff1744, 0xffd600);
   },
+  // Luva de goleiro (defesa).
+  luva(g, s) {
+    g.fillStyle(0x29b6f6, 1);
+    g.fillRoundedRect(-s * 0.26, -s * 0.08, s * 0.52, s * 0.46, s * 0.1); // palma
+    for (const [x, h] of [[-0.22, 0.34], [-0.08, 0.42], [0.06, 0.4], [0.2, 0.32]]) g.fillRoundedRect(s * (x - 0.06), -s * 0.08 - s * h, s * 0.12, s * (h + 0.06), s * 0.06);
+    g.fillRoundedRect(-s * 0.46, s * 0.0, s * 0.24, s * 0.12, s * 0.06); // dedão
+    g.fillStyle(0xffffff, 1);
+    g.fillRect(-s * 0.26, s * 0.3, s * 0.52, s * 0.1); // punho
+    g.lineStyle(Math.max(1, s * 0.05), PRETO, 1);
+    g.strokeRoundedRect(-s * 0.26, -s * 0.08, s * 0.52, s * 0.48, s * 0.1);
+  },
+  // Trave com a bola passando raspando (quase gol).
+  trave(g, s) {
+    g.lineStyle(Math.max(1.5, s * 0.09), 0xffffff, 1);
+    g.lineBetween(-s * 0.4, s * 0.35, -s * 0.4, -s * 0.3);
+    g.lineBetween(-s * 0.4, -s * 0.3, s * 0.25, -s * 0.3);
+    g.lineBetween(s * 0.25, -s * 0.3, s * 0.25, s * 0.35);
+    bola(g, s * 0.3, -s * 0.36, s * 0.17);
+  },
   trocar(g, s) {
     seta(g, -s * 0.4, -s * 0.18, s * 0.42, -s * 0.18, 0x2e7d32, s * 0.1);
     seta(g, s * 0.4, s * 0.2, -s * 0.42, s * 0.2, VERMELHO, s * 0.1);

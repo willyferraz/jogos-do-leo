@@ -51,16 +51,25 @@ export default class CenaFim extends Phaser.Scene {
     botao(this, 810, 672, 'Escolher novos times', () => this.scene.start('CenaTitulo'), { largura: 340, altura: 60, cor: TEMA.ciano, tamanho: 22, icone: 'trocar' });
   }
 
+  // Lances de um time, na ordem do jogo. Sem barra de rolagem: se não couber tudo,
+  // saem primeiro os menos importantes (defesas e quase gols), nunca gols, cartões, trocas ou contusões.
   desenharLances(ti, x0, y0, largura, altura) {
     const t = this.partida.times[ti];
     caixa(this, x0 + largura / 2, y0 + altura / 2, largura, altura, { cor: t.cor, alfa: 0.1, raio: 18, borda: t.cor, bordaAlfa: 0.6, larguraBorda: 2, sombra: 0, brilho: 0 });
-    const lances = (this.partida.lances ?? []).filter((l) => l.time === ti);
-    if (!lances.length) {
+    const todos = (this.partida.lances ?? []).map((l, ordem) => ({ ...l, ordem })).filter((l) => l.time === ti);
+    if (!todos.length) {
       this.add.text(x0 + largura / 2, y0 + altura / 2, 'Nenhum lance importante', estilo(18, TEMA.textoSuave)).setOrigin(0.5);
       return;
     }
+    const cabem = Math.max(1, Math.floor((altura - 16) / 25));
+    const lances = todos
+      .sort((a, b) => importancia(b) - importancia(a) || a.ordem - b.ordem)
+      .slice(0, cabem)
+      .sort((a, b) => a.ordem - b.ordem);
     const passo = Math.min(30, (altura - 16) / lances.length);
     const escala = Math.min(1, passo / 30);
+    const tam = Math.round(16 * escala + 2);
+    const suave = (txt, x, y, larg) => textoQueCabe(this, x, y, txt, larg, estilo(Math.round(14 * escala + 2), TEMA.textoSuave)).setOrigin(0, 0.5);
     lances.forEach((l, k) => {
       const y = y0 + 8 + passo * (k + 0.5);
       this.add.text(x0 + 50, y, l.minuto, estilo(Math.round(15 * escala + 2), TEMA.textoSuave)).setOrigin(1, 0.5);
@@ -70,6 +79,10 @@ export default class CenaFim extends Phaser.Scene {
       else if (l.tipo === 'amarelo' || l.tipo === 'vermelho') this.add.rectangle(xi, y, 11 * escala, 15 * escala, l.tipo === 'amarelo' ? 0xffd600 : 0xe53935).setStrokeStyle(1.2, 0x0b1026);
       else if (l.tipo === 'troca') icone(this, xi, y, 'trocar', 22 * escala);
       else if (l.tipo === 'contusao') icone(this, xi, y, 'contusao', 22 * escala);
+      else if (l.tipo === 'defesa') icone(this, xi, y, 'luva', 24 * escala);
+      else if (l.tipo === 'quase') icone(this, xi, y, 'trave', 26 * escala);
+      else if (l.tipo === 'conversa') icone(this, xi, y, `treinador-${l.conversa}`, 24 * escala);
+      else if (l.tipo === 'reacao') this.add.text(xi, y, l.reacao === 'motivado' ? '🔥' : '😟', estilo(Math.round(17 * escala + 2))).setOrigin(0.5);
       else if (l.tipo === 'penaltiPerdido') {
         icone(this, xi, y, 'gol', 26 * escala);
         const g = this.add.graphics();
@@ -77,25 +90,54 @@ export default class CenaFim extends Phaser.Scene {
         g.lineBetween(xi - 8, y - 8, xi + 8, y + 8);
         g.lineBetween(xi + 8, y - 8, xi - 8, y + 8);
       }
+      // Conversa do treinador e reações ao gol: as fotos de quem reagiu e o que aconteceu.
+      if (l.tipo === 'conversa' || l.tipo === 'reacao') {
+        const grupos =
+          l.tipo === 'reacao'
+            ? [[l.jogadores, l.reacao === 'motivado' ? `motivado${l.jogadores.length > 1 ? 's' : ''} com o gol do rival ${l.autor.curto}` : `abalado${l.jogadores.length > 1 ? 's' : ''} com o gol do rival ${l.autor.curto}`]]
+            : [
+                [l.gostaram, l.conversa === 'incentivo' ? 'gostaram do incentivo' : l.conversa === 'orientacao' ? 'gostaram da orientação' : 'gostaram da bronca'],
+                [l.naoGostaram, 'ficaram irritados com a bronca'],
+              ].filter(([quem]) => quem.length);
+        let x = x0 + 96;
+        grupos.forEach(([quem, frase], g) => {
+          if (g > 0) x += 16;
+          quem.slice(0, 3).forEach((j) => {
+            fotoJogador(this, x, y, j, 12 * escala, t.cor, 2);
+            x += 24 * escala;
+          });
+          if (quem.length > 3) {
+            this.add.text(x - 8, y, `+${quem.length - 3}`, estilo(Math.round(12 * escala + 2), '#ffffff')).setOrigin(0, 0.5);
+            x += 24;
+          }
+          const larg = grupos.length > 1 && g === 0 ? 150 : x0 + largura - 12 - x;
+          const txt = suave(frase, x, y, larg);
+          x += Math.min(txt.displayWidth, larg) + 6;
+        });
+        return;
+      }
       fotoJogador(this, x0 + 96, y, l.jogador, 12 * escala, t.cor, 2);
       let nome = l.jogador.curto;
       if (l.tipo === 'gol' && l.penalti) nome += ' (pênalti)';
       if (l.tipo === 'penaltiPerdido') nome += l.resultado === 'defesa' ? ' (pênalti defendido)' : ' (pênalti pra fora)';
       if (l.tipo === 'vermelho') nome += ' (expulso)';
       if (l.tipo === 'contusao') nome += ' (machucado)';
-      this.add.text(x0 + 114, y, nome, estilo(Math.round(16 * escala + 2), '#ffffff')).setOrigin(0, 0.5);
-      // Segunda parte da linha: quem deu o passe, ou quem saiu na troca.
+      const textoNome = textoQueCabe(this, x0 + 114, y, nome, 220, estilo(tam, '#ffffff')).setOrigin(0, 0.5);
+      // Segunda parte da linha: quem deu o passe, quem saiu na troca, ou o que aconteceu no chute.
       const x2 = x0 + 340;
       if (l.tipo === 'gol' && l.assistencia) {
         icone(this, x2, y, 'assistencia', 20 * escala);
         fotoJogador(this, x2 + 24, y, l.assistencia, 12 * escala, t.cor, 2);
-        textoQueCabe(this, x2 + 42, y, l.assistencia.curto, largura - 360, estilo(Math.round(16 * escala + 2), '#ffffff')).setOrigin(0, 0.5);
+        textoQueCabe(this, x2 + 42, y, l.assistencia.curto, largura - 360, estilo(tam, '#ffffff')).setOrigin(0, 0.5);
       }
       if (l.tipo === 'troca') {
         this.add.text(x2, y, 'saiu', estilo(Math.round(13 * escala + 2), '#ff8a80')).setOrigin(0, 0.5);
         fotoJogador(this, x2 + 44, y, l.saiu, 12 * escala, 0x90a4ae, 2);
-        textoQueCabe(this, x2 + 62, y, l.saiu.curto, largura - 380, estilo(Math.round(16 * escala + 2), TEMA.textoSuave)).setOrigin(0, 0.5);
+        textoQueCabe(this, x2 + 62, y, l.saiu.curto, largura - 380, estilo(tam, TEMA.textoSuave)).setOrigin(0, 0.5);
       }
+      const xd = x0 + 120 + Math.min(textoNome.displayWidth, 220);
+      if (l.tipo === 'defesa') suave(`${l.grande ? 'grande defesa' : 'defendeu'} no chute de ${l.contra.curto}`, xd, y, x0 + largura - 12 - xd);
+      if (l.tipo === 'quase') suave(l.grande ? 'perdeu um gol feito' : 'quase marcou: bola pra fora', xd, y, x0 + largura - 12 - xd);
     });
   }
 
@@ -123,4 +165,12 @@ export default class CenaFim extends Phaser.Scene {
       });
     });
   }
+}
+
+// Quanto mais importante, mais chance de aparecer quando não cabe tudo.
+function importancia(l) {
+  const PESOS = { gol: 10, vermelho: 9, penaltiPerdido: 8, contusao: 8, amarelo: 7, troca: 7, conversa: 4, reacao: 4 };
+  if (l.tipo in PESOS) return PESOS[l.tipo];
+  if (l.tipo === 'defesa' || l.tipo === 'quase') return l.grande ? 3 : 2;
+  return 1;
 }

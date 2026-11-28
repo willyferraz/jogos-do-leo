@@ -159,7 +159,7 @@ export class Partida {
     this.minutosJogados = 0; // conta todos os minutos, inclusive acréscimos
     this.estatisticas = { posse: [0, 0], chutes: [0, 0], noGol: [0, 0] };
     this.expulsos = [[], []];
-    this.lances = []; // linha do tempo: gols, cartões, pênaltis perdidos e trocas (para a tela final)
+    this.lances = []; // linha do tempo para a tela final: gols, cartões, pênaltis, trocas, contusões, defesas, quase gols, conversas e reações
     this.marcas = {}; // por id do jogador: { gols, assistencias, amarelos, vermelho }
   }
 
@@ -224,6 +224,7 @@ export class Partida {
         e.animo = 0;
       }
     }
+    if (gostaram.length || naoGostaram.length) this.lances.push({ tipo: 'conversa', time: ti, minuto: this.rotuloMinuto, conversa: tipo, gostaram: [...gostaram], naoGostaram: [...naoGostaram] });
     t.conversa = { tipo, ate: this.minutosJogados + DURACAO_CONVERSA };
     t.podeConversarEm = this.minutosJogados + ESPERA_CONVERSA;
     return { ok: true, gostaram, naoGostaram };
@@ -380,6 +381,9 @@ export class Partida {
     if (resultado !== 'fora') this.estatisticas.noGol[ti]++;
     const ev = { tipo: 'chute', time: ti, idx, jogador: e.jogador, resultado, penalti, goleiro: this.goleiro(1 - ti)?.jogador ?? null, reacoes: [] };
     if (penalti && resultado !== 'gol') this.lances.push({ tipo: 'penaltiPerdido', time: ti, minuto: this.rotuloMinuto, jogador: e.jogador, resultado });
+    // Chutes que não entraram também contam a história do jogo (na tela final, só se sobrar espaço).
+    if (!penalti && resultado === 'defesa' && ev.goleiro) this.lances.push({ tipo: 'defesa', time: 1 - ti, minuto: this.rotuloMinuto, jogador: ev.goleiro, contra: e.jogador, grande: pGol >= 0.3 });
+    if (!penalti && resultado === 'fora') this.lances.push({ tipo: 'quase', time: ti, minuto: this.rotuloMinuto, jogador: e.jogador, grande: pGol >= 0.3 });
     if (resultado === 'gol') {
       this.placar[ti]++;
       // Quem deu o passe: na maioria dos gols (menos pênalti) alguém do time deu a assistência.
@@ -412,6 +416,10 @@ export class Partida {
       const antes = r.moral;
       r.moral = limitar(r.moral + (tipo === 'abalado' ? ABALO : MOTIVACAO), -LIMITE_MORAL, LIMITE_MORAL);
       if (r.moral !== antes) reacoes.push({ jogador: r.jogador, tipo, motivo, autor });
+    }
+    for (const tipo of ['abalado', 'motivado']) {
+      const quem = reacoes.filter((x) => x.tipo === tipo).map((x) => x.jogador);
+      if (quem.length) this.lances.push({ tipo: 'reacao', time: timeQueSofreu, minuto: this.rotuloMinuto, reacao: tipo, jogadores: quem, autor });
     }
     return reacoes;
   }

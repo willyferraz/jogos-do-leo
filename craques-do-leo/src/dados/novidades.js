@@ -12,6 +12,7 @@ export const NOVIDADES = [
       '📐 Botão Posicionamento e legenda da Força dos times sem nada por cima do campo.',
       '📲 No tablet, a versão nova aparece sozinha ao abrir o jogo.',
       '🔇 O som para quando a tela do tablet bloqueia ou o jogo vai para segundo plano.',
+      '📋 Resumo final bem mais completo: grandes defesas, quase gols, conversas do treinador e quem ficou motivado ou abalado.',
       '🎶 Três músicas para as telas de escolha: calma, média e animada (na engrenagem ⚙️).',
     ],
   },
