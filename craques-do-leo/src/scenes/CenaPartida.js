@@ -105,6 +105,7 @@ export default class CenaPartida extends Phaser.Scene {
   // ---------- a cada minuto de jogo ----------
 
   tick() {
+    if (this.comemorando) return; // o relógio espera a comemoração do gol acabar
     if (this.espera > 0) {
       this.espera--;
       return;
@@ -232,7 +233,7 @@ export default class CenaPartida extends Phaser.Scene {
       if (goleiro) this.depois(500, () => ((goleiro.alvoForcado = null), (goleiro.mergulho = false)));
       if (ev.resultado === 'gol') {
         this.textoPlacar.setText(`${p.placar[0]}  x  ${p.placar[1]}`);
-        this.mostrarAviso('GOOOL!', corHex(p.times[ti].cor), `${ev.jogador.curto} (${p.times[ti].nome})`);
+        this.mostrarGol(ev, ti);
         this.adicionarMensagem(`⚽ GOL de ${p.times[ti].nome}! ${ev.jogador.curto} marcou${ev.penalti ? ' de pênalti' : ''}!${ev.assistencia ? ` Passe de ${ev.assistencia.curto}.` : ''}`);
         this.atualizarFichas();
         this.cameras.main.shake(250, 0.004);
@@ -661,6 +662,34 @@ export default class CenaPartida extends Phaser.Scene {
     c.setScale(0.4);
     this.tweens.add({ targets: c, scale: 1, duration: 300, ease: 'Back.easeOut' });
     this.tweens.add({ targets: c, alpha: 0, delay: 1300, duration: 400, onComplete: () => c.destroy() });
+  }
+
+  // Comemoração do gol: foto grande de quem marcou (e de quem deu o passe), por uns 4 segundos.
+  // Durante a comemoração o relógio do jogo espera.
+  mostrarGol(ev, ti) {
+    const t = this.partida.times[ti];
+    this.comemorando = true;
+    const c = this.add.container(CAMPO.x + CAMPO.w / 2, CAMPO.y + CAMPO.h / 2).setDepth(10);
+    const temPasse = !!ev.assistencia;
+    const altura = temPasse ? 300 : 250;
+    c.add(caixa(this, 0, 0, 620, altura, { cor: TEMA.painelEscuro, raio: 34, alfa: 0.94, borda: t.cor, bordaAlfa: 0.9, larguraBorda: 5, sombra: 0.6 }));
+    const yTopo = -altura / 2;
+    c.add(fotoJogador(this, -185, temPasse ? -25 : 0, ev.jogador, 82, t.cor, 6));
+    c.add(this.add.text(85, yTopo + 62, 'GOOOL!', estiloForte(70, corHex(t.cor))).setOrigin(0.5));
+    c.add(textoQueCabe(this, 85, yTopo + 128, ev.jogador.curto, 330, estiloForte(40)).setOrigin(0.5));
+    c.add(this.add.text(85, yTopo + 170, `${t.nome}${ev.penalti ? '  ·  de pênalti' : ''}`, estilo(22, TEMA.textoSuave)).setOrigin(0.5));
+    if (temPasse) {
+      c.add(fotoJogador(this, 0, yTopo + 238, ev.assistencia, 26, t.cor, 3));
+      c.add(this.add.circle(-20, yTopo + 256, 9, 0xffffff).setStrokeStyle(1.2, 0x0b1026));
+      c.add(icone(this, -20, yTopo + 256.5, 'chuteira', 14));
+      c.add(textoQueCabe(this, 36, yTopo + 238, `Passe de ${ev.assistencia.curto}`, 250, estilo(22)).setOrigin(0, 0.5));
+    }
+    c.setScale(0.4);
+    this.tweens.add({ targets: c, scale: 1, duration: 320, ease: 'Back.easeOut' });
+    this.time.delayedCall(4000, () => {
+      this.comemorando = false;
+      this.tweens.add({ targets: c, alpha: 0, scale: 0.9, duration: 350, onComplete: () => c.destroy() });
+    });
   }
 
   adicionarMensagem(texto) {
