@@ -43,6 +43,14 @@ export default class CenaPartida extends Phaser.Scene {
     this.portador = null; // ficha do jogador com a bola
     this.voo = null; // bola viajando (passe ou chute)
     this.marcador = null;
+    // A mesma cena é usada de novo na revanche: limpa o que sobrou da partida anterior
+    // (senão ela tentaria mexer em textos que já foram apagados e a tela congelava).
+    this.textosExpulsos = null;
+    this.comemorando = false;
+    this.aguardandoPenalti = false;
+    this.rastro = null;
+    this.limiteConducao = null;
+    this.linhaRastro = null;
 
     desenharCampo(this, CAMPO.x, CAMPO.y, CAMPO.w, CAMPO.h);
     this.criarPlacar();

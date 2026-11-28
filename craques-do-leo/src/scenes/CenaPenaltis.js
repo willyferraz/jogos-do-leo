@@ -24,6 +24,11 @@ export default class CenaPenaltis extends Phaser.Scene {
     this.disputa = new DisputaPenaltis(partida);
     this.primeiro = Math.random() < 0.5 ? 0 : 1; // sorteio de quem começa
     this.fila = []; // [{ ti, jogador }]
+    // A cena é reaproveitada na revanche: começa sem nada da disputa anterior.
+    this.listas = [];
+    this.vagasCamada = null;
+    this.cartasCamada = null;
+    this.botaoPronto = null;
     this.camada = this.add.container(0, 0);
     this.escolherCinco(0);
   }

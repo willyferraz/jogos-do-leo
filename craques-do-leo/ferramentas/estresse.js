@@ -124,7 +124,7 @@ for (let n = 0; n < N; n++) {
         if (!r) { problema('cobrança recusada', onde); break; }
         vez = 1 - vez;
       }
-      if (d.vencedor == null) problema('disputa não terminou', onde);
+      if (d.vencedor == null) problema('disputa não terminou' + (p.times.some((t) => t.campo.find((e) => e.vaga.pos === 'GOL')?.jogador.pos !== 'GOL') ? ' (com goleiro improvisado)' : ' (com goleiros de verdade)'), onde);
       const [a, b] = d.placar;
       if (d.vencedor === 0 && !(a > b)) problema('vencedor da disputa errado', `${onde} ${a}x${b}`);
       if (d.vencedor === 1 && !(b > a)) problema('vencedor da disputa errado', `${onde} ${a}x${b}`);

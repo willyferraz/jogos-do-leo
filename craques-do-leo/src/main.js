@@ -28,6 +28,20 @@ const config = {
   // A primeira cena da lista é a que abre primeiro.
   // A CenaPausa fica depois da CenaPartida para aparecer por cima dela.
   scene: [CenaTitulo, CenaJogadores, CenaMontagem, CenaPartida, CenaPausa, CenaPenaltis, CenaFim],
+  callbacks: {
+    // Rede de segurança: se algum quadro der erro, o Phaser pararia o jogo inteiro (a tela congela).
+    // Assim o erro só aparece no console (F12) e o jogo continua no quadro seguinte.
+    postBoot: (game) => {
+      const passo = game.step.bind(game);
+      game.step = (tempo, delta) => {
+        try {
+          passo(tempo, delta);
+        } catch (erro) {
+          console.error('Erro num quadro do jogo (o jogo continua):', erro);
+        }
+      };
+    },
+  },
 };
 
 // "window.jogo" ajuda a investigar problemas pelo console do navegador (F12).
