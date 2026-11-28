@@ -31,9 +31,16 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Primeiro o que está guardado no aparelho; se não tiver, busca na internet.
+// A página do jogo (index.html) vem primeiro da internet, para pegar a versão nova logo;
+// sem internet, usa a guardada. O resto (código, fotos, sons) vem primeiro do aparelho.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  if (e.request.mode === 'navigate') {
+    e.respondWith(
+      fetch(e.request, { cache: 'no-store' }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./'))),
+    );
+    return;
+  }
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request)));
 });
 `;
