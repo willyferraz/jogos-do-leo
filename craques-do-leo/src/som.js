@@ -46,7 +46,7 @@ const MUSICAS = {
     bpm: 100,
     acordes: [[50, 57, 62, 65], [43, 50, 55, 59], [48, 55, 60, 64], [45, 52, 57, 60]], // Ré menor - Sol - Dó - Lá menor
     escala: [62, 64, 65, 67, 69, 72, 74, 76],
-    volume: 0.5,
+    volume: 0.555, // volumes acertados para as 3 terem a mesma intensidade (medida em LUFS)
     filtro: 3200,
     eco: 0.2,
     baixo: true,
@@ -58,7 +58,7 @@ const MUSICAS = {
     bpm: 124,
     acordes: [[43, 50, 55, 59], [38, 45, 50, 54], [40, 47, 52, 55], [36, 43, 48, 52]], // Sol - Ré - Mi menor - Dó
     escala: [67, 69, 71, 74, 76, 79, 81, 83],
-    volume: 0.5,
+    volume: 0.29,
     filtro: 3800,
     eco: 0.14,
     baixo: true,

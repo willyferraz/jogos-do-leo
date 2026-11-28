@@ -4,7 +4,7 @@
 export const NOVIDADES = [
   {
     versao: '0.9.5',
-    data: 'ainda não publicada',
+    data: '28 de novembro de 2026',
     itens: [
       '🔁 Alerta de substituição: "sai" e "entra", com a foto e o nome dos dois.',
       '🥅 Pênalti no meio do jogo aparece na tela grande do gol, igual à disputa de pênaltis.',
@@ -13,7 +13,7 @@ export const NOVIDADES = [
       '📲 No tablet, a versão nova aparece sozinha ao abrir o jogo.',
       '🔇 O som para quando a tela do tablet bloqueia ou o jogo vai para segundo plano.',
       '📋 Resumo final bem mais completo: grandes defesas, quase gols, conversas do treinador e quem ficou motivado ou abalado.',
-      '🎶 Três músicas para as telas de escolha: calma, média e animada (na engrenagem ⚙️).',
+      '🎶 Três músicas para as telas de escolha: calma, média e animada, todas no mesmo volume (na engrenagem ⚙️).',
     ],
   },
   {
