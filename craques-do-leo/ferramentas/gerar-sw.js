@@ -35,6 +35,8 @@ self.addEventListener('activate', (e) => {
 // sem internet, usa a guardada. O resto (código, fotos, sons) vem primeiro do aparelho.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  // Login do Google e banco das estatísticas (outros sites): direto pela internet, sem passar pelo cache.
+  if (new URL(e.request.url).origin !== self.location.origin) return;
   if (e.request.mode === 'navigate') {
     e.respondWith(
       fetch(e.request, { cache: 'no-store' }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./'))),
