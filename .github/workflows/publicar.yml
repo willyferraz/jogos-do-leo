@@ -1,0 +1,46 @@
+# Publica o Craques do Léo no GitHub Pages a cada push na branch principal.
+# O site fica em https://willyferraz.github.io/jogos-do-leo/ e pode ser instalado no tablet
+# (Chrome > menu ⋮ > "Adicionar à tela inicial").
+name: Publicar o jogo
+
+on:
+  push:
+    branches: [claude/project-thread-sats9r]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: craques-do-leo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: craques-do-leo/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: craques-do-leo/dist
+      - id: deploy
+        uses: actions/deploy-pages@v4

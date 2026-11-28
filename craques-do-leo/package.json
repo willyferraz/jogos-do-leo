@@ -1,11 +1,11 @@
 {
   "name": "jogos-do-leo",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.9.0",
   "type": "module",
   "scripts": {
     "dev": "vite --open",
-    "build": "vite build",
+    "build": "vite build && node ferramentas/gerar-sw.js",
     "preview": "vite preview --open",
     "test": "node --test",
     "simular": "node ferramentas/simular.js"

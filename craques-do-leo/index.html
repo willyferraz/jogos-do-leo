@@ -2,15 +2,28 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Jogos do Léo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <title>Craques do Léo</title>
+    <!-- Instalável no tablet/celular ("Adicionar à tela inicial"): abre em tela cheia e funciona sem internet. -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#070b1f" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="icon" type="image/png" href="icones/icone-192.png" />
+    <link rel="apple-touch-icon" href="icones/icone-192.png" />
     <style>
-      html, body { margin: 0; padding: 0; height: 100%; background: #070b1f; }
+      html, body { margin: 0; padding: 0; height: 100%; background: #070b1f; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
       #jogo { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
     </style>
   </head>
   <body>
     <div id="jogo"></div>
     <script type="module" src="/src/main.js"></script>
+    <script>
+      // Guarda o jogo no aparelho para abrir sem internet (só na versão publicada, não no "npm run dev").
+      if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
+      }
+    </script>
   </body>
 </html>

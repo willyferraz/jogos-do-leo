@@ -181,3 +181,10 @@ Lembrar o Willy disto quando formos colocar o jogo na internet.
 - O GitHub não serve bem como banco de dados (cada jogo viraria um "commit"); o Firebase tem um plano grátis que dá e sobra para isso.
 - Até lá dá para guardar no próprio navegador como teste, mas some se trocar de computador.
 
+## Jogar no tablet (Android)
+
+O jogo é publicado sozinho em **https://willyferraz.github.io/jogos-do-leo/** a cada mudança
+(veja `.github/workflows/publicar.yml`). No tablet, abra esse endereço no **Chrome**, toque no menu ⋮
+e em **"Adicionar à tela inicial"** (ou **"Instalar app"**). O ícone abre o jogo em tela cheia e
+funciona sem internet depois da primeira vez (as fotos ficam guardadas no aparelho).
+A versão aparece no canto da tela de título.

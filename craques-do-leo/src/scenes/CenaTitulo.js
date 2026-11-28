@@ -51,5 +51,6 @@ export default class CenaTitulo extends Phaser.Scene {
     botao(this, 640, 490, 'Começar!', comecar, { largura: 300, altura: 80, tamanho: 36, icone: 'play' });
     this.add.text(640, 553, 'ou aperte ESPAÇO', estilo(18, TEMA.textoSuave)).setOrigin(0.5);
     this.input.keyboard.once('keydown-SPACE', comecar);
+    this.add.text(1268, 712, `versão ${typeof __VERSAO__ === 'string' ? __VERSAO__ : ''}`, estilo(14, TEMA.textoSuave)).setOrigin(1, 1).setAlpha(0.7);
   }
 }
