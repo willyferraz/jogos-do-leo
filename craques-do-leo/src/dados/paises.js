@@ -9,3 +9,12 @@ export const NOME_PAIS = {
   DEN: 'Dinamarca', IRL: 'Irlanda', LBR: 'Libéria', MEX: 'México', PAR: 'Paraguai', ROU: 'Romênia', UKR: 'Ucrânia', WAL: 'País de Gales',
 };
 export const nomePais = (codigo) => NOME_PAIS[codigo] ?? codigo;
+
+// "da Holanda", "do Brasil", "de Portugal": para frases como "contra jogadores da Holanda".
+const MASCULINOS = new Set(['BRA', 'CAN', 'ECU', 'EGY', 'JPN', 'MAR', 'URU', 'CHI', 'MEX', 'PAR', 'WAL']);
+const SEM_ARTIGO = new Set(['POR', 'CMR', 'GHA']);
+export const doPais = (codigo) => {
+  if (codigo === 'USA') return 'dos Estados Unidos';
+  if (SEM_ARTIGO.has(codigo)) return `de ${nomePais(codigo)}`;
+  return `${MASCULINOS.has(codigo) ? 'do' : 'da'} ${nomePais(codigo)}`;
+};

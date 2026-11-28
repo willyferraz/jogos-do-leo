@@ -8,7 +8,7 @@ import { CARREIRAS } from '../dados/carreiras.js';
 import { fatorDoJogador } from '../dados/posicoes.js';
 import { historicoLesao } from '../dados/lesoes.js';
 import { DUELOS, RIVAL_DE_CLUBE, CLASSICOS, SELECOES_RIVAIS } from '../dados/rivalidades.js';
-import { nomePais } from '../dados/paises.js';
+import { doPais } from '../dados/paises.js';
 
 export const EFEITO_MOTIVACAO = { motivado: 2, normal: 0, desanimado: -2 };
 const BASE = { motivado: 0.1, desanimado: 0.15 };
@@ -25,12 +25,12 @@ export function motivosContra(j, adversarios) {
   const exClubes = new Set((CARREIRAS[j.id] ?? []).map(([clube]) => clube).filter((c) => c !== j.clube));
   for (const o of adversarios) {
     if (!o || o.id === j.id) continue;
-    if (!motivos.has('duelo') && par(DUELOS, j.curto, o.curto)) motivos.set('duelo', `duelo com ${o.curto}`);
+    if (!motivos.has('duelo') && par(DUELOS, j.curto, o.curto)) motivos.set('duelo', `Animado para o duelo com ${o.curto}`);
     if (!motivos.has('classico') && j.clube !== o.clube && (par(CLASSICOS, j.clube, o.clube) || RIVAL_DE_CLUBE[j.curto]?.includes(o.clube))) {
-      motivos.set('classico', `contra o rival ${o.clube}`);
+      motivos.set('classico', `Animado para jogar contra o rival "${o.clube}"`);
     }
-    if (!motivos.has('selecao') && j.pais !== o.pais && par(SELECOES_RIVAIS, j.pais, o.pais)) motivos.set('selecao', `contra ${nomePais(o.pais)}`);
-    if (!motivos.has('exClube') && exClubes.has(o.clube)) motivos.set('exClube', `reencontra o ex-clube ${o.clube}`);
+    if (!motivos.has('selecao') && j.pais !== o.pais && par(SELECOES_RIVAIS, j.pais, o.pais)) motivos.set('selecao', `Animado para jogar contra jogadores ${doPais(o.pais)}`);
+    if (!motivos.has('exClube') && exClubes.has(o.clube)) motivos.set('exClube', `Animado porque reencontra o ex-clube ${o.clube}`);
   }
   return [...motivos.entries()].map(([tipo, texto]) => ({ tipo, texto }));
 }
@@ -43,14 +43,14 @@ export function sortearMotivacao(j, pos, adversarios, rng) {
   const desanimo = [];
   if (pos && pos !== 'GOL' && fatorDoJogador(j, pos) < 0.85) {
     pDes += FORA_DE_POSICAO;
-    desanimo.push('jogando fora da posição');
+    desanimo.push('Desanimado por jogar fora da posição');
   } else if (pos === 'GOL' && j.pos !== 'GOL') {
     pDes += FORA_DE_POSICAO;
-    desanimo.push('improvisado no gol');
+    desanimo.push('Desanimado por jogar improvisado no gol');
   }
   if (historicoLesao(j) === 'alto') {
     pDes += LESOES;
-    desanimo.push('com medo de se machucar de novo');
+    desanimo.push('Desanimado, com medo de se machucar de novo');
   }
   // A soma nunca passa de 85%: sempre sobra chance de ficar normal.
   const total = pMot + pDes;
@@ -59,7 +59,7 @@ export function sortearMotivacao(j, pos, adversarios, rng) {
     pDes *= 0.85 / total;
   }
   const r = rng();
-  if (r < pMot) return { humor: 'motivado', motivo: motivos[Math.floor(rng() * motivos.length)]?.texto ?? 'acordou inspirado' };
-  if (r < pMot + pDes) return { humor: 'desanimado', motivo: desanimo[0] ?? 'acordou sem vontade' };
+  if (r < pMot) return { humor: 'motivado', motivo: motivos[Math.floor(rng() * motivos.length)]?.texto ?? 'Animado: acordou inspirado' };
+  if (r < pMot + pDes) return { humor: 'desanimado', motivo: desanimo[0] ?? 'Desanimado: acordou sem vontade' };
   return { humor: 'normal', motivo: null };
 }
