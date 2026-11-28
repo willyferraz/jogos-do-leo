@@ -135,6 +135,7 @@ export class Partida {
     this.minutosJogados = 0; // conta todos os minutos, inclusive acréscimos
     this.estatisticas = { posse: [0, 0], chutes: [0, 0], noGol: [0, 0] };
     this.expulsos = [[], []];
+    this.lances = []; // linha do tempo: gols, cartões, pênaltis perdidos e trocas (para a tela final)
     this.marcas = {}; // por id do jogador: { gols, assistencias, amarelos, vermelho }
   }
 
@@ -295,6 +296,7 @@ export class Partida {
     this.estatisticas.chutes[ti]++;
     if (resultado !== 'fora') this.estatisticas.noGol[ti]++;
     const ev = { tipo: 'chute', time: ti, idx, jogador: e.jogador, resultado, penalti, goleiro: this.goleiro(1 - ti)?.jogador ?? null, reacoes: [] };
+    if (penalti && resultado !== 'gol') this.lances.push({ tipo: 'penaltiPerdido', time: ti, minuto: this.rotuloMinuto, jogador: e.jogador, resultado });
     if (resultado === 'gol') {
       this.placar[ti]++;
       // Quem deu o passe: na maioria dos gols (menos pênalti) alguém do time deu a assistência.
@@ -305,6 +307,7 @@ export class Partida {
         if (outros.length) assistencia = sortearComPeso(outros, pesoPasse, this.rng).e;
       }
       this.gols.push({ time: ti, jogador: e.jogador, assistencia: assistencia?.jogador ?? null, minuto: this.rotuloMinuto, penalti });
+      this.lances.push({ tipo: 'gol', time: ti, minuto: this.rotuloMinuto, jogador: e.jogador, assistencia: assistencia?.jogador ?? null, penalti });
       this.marcar(e.jogador, 'gols');
       if (assistencia) this.marcar(assistencia.jogador, 'assistencias');
       // Quem fez o gol ou deu o passe fica um pouquinho mais animado.
@@ -341,12 +344,14 @@ export class Partida {
       e.amarelos++;
       this.marcar(e.jogador, 'amarelos');
       ev.cartao = e.amarelos >= 2 ? 'vermelho' : 'amarelo';
+      this.lances.push({ tipo: 'amarelo', time: ti, minuto: this.rotuloMinuto, jogador: e.jogador });
       ev.segundoAmarelo = e.amarelos >= 2;
     }
     if (ev.cartao === 'vermelho') {
       e.expulso = true;
       this.marcar(e.jogador, 'vermelho');
       this.expulsos[ti].push({ jogador: e.jogador, minuto: this.rotuloMinuto });
+      this.lances.push({ tipo: 'vermelho', time: ti, minuto: this.rotuloMinuto, jogador: e.jogador });
       this.atualizarEntrosamento(ti);
     }
     const eventos = [ev];
@@ -386,6 +391,7 @@ export class Partida {
     t.campo[idxCampo] = { jogador: b.jogador, vaga: e.vaga, energia: b.energia, amarelos: 0, expulso: false, moral: 0, entrosamento: 0 };
     t.banco.splice(idxBanco, 1);
     t.trocas++;
+    this.lances.push({ tipo: 'troca', time: ti, minuto: this.rotuloMinuto, jogador: b.jogador, saiu: e.jogador });
     this.atualizarEntrosamento(ti);
     return { ok: true, msg: `Saiu ${e.jogador.curto}, entrou ${b.jogador.curto}.` };
   }

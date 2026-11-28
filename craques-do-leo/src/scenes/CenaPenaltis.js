@@ -265,7 +265,7 @@ export default class CenaPenaltis extends Phaser.Scene {
     this.camada.add(c);
     c.setScale(0.4);
     this.tweens.add({ targets: c, scale: 1, duration: 300, ease: 'Back.out' });
-    this.partida.penaltis = { placar: d.placar, vencedor: d.vencedor };
+    this.partida.penaltis = { placar: d.placar, vencedor: d.vencedor, cobrancas: d.times.map((t) => t.cobrancas.map((c) => ({ ...c }))), primeiro: this.primeiro };
     this.camada.add(
       botao(this, 640, 670, 'Ver o resultado', () => this.scene.start('CenaFim', { estado: this.estado, partida: this.partida }), {
         largura: 320,
