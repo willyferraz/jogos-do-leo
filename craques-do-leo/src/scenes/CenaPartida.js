@@ -172,11 +172,11 @@ export default class CenaPartida extends Phaser.Scene {
     const nomeTime = p.times[falta.time].nome;
     if (falta.cartao === 'amarelo') {
       this.adicionarMensagem(`🟨 Cartão amarelo para ${falta.jogador.curto} (${nomeTime}).`);
-      this.mostrarCartao(0xffeb3b, falta.jogador.curto);
+      this.mostrarCartao(0xffeb3b, falta.jogador, falta.time, 'Cartão amarelo');
       this.atualizarFichas();
     } else if (falta.cartao === 'vermelho') {
       this.adicionarMensagem(`🟥 ${falta.jogador.curto} (${nomeTime}) foi expulso${falta.segundoAmarelo ? ' com o segundo amarelo' : ''}!`);
-      this.mostrarCartao(0xe53935, falta.jogador.curto);
+      this.mostrarCartao(0xe53935, falta.jogador, falta.time, 'Expulso!');
       this.depois(700, () => {
         this.atualizarFichas();
         this.mostrarExpulsos();
@@ -190,14 +190,16 @@ export default class CenaPartida extends Phaser.Scene {
   jogadaDePenalti(falta, ti) {
     this.jogadaDeFalta(ti, falta);
     const nome = this.partida.times[ti].nome;
-    this.mostrarAviso('Pênalti!', '#ffeb3b', `para ${nome}`);
+    // Se teve cartão, o alerta do pênalti espera o do cartão sumir.
+    const atraso = falta.cartao ? 2000 : 0;
+    this.time.delayedCall(atraso, () => this.mostrarAlertaComFoto(falta.jogador, falta.time, 'Pênalti!', '#ffeb3b', `para ${nome}`, `falta de ${falta.jogador.curto}`, 1500));
     this.adicionarMensagem(`Pênalti para ${nome}!`);
     this.aguardandoPenalti = true;
     this.portador = null;
     this.voo = null;
     const marca = this.pontoDeChute(ti, true);
     this.bola.setPosition(marca.x + (ti === 0 ? 10 : -10), marca.y);
-    this.time.delayedCall(1500, () => this.escolherCobrador(ti));
+    this.time.delayedCall(atraso + 1900, () => this.escolherCobrador(ti));
   }
 
   escolherCobrador(ti) {
@@ -681,13 +683,26 @@ export default class CenaPartida extends Phaser.Scene {
     });
   }
 
-  mostrarCartao(cor, nome) {
-    const c = this.add.container(640, 330).setDepth(10);
-    c.add(caixa(this, 0, -20, 60, 84, { cor, raio: 8, brilho: 0.3 }).setAngle(-8));
-    c.add(this.add.text(0, 60, nome, estiloForte(32)).setOrigin(0.5));
+  // Cartão: foto do jogador com o cartão na mão, o nome e o time. Some mais rápido que o gol.
+  mostrarCartao(cor, jogador, ti, titulo) {
+    const c = this.mostrarAlertaComFoto(jogador, ti, titulo, cor === 0xffeb3b ? '#ffeb3b' : '#ff5252', jogador.curto, this.partida.times[ti].nome, 1700);
+    const cartao = caixa(this, -110, 26, 34, 48, { cor, raio: 5, brilho: 0.3 }).setAngle(12);
+    c.add(cartao);
+  }
+
+  // Alerta rápido no meio do campo, sempre com a foto do jogador envolvido.
+  mostrarAlertaComFoto(jogador, ti, titulo, cor, linha1, linha2, duracao) {
+    const t = this.partida.times[ti];
+    const c = this.add.container(CAMPO.x + CAMPO.w / 2, CAMPO.y + CAMPO.h / 2).setDepth(10);
+    c.add(caixa(this, 0, 0, 520, 170, { cor: TEMA.painelEscuro, raio: 28, alfa: 0.94, borda: t.cor, bordaAlfa: 0.8, larguraBorda: 4, sombra: 0.6 }));
+    c.add(fotoJogador(this, -165, 0, jogador, 58, t.cor, 5));
+    c.add(textoQueCabe(this, 75, -42, titulo, 320, estiloForte(46, cor)).setOrigin(0.5));
+    c.add(textoQueCabe(this, 75, 12, linha1, 320, estiloForte(32)).setOrigin(0.5));
+    c.add(textoQueCabe(this, 75, 52, linha2, 320, estilo(20, TEMA.textoSuave)).setOrigin(0.5));
     c.setScale(0.4);
     this.tweens.add({ targets: c, scale: 1, duration: 250, ease: 'Back.easeOut' });
-    this.tweens.add({ targets: c, alpha: 0, delay: 1100, duration: 300, onComplete: () => c.destroy() });
+    this.tweens.add({ targets: c, alpha: 0, delay: duracao, duration: 300, onComplete: () => c.destroy() });
+    return c;
   }
 
   mostrarAviso(texto, cor, subtitulo = '') {
