@@ -5,6 +5,9 @@
 // Se ninguém do setor respeitar a regra, entra o MAIS FRACO que sobrou do setor;
 // se o setor acabou, um jogador de um setor vizinho; depois qualquer um que sobrou.
 // Só se acabarem todos os craques entra um garoto da base (na prática não acontece).
+// Posições variadas: em cada setor, o 1º reserva é da posição central (zagueiro, volante,
+// centroavante) e o 2º de outra (lateral, meia/meio-campo, ponta). Se o esquema do time não usa
+// essa posição (ex.: 4-4-2 sem pontas), o 2º reserva sai de uma posição que o esquema usa.
 
 import { jogadoresDaEra } from '../dados/jogadores.js';
 import { POSICOES, forcaNaVaga, vagasDoTime } from '../dados/posicoes.js';
@@ -25,13 +28,27 @@ export function mediaDosSetores(time, porId) {
   return Object.fromEntries(Object.entries(somas).map(([g, s]) => [g, s.total / s.n]));
 }
 
+const PREFERENCIA = { GOL: [['GOL']], DEF: [['ZAG'], ['LE', 'LD']], MEI: [['VOL'], ['MC', 'MEI']], ATA: [['ATA'], ['PE', 'PD']] };
+
+// Posições preferidas para o k-ésimo reserva do setor, conforme o esquema do time.
+function posicoesPreferidas(grupo, k, time) {
+  const doEsquema = new Set(vagasDoTime(time).map((v) => v.pos));
+  const pref = PREFERENCIA[grupo][k] ?? [];
+  const usadas = pref.filter((p) => doEsquema.has(p));
+  if (usadas.length) return usadas;
+  const doSetor = [...doEsquema].filter((p) => POSICOES[p].grupo === grupo);
+  return doSetor.length ? doSetor : pref;
+}
+
 const VIZINHOS = { GOL: [], DEF: ['MEI'], MEI: ['DEF', 'ATA'], ATA: ['MEI'] };
 
-function escolherUm(grupo, media, usados, era) {
+function escolherUm(grupo, media, usados, era, preferidas = []) {
   const livres = jogadoresDaEra(era).filter((j) => !usados.has(j.id));
   const doGrupo = (g) => livres.filter((j) => POSICOES[j.pos].grupo === g);
   const melhorAbaixo = (lista) => lista.filter((j) => j.forca < media).sort((a, b) => b.forca - a.forca)[0];
   const maisFraco = (lista) => [...lista].sort((a, b) => a.forca - b.forca)[0];
+  const daPosicao = livres.filter((j) => preferidas.includes(j.pos));
+  if (daPosicao.length) return melhorAbaixo(daPosicao) ?? maisFraco(daPosicao);
   const mesmo = doGrupo(grupo);
   if (mesmo.length) return melhorAbaixo(mesmo) ?? maisFraco(mesmo);
   const vizinhos = VIZINHOS[grupo].flatMap(doGrupo);
@@ -50,7 +67,7 @@ export function escolherReservas(times, porId) {
       // Alterna quem escolhe primeiro, para ser justo.
       for (const ti of (k + gi) % 2 === 0 ? [0, 1] : [1, 0]) {
         const media = medias[ti][grupo] ?? 80;
-        const candidato = escolherUm(grupo, media, usados, times[ti].era); // reservas da mesma época do time
+        const candidato = escolherUm(grupo, media, usados, times[ti].era, posicoesPreferidas(grupo, k, times[ti])); // reservas da mesma época do time
         if (candidato) {
           usados.add(candidato.id);
           reservas[ti].push(candidato);
