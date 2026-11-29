@@ -5,7 +5,7 @@ import { TODOS_JOGADORES } from '../dados/jogadores.js';
 import { jogadoresPadrao } from '../estado.js';
 import { NOVIDADES } from '../dados/novidades.js';
 import { TEMA, botao, caixa, confirmar, corTextoSobre, estilo, estiloForte, fotoJogador, telaHD } from '../ui.js';
-import { aoMudarUsuario, entrar, nuvemConfigurada, sair, usuario } from '../nuvem.js';
+import { aoMudarUsuario, ehAdmin, entrar, nuvemConfigurada, sair, usuario } from '../nuvem.js';
 
 // Convite para entrar com o Google: só uma vez por vez que o jogo é aberto.
 let jaConvidou = false;
@@ -97,6 +97,7 @@ export default class CenaTitulo extends Phaser.Scene {
     let bConta = null;
     const msg = (this.msgConta = this.add.text(370, 520, '', estilo(13, TEMA.textoSuave, { align: 'center', wordWrap: { width: 230 } })).setOrigin(0.5, 0));
     let selo = null;
+    let bAdmin = null;
     // Durante o create a cena ainda não conta como "ativa": por isso usamos a nossa própria marca
     // (antes, quem voltava para o início já logado ficava sem o botão).
     let viva = true;
@@ -106,6 +107,8 @@ export default class CenaTitulo extends Phaser.Scene {
       bConta?.destroy();
       selo?.destroy();
       selo = null;
+      bAdmin?.destroy();
+      bAdmin = ehAdmin() ? botao(this, 186, 700, 'Admin', () => !this.sobre && this.scene.start('CenaAdmin'), { largura: 110, altura: 34, tamanho: 15, cor: 0xffab91 }) : null;
       const nome = u ? (u.nome || u.email).split(' ')[0] : '';
       bConta = u
         ? botao(this, 370, 482, `Sair (${nome})`, () => !this.sobre && sair(), { largura: 200, altura: 56, tamanho: 18, cor: 0xdfe6f5 })

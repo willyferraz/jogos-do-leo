@@ -1,12 +1,16 @@
 rules_version = '2';
 // Regras do banco das estatísticas do Craques do Léo Ferraz.
-// - usuarios/{uid}: nome e e-mail de quem entrou. Só a própria pessoa lê e escreve.
+// - usuarios/{uid}: nome e e-mail de quem entrou. Só a própria pessoa lê e escreve (e o administrador lê).
 // - partidas: qualquer um lê (para os rankings; não tem nome nem e-mail lá dentro).
 //   Só quem entrou grava, sempre em nome de si mesmo, e ninguém altera ou apaga depois.
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Administradores: os mesmos UIDs de ADMIN_UIDS em src/config-firebase.js.
+    function ehAdmin() {
+      return request.auth != null && request.auth.uid in ['COLE_AQUI_O_SEU_UID'];
+    }
     match /usuarios/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
+      allow read: if request.auth != null && (request.auth.uid == uid || ehAdmin());
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['nome', 'email', 'ultimoAcesso']);
     }

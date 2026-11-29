@@ -1,7 +1,7 @@
 // Login com Google e banco de dados das estatísticas (Firebase).
 // O Firebase só é carregado quando precisa, para o jogo abrir rápido (e funcionar sem internet).
 // Quem joga sem entrar continua jogando normal: só os jogos de quem entrou contam nas estatísticas.
-import { FIREBASE_CONFIG, GOOGLE_CLIENT_ID } from './config-firebase.js';
+import { ADMIN_UIDS, FIREBASE_CONFIG, GOOGLE_CLIENT_ID } from './config-firebase.js';
 
 // As estatísticas começam na versão 1.0.0: jogos de versões antes dela não são guardados.
 export const VERSAO_MINIMA_ESTATISTICAS = [1, 0, 0];
@@ -118,6 +118,30 @@ export async function buscarPartidas(maximo = 5000) {
   const q = fs.query(fs.collection(db, 'partidas'), fs.orderBy('criadaEm', 'desc'), fs.limit(maximo));
   const snap = await fs.getDocs(q);
   return snap.docs.map((d) => d.data());
+}
+
+// Partidas com a data em que foram guardadas (para a tela do administrador).
+export async function buscarPartidasComData(maximo = 20000) {
+  const fb = await carregar();
+  if (!fb) return [];
+  const { fs, db } = fb;
+  const q = fs.query(fs.collection(db, 'partidas'), fs.orderBy('criadaEm', 'desc'), fs.limit(maximo));
+  const snap = await fs.getDocs(q);
+  return snap.docs.map((d) => {
+    const p = d.data();
+    return { uid: p.uid, versao: p.versao, quando: p.criadaEm?.toDate?.() ?? null };
+  });
+}
+
+// Administrador: vê todos os usuários e quantas partidas cada um jogou.
+export const ehAdmin = () => !!usuarioAtual && ADMIN_UIDS.includes(usuarioAtual.uid);
+
+export async function buscarUsuarios() {
+  const fb = await carregar();
+  if (!fb) return [];
+  const { fs, db } = fb;
+  const snap = await fs.getDocs(fs.collection(db, 'usuarios'));
+  return snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
 }
 
 // ---------- Botão oficial "Fazer login com o Google" (Google Identity Services) ----------
