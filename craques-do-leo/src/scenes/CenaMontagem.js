@@ -782,9 +782,35 @@ export default class CenaMontagem extends Phaser.Scene {
       });
       this.camadaCampos.add(g);
     });
-    this.camadaCampos.add(
-      this.add.text(945, 552, 'Linhas: roxo +4 (5 anos ou mais no clube), verde +2 (seleção ou 3-4 anos), laranja +1 (1-2 anos).\nNota: verde = posição certa, amarelo = parecida, vermelho = longe.', estilo(12, TEMA.textoSuave, { lineSpacing: 1, wordWrap: { width: 305 } })),
-    );
+    // Legenda pequena, com o exemplo de cada cor ao lado do significado.
+    const suave = (x, y, t) => {
+      const texto = this.add.text(x, y, t, estilo(11, TEMA.textoSuave)).setOrigin(0, 0.5);
+      this.camadaCampos.add(texto);
+      return texto;
+    };
+    const gl = this.add.graphics();
+    [
+      ['roxo', '+4', '5 anos ou mais juntos no clube'],
+      ['verde', '+2', 'seleção, ou 3 a 4 anos no clube'],
+      ['laranja', '+1', '1 a 2 anos no clube'],
+    ].forEach(([motivo, bonus, texto], k) => {
+      const y = 557 + k * 14;
+      linhaEntrosamento(gl, 947, y, 975, y, motivo, 3);
+      this.camadaCampos.add(this.add.text(982, y, bonus, estiloForte(11, corHex(COR_ENTROSAMENTO[motivo]))).setOrigin(0, 0.5));
+      suave(1002, y, texto);
+    });
+    this.camadaCampos.add(gl);
+    suave(945, 600, 'Nota do craque na posição:');
+    let xn = 945;
+    [
+      [1, 'certa'],
+      [0.9, 'parecida'],
+      [0.75, 'longe'],
+      [0.5, 'bem longe'],
+    ].forEach(([fator, texto]) => {
+      this.camadaCampos.add(etiqueta(this, xn + 11, 616, '88', corDoFator(fator), { largura: 22, altura: 15, tamanho: 10 }));
+      xn += 26 + suave(xn + 26, 616, texto).width + 10;
+    });
   }
 
   desenharVaga(i, vaga, j, bonus, previa) {
