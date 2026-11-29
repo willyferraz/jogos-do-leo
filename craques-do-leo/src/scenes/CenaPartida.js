@@ -856,6 +856,13 @@ export default class CenaPartida extends Phaser.Scene {
           // A carinha da motivação aparece só na pausa (no campo poluiria as bolinhas).
         }
         ficha.setVisible(!e.expulso);
+        // Luvinha do lado esquerdo da bolinha: mostra quem está no gol agora.
+        const noGol = e.vaga.pos === 'GOL';
+        if (noGol && !ficha.marcaGoleiro) {
+          ficha.marcaGoleiro = icone(this, -16, 13, 'marcaGoleiro', 18);
+          ficha.add(ficha.marcaGoleiro);
+        }
+        ficha.marcaGoleiro?.setVisible(noGol);
         this.desenharMarcas(ficha, e.jogador);
         ficha.folego = 0.6 + 0.4 * (e.energia / 100); // cansado corre menos
         if (e.expulso && this.portador === ficha) this.portador = null;

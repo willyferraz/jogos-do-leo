@@ -104,6 +104,55 @@ export function bolaDeEstrelas(g, x, y, r, corFundo = BRANCO, corEstrela = PRETO
   g.strokeCircle(x, y, r);
 }
 
+// Marca do goleiro: luva branca com contorno preto (dedos, dedão separado e tira no punho)
+// dentro de um círculo laranja, a cor dos goleiros, com borda preta.
+export function luvaDeGoleiro(g, x, y, r, corFundo = 0xff6d00, corLuva = 0xffffff) {
+  g.fillStyle(corFundo, 1);
+  g.fillCircle(x, y, r);
+  const k = r;
+  const P = (px, py) => new Phaser.Geom.Point(x + px * k, y + py * k);
+  // Cápsula (retângulo de pontas redondas) de (x1,y1) até (x2,y2), com largura w.
+  const capsula = (x1, y1, x2, y2, w) => {
+    const a = Math.atan2(y2 - y1, x2 - x1);
+    const pts = [];
+    for (let t = -90; t <= 90; t += 15) {
+      const ang = a + (t * Math.PI) / 180;
+      pts.push(P(x2 + (Math.cos(ang) * w) / 2, y2 + (Math.sin(ang) * w) / 2));
+    }
+    for (let t = 90; t <= 270; t += 15) {
+      const ang = a + (t * Math.PI) / 180;
+      pts.push(P(x1 + (Math.cos(ang) * w) / 2, y1 + (Math.sin(ang) * w) / 2));
+    }
+    g.fillPoints(pts, true);
+  };
+  const dedos = [
+    [-0.2, -0.5],
+    [0.01, -0.62],
+    [0.21, -0.58],
+    [0.39, -0.42],
+  ];
+  const desenhar = (cor, f) => {
+    g.fillStyle(cor, 1);
+    for (const [dx, topo] of dedos) capsula(dx, 0.05, dx, topo, 0.2 + 2 * f);
+    capsula(-0.18, 0.2, -0.5, -0.16, 0.22 + 2 * f); // dedão, inclinado para fora
+    g.fillRoundedRect(x + (-0.3 - f) * k, y + (-0.18 - f) * k, (0.79 + 2 * f) * k, (0.5 + 2 * f) * k, 0.16 * k); // palma
+    g.fillRoundedRect(x + (-0.26 - f) * k, y + (0.32 - f) * k, (0.72 + 2 * f) * k, (0.27 + 2 * f) * k, 0.04 * k); // punho
+  };
+  desenhar(PRETO, 0.07);
+  desenhar(corLuva, 0);
+  // Risquinhos pretos separando os dedos e o dedão.
+  const linha = Math.max(1, r * 0.08);
+  g.lineStyle(linha, PRETO, 1);
+  for (const [px, ate] of [[-0.1, -0.3], [0.11, -0.4], [0.3, -0.3]]) g.lineBetween(x + px * k, y + 0.0 * k, x + px * k, y + ate * k);
+  g.lineBetween(x + -0.27 * k, y + 0.2 * k, x + -0.4 * k, y + 0.0 * k);
+  // Tira do punho (com velcro na cor do fundo).
+  g.lineBetween(x + -0.26 * k, y + 0.32 * k, x + 0.46 * k, y + 0.32 * k);
+  g.fillStyle(corFundo, 1);
+  g.fillRoundedRect(x + -0.14 * k, y + 0.39 * k, 0.48 * k, 0.12 * k, 0.05 * k);
+  g.lineStyle(Math.max(1, r * 0.09), PRETO, 1);
+  g.strokeCircle(x, y, r);
+}
+
 // Marca de assistência: chuteira dentro de um círculo, no mesmo estilo da marca de gol
 // (dourada; vermelha com a chuteira amarela para quem deu 3 assistências ou mais).
 export function chuteiraDeAssistencia(g, x, y, r, corFundo = 0xffd600, corBota = PRETO) {
@@ -355,6 +404,10 @@ const GERAIS = {
   },
   assistenciaTripla(g, s) {
     chuteiraDeAssistencia(g, 0, 0, s * 0.42, 0xff1744, 0xffd600);
+  },
+  // Marca do goleiro no campo: luva estilizada dentro de um círculo, no estilo das marcas de gol e assistência.
+  marcaGoleiro(g, s) {
+    luvaDeGoleiro(g, 0, 0, s * 0.42);
   },
   // Luva de goleiro (defesa).
   luva(g, s) {
