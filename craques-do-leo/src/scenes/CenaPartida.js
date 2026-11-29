@@ -251,9 +251,9 @@ export default class CenaPartida extends Phaser.Scene {
     this.textoMinuto.setText(this.partida.rotuloMinuto);
     this.partida.times.forEach((_, ti) => this.mostrarTatica(ti));
     const [pa, pb] = this.partida.posseEmPorcento;
-    this.textoPosse.setText(`Posse de bola  ${pa}%  x  ${pb}%`);
-    const est = this.partida.estatisticas;
-    this.textoEstatisticas.setText(`Posse ${pa}% x ${pb}%\nChutes ${est.chutes[0]} x ${est.chutes[1]}   No gol ${est.noGol[0]} x ${est.noGol[1]}`);
+    this.textosPosse[0].setText(`${pa}%`);
+    this.textosPosse[1].setText(`${pb}%`);
+    this.atualizarLances();
 
     const posse = eventos.find((e) => e.tipo === 'posse');
     const chute = eventos.find((e) => e.tipo === 'chute');
@@ -683,7 +683,9 @@ export default class CenaPartida extends Phaser.Scene {
     textoQueCabe(this, cx - 175, 30, a.nome, 190, estiloForte(24, corTextoSobre(a.cor))).setOrigin(0.5);
     textoQueCabe(this, cx + 175, 30, b.nome, 190, estiloForte(24, corTextoSobre(b.cor))).setOrigin(0.5);
     this.textoPlacar = this.add.text(cx, 28, '0  x  0', estiloForte(36)).setOrigin(0.5);
-    this.textoPosse = this.add.text(cx, 58, 'Posse de bola  50%  x  50%', estilo(12, TEMA.textoSuave)).setOrigin(0.5);
+    // Posse de bola: o rótulo fica no meio, embaixo do placar, e o número de cada time embaixo do nome dele.
+    this.add.text(cx, 61, 'posse de bola', estilo(11, TEMA.textoSuave)).setOrigin(0.5);
+    this.textosPosse = [a, b].map((t, ti) => this.add.text(cx + (ti === 0 ? -175 : 175), 61, '50%', estiloForte(14, corHex(t.cor))).setOrigin(0.5));
     caixa(this, 1087, 36, 150, 52, { cor: 0xffffff, cor2: 0xdfe6f5, raio: 26 });
     this.textoMinuto = this.add.text(1087, 36, "0'", estilo(28, '#1d2b53', { fontFamily: FONTE_FORTE })).setOrigin(0.5);
   }
@@ -719,8 +721,45 @@ export default class CenaPartida extends Phaser.Scene {
       botoes.espera = this.add.text(912, y0 + 218, '', estilo(11, '#90a4ae', { wordWrap: { width: 80 } }));
       return botoes;
     });
-    this.textoEstatisticas = this.add.text(1087, 616, '', estilo(15, '#ffffff', { align: 'center', lineSpacing: 2 })).setOrigin(0.5);
+    this.criarPainelLances();
     this.partida.times.forEach((_, ti) => this.mostrarTatica(ti));
+  }
+
+  // Chutes e chutes no gol: barras de cada time, uma de cada lado, que crescem a cada chute.
+  criarPainelLances() {
+    const [a, b] = this.partida.times;
+    caixa(this, 1087, 620, 370, 52, { cor: TEMA.painel, raio: 14, borda: 0xffffff, bordaAlfa: 0.08 });
+    this.linhasLances = [
+      ['chutes', 'Chutes', 607],
+      ['noGol', 'No gol', 633],
+    ].map(([chave, rotulo, y]) => {
+      const trilho = (x, ox) => this.add.rectangle(x, y, 110, 9, 0xffffff, 0.08).setOrigin(ox, 0.5);
+      trilho(1040, 1);
+      trilho(1134, 0);
+      const barras = [this.add.rectangle(1040, y, 110, 9, a.cor).setOrigin(1, 0.5), this.add.rectangle(1134, y, 110, 9, b.cor).setOrigin(0, 0.5)];
+      barras.forEach((r) => r.setScale(0, 1));
+      this.add.text(1087, y, rotulo, estiloForte(13, '#cfd8e3')).setOrigin(0.5);
+      const numeros = [
+        this.add.text(916, y, '0', estiloForte(16, corHex(a.cor))).setOrigin(0.5),
+        this.add.text(1258, y, '0', estiloForte(16, corHex(b.cor))).setOrigin(0.5),
+      ];
+      return { chave, barras, numeros, valores: [0, 0] };
+    });
+  }
+
+  atualizarLances() {
+    const est = this.partida.estatisticas;
+    const maximo = Math.max(6, ...est.chutes);
+    for (const linha of this.linhasLances) {
+      linha.numeros.forEach((n, ti) => {
+        const v = est[linha.chave][ti];
+        if (v === linha.valores[ti]) return;
+        linha.valores[ti] = v;
+        n.setText(String(v));
+        this.tweens.add({ targets: n, scale: { from: 1.6, to: 1 }, duration: 350, ease: 'Back.Out' });
+      });
+      linha.barras.forEach((r, ti) => this.tweens.add({ targets: r, scaleX: est[linha.chave][ti] / maximo, duration: 400, ease: 'Cubic.Out' }));
+    }
   }
 
   conversar(ti, tipo) {
@@ -861,11 +900,11 @@ export default class CenaPartida extends Phaser.Scene {
   mostrarExpulsos() {
     const cx = CAMPO.x + CAMPO.w / 2;
     this.textosExpulsos ??= [0, 1].map((ti) =>
-      this.add.text(cx + (ti === 0 ? -175 : 175), 62, '', estilo(11, '#ffffff', { fontFamily: FONTE_FORTE })).setOrigin(0.5).setDepth(3),
+      this.add.text(cx + (ti === 0 ? -200 : 200), 61, '', estilo(11, '#ffffff', { fontFamily: FONTE_FORTE })).setOrigin(ti === 0 ? 1 : 0, 0.5).setDepth(3),
     );
     this.partida.expulsos.forEach((lista, ti) => {
       this.textosExpulsos[ti].setText(lista.map((x) => `🟥 ${x.jogador.curto} ${x.minuto}`).join('   '));
-      if (this.textosExpulsos[ti].width > 200) this.textosExpulsos[ti].setScale(200 / this.textosExpulsos[ti].width);
+      if (this.textosExpulsos[ti].width > 90) this.textosExpulsos[ti].setScale(90 / this.textosExpulsos[ti].width);
     });
   }
 
