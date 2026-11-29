@@ -121,16 +121,26 @@ export async function buscarPartidas(maximo = 5000) {
 }
 
 // Partidas com a data em que foram guardadas (para a tela do administrador).
-export async function buscarPartidasComData(maximo = 20000) {
+export async function buscarPartidasComData(maximo = 50000) {
   const fb = await carregar();
   if (!fb) return [];
   const { fs, db } = fb;
-  const q = fs.query(fs.collection(db, 'partidas'), fs.orderBy('criadaEm', 'desc'), fs.limit(maximo));
-  const snap = await fs.getDocs(q);
-  return snap.docs.map((d) => {
-    const p = d.data();
-    return { uid: p.uid, versao: p.versao, quando: p.criadaEm?.toDate?.() ?? null };
-  });
+  // Busca em lotes de 1000 (o banco não aceita pedir tudo de uma vez).
+  const todas = [];
+  let ultimo = null;
+  while (todas.length < maximo) {
+    const partes = [fs.collection(db, 'partidas'), fs.orderBy('criadaEm', 'desc')];
+    if (ultimo) partes.push(fs.startAfter(ultimo));
+    partes.push(fs.limit(1000));
+    const snap = await fs.getDocs(fs.query(...partes));
+    for (const d of snap.docs) {
+      const p = d.data();
+      todas.push({ uid: p.uid, versao: p.versao, quando: p.criadaEm?.toDate?.() ?? null });
+    }
+    if (snap.docs.length < 1000) break;
+    ultimo = snap.docs[snap.docs.length - 1];
+  }
+  return todas;
 }
 
 // Administrador: vê todos os usuários e quantas partidas cada um jogou.
