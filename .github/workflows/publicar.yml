@@ -17,11 +17,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  publicar:
+  construir:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     defaults:
       run:
         working-directory: craques-do-leo
@@ -41,5 +38,15 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: craques-do-leo/dist
+
+  # Em um job separado (como no modelo oficial do GitHub): assim o pacote já está
+  # registrado quando o deploy procura por ele.
+  publicar:
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v4
