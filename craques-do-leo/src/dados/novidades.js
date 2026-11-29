@@ -3,6 +3,16 @@
 // Para uma versão nova: acrescente um item no começo da lista e mude a versão no package.json.
 export const NOVIDADES = [
   {
+    versao: '1.0.8',
+    data: '29 de novembro de 2026',
+    itens: [
+      '🧤 Luvinha ao lado da bolinha de quem está no gol.',
+      '⚽ Pênaltis com mais jeitos de bater: 5 cantos do gol, 6 jeitos de mandar pra fora e o gol de cavadinha!',
+      '🔄 O botão "Ver time" ficou em pé, ao lado do campinho, sem tampar nenhum jogador.',
+      '🏷️ As etiquetas +2, +4 procuram o lugar mais livre em volta da foto.',
+    ],
+  },
+  {
     versao: '1.0.7',
     data: '29 de novembro de 2026',
     itens: [
