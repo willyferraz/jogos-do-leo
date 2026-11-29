@@ -11,7 +11,8 @@ import { FORMACOES, LIMITES, POSICOES, REGIOES, AREA_LIVRE, contarPosicoes, corD
 import { BONUS_ENTROSAMENTO, calcularEntrosamento, mesmaEpocaNaSelecao } from '../dados/rivalidades.js';
 import { historicoJuntos, nomeTemporada } from '../dados/carreiras.js';
 import { nomePais } from '../dados/paises.js';
-import { buracosNaDefesa, calcularSetores, perfilDoEsquema } from '../logica/partida.js';
+import { Partida, buracosNaDefesa, calcularSetores, perfilDoEsquema } from '../logica/partida.js';
+import { montarParaPartida } from '../logica/escalacao.js';
 import { escolherReservas, mediaDosSetores } from '../logica/reservas.js';
 import { confirmar as confirmarNaTela, lugarMaisLivre, COR_ENTROSAMENTO, FONTE_FORTE, corTextoSobre, TEMA, botao, caixa, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, linhaEntrosamento, telaHD, textoNome, textoQueCabe } from '../ui.js';
 
@@ -967,12 +968,20 @@ export default class CenaMontagem extends Phaser.Scene {
         this.camadaTopo.add(this.add.text(x0 + 50, y + 3, `${j.pos} · nota ${j.forca} (média ${Math.round(medias[grupo])})`, estilo(12, TEMA.textoSuave)));
       });
     });
-    this.camadaTopo.add(botao(this, 240, 588, 'Começar o jogo!', () => this.scene.start('CenaPartida', { estado: this.estado }), { icone: 'bola', largura: 300, altura: 60, tamanho: 26 }));
+    this.camadaTopo.add(botao(this, 165, 588, 'Começar o jogo!', () => this.scene.start('CenaPartida', { estado: this.estado }), { icone: 'bola', largura: 280, altura: 60, tamanho: 24 }));
+    // Modo só pênaltis: pula o jogo e vai direto para a disputa, com os titulares descansados.
+    this.camadaTopo.add(botao(this, 400, 588, 'Só pênaltis', () => this.soPenaltis(), { icone: 'luva', largura: 170, altura: 60, tamanho: 20, cor: TEMA.ciano }));
     this.camadaTopo.add(botao(this, 128, 662, 'Desfazer\núltimo jogador', () => this.desfazer(), { icone: 'voltar', largura: 200, altura: 48, tamanho: 15, cor: 0xdfe6f5 }));
     this.camadaTopo.add(botao(this, 356, 662, 'Apagar tudo', () => this.perguntarApagar(), { icone: 'voltar', largura: 200, altura: 44, tamanho: 16, cor: 0xffcdd2 }));
     // Uma última troca para cada time: tocar 2 vezes num craque do campo grande.
     const tc = times[this.indiceNoCampo];
     const dica = tc.trocaFinal ? `${tc.nome} já fez a sua troca.` : `${tc.nome}: quer trocar um craque? Toque 2 vezes nele no campo grande.`;
     this.camadaTopo.add(textoQueCabe(this, 240, 536, dica, 450, estilo(15, tc.trocaFinal ? TEMA.textoSuave : '#7fe3ff')).setOrigin(0.5));
+  }
+
+  soPenaltis() {
+    const partida = new Partida(this.estado.times.map(montarParaPartida));
+    partida.soPenaltis = true; // não vira jogo nas estatísticas
+    this.scene.start('CenaPenaltis', { estado: this.estado, partida });
   }
 }

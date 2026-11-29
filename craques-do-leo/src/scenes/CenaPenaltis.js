@@ -6,6 +6,8 @@ import Phaser from 'phaser';
 import { som } from '../som.js';
 import { icone } from '../icones.js';
 import { DisputaPenaltis } from '../logica/penaltis.js';
+import { Partida } from '../logica/partida.js';
+import { montarParaPartida } from '../logica/escalacao.js';
 import { forcaNaVaga } from '../dados/posicoes.js';
 import { TEMA, botao, caixa, clicavel, corHex, corTextoSobre, estilo, estiloForte, fotoJogador, telaHD, textoNome } from '../ui.js';
 
@@ -369,6 +371,26 @@ export default class CenaPenaltis extends Phaser.Scene {
     c.setScale(0.4);
     this.tweens.add({ targets: c, scale: 1, duration: 300, ease: 'Back.out' });
     this.partida.penaltis = { placar: d.placar, vencedor: d.vencedor, cobrancas: d.times.map((t) => t.cobrancas.map((c) => ({ ...c }))), primeiro: this.primeiro };
+    if (this.partida.soPenaltis) {
+      // Modo só pênaltis: outra disputa com os mesmos times, ou escolher times novos.
+      const estado = this.estado;
+      const outra = () => {
+        const nova = new Partida(estado.times.map(montarParaPartida));
+        nova.soPenaltis = true;
+        this.scene.start('CenaPenaltis', { estado, partida: nova });
+      };
+      this.camada.add(botao(this, 450, 670, 'Outra disputa!', outra, { largura: 300, altura: 56, tamanho: 24, icone: 'revanche' }));
+      this.camada.add(
+        botao(this, 830, 670, 'Escolher novos times', () => this.scene.start('CenaJogadores', { jogadores: estado.times.map((t) => ({ nome: t.nome, cor: t.cor, era: t.era })) }), {
+          largura: 320,
+          altura: 56,
+          tamanho: 22,
+          cor: TEMA.ciano,
+          icone: 'trocar',
+        }),
+      );
+      return;
+    }
     this.camada.add(
       botao(this, 640, 670, 'Ver o resultado', () => this.scene.start('CenaFim', { estado: this.estado, partida: this.partida }), {
         largura: 320,
