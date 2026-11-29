@@ -737,7 +737,10 @@ export default class CenaMontagem extends Phaser.Scene {
       const zona = this.add.rectangle(MINI.x + MINI.w / 2, MINI.y + MINI.h / 2, MINI.w + 10, MINI.h + 10, 0xffffff, 0.001).setInteractive({ useHandCursor: true });
       zona.on('pointerdown', trocar);
       this.camadaCampos.add(zona);
-      this.camadaCampos.add(botao(this, MINI.x + MINI.w / 2, MINI.y + MINI.h - 22, `Ver ${outro.nome}`, trocar, { icone: 'trocar', largura: 170, altura: 36, tamanho: 15, cor: outro.cor, corTexto: corTextoSobre(outro.cor) }));
+      // Botão em pé, ao lado do campinho (como o banco de reservas), para não tampar nenhum jogador.
+      const b = botao(this, MINI.x + MINI.w + 30, MINI.y + MINI.h / 2, `Ver time de ${outro.nome}`, trocar, { icone: 'trocar', largura: MINI.h - 20, altura: 40, tamanho: 15, cor: outro.cor, corTexto: corTextoSobre(outro.cor) });
+      b.setAngle(-90);
+      this.camadaCampos.add(b);
     }
 
     // Força dos dois times
