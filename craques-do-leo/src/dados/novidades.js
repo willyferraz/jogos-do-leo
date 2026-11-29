@@ -3,6 +3,14 @@
 // Para uma versão nova: acrescente um item no começo da lista e mude a versão no package.json.
 export const NOVIDADES = [
   {
+    versao: '1.0.5',
+    data: '29 de novembro de 2026',
+    itens: [
+      '📜 As Novidades ganharam rolagem: dá para arrastar com o dedo ou usar a barrinha do lado.',
+      '🔁 No fim do jogo, "Escolher novos times" leva para "Quem vai jogar?", com os mesmos nomes e cores.',
+    ],
+  },
+  {
     versao: '1.0.4',
     data: '29 de novembro de 2026',
     itens: [

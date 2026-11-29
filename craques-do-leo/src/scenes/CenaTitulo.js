@@ -160,29 +160,73 @@ export default class CenaTitulo extends Phaser.Scene {
       ].join('\n\n');
       c.add(this.add.text(-350, -210, texto, estilo(18, '#ffffff', { wordWrap: { width: 700 }, lineSpacing: 4 })));
     } else {
-      let y = -214;
-      for (const v of NOVIDADES) {
-        c.add(this.add.text(-350, y, `Versão ${v.versao}`, estiloForte(20, '#ffd54f')).setOrigin(0, 0.5));
-        c.add(this.add.text(-350 + 150, y + 1, v.data, estilo(14, TEMA.textoSuave)).setOrigin(0, 0.5));
-        y += 26;
-        for (const item of v.itens) {
-          const t = this.add.text(-336, y, item, estilo(15, '#ffffff', { wordWrap: { width: 680 } })).setOrigin(0, 0.5);
-          c.add(t);
-          y += Math.max(22, t.height + 2);
-        }
-        y += 10;
-      }
+      this.listaDeNovidades(c);
     }
     c.add(this.add.text(0, 228, `Versão ${VERSAO}  ·  Novembro de 2026`, estilo(15, TEMA.textoSuave)).setOrigin(0.5));
     c.add(botao(this, 0, 270, 'Fechar', () => this.fecharSobre(), { icone: 'ok', largura: 180, altura: 44, tamanho: 18, cor: 0xdfe6f5 }));
-    if (!trocandoDeAba) {
+    if (!trocandoDeAba && aba === 'sobre') {
       c.setScale(0.6);
       this.tweens.add({ targets: c, scale: 1, duration: 220, ease: 'Back.easeOut' });
     }
     this.sobre = c;
   }
 
+  // Novidades: lista com rolagem (arrastando com o dedo, com a rodinha do mouse ou pela barra do lado).
+  listaDeNovidades(c) {
+    const topo = -232;
+    const base = 206;
+    const altura = base - topo;
+    const lista = this.add.container(0, 0);
+    let y = topo + 6;
+    for (const v of NOVIDADES) {
+      lista.add(this.add.text(-350, y, `Versão ${v.versao}`, estiloForte(20, '#ffd54f')).setOrigin(0, 0));
+      lista.add(this.add.text(-350 + 150, y + 5, v.data, estilo(14, TEMA.textoSuave)).setOrigin(0, 0));
+      y += 32;
+      for (const item of v.itens) {
+        const t = this.add.text(-336, y, item, estilo(15, '#ffffff', { wordWrap: { width: 670 }, lineSpacing: 2 })).setOrigin(0, 0);
+        lista.add(t);
+        y += t.height + 8;
+      }
+      y += 12;
+    }
+    const total = y - topo;
+    const maximo = Math.max(0, total - altura);
+    const forma = this.make.graphics({}, false);
+    forma.fillRect(640 - 380, 360 + topo, 740, altura);
+    lista.setMask(forma.createGeometryMask());
+    // Área que recebe o arrasto (fica por baixo do botão Fechar e das abas).
+    const area = this.add.rectangle(-10, topo + altura / 2, 740, altura, 0xffffff, 0.001).setInteractive();
+    c.add([area, lista]);
+    const trilho = this.add.rectangle(372, topo + altura / 2, 8, altura, 0xffffff, 0.12);
+    const alturaBarra = maximo ? Math.max(40, (altura * altura) / total) : altura;
+    const barra = this.add.rectangle(372, topo, 8, alturaBarra, 0xffd54f, 0.9).setOrigin(0.5, 0).setInteractive({ useHandCursor: true, draggable: true });
+    if (maximo) c.add([trilho, barra]);
+    let desloc = 0;
+    const rolar = (novo) => {
+      desloc = Phaser.Math.Clamp(novo, 0, maximo);
+      lista.y = -desloc;
+      barra.y = topo + (maximo ? (desloc / maximo) * (altura - alturaBarra) : 0);
+    };
+    let arrasto = null;
+    area.on('pointerdown', (p) => (arrasto = { y: p.y, desloc }));
+    const mover = (p) => arrasto && p.isDown && rolar(arrasto.desloc - (p.y - arrasto.y));
+    const soltar = () => (arrasto = null);
+    const roda = (_p, _o, _dx, dy) => rolar(desloc + dy * 0.6);
+    barra.on('drag', (_p, _x, yNovo) => maximo && rolar(((yNovo - topo) / (altura - alturaBarra)) * maximo));
+    this.input.on('pointermove', mover);
+    this.input.on('pointerup', soltar);
+    this.input.on('wheel', roda);
+    this.limparSobre = () => {
+      this.input.off('pointermove', mover);
+      this.input.off('pointerup', soltar);
+      this.input.off('wheel', roda);
+      forma.destroy();
+    };
+  }
+
   fecharSobre() {
+    this.limparSobre?.();
+    this.limparSobre = null;
     this.sobre?.destroy();
     this.sobre = null;
   }

@@ -55,7 +55,7 @@ export default class CenaFim extends Phaser.Scene {
 
     botao(this, 320, 670, 'Revanche', () => !this.quadro && this.scene.start('CenaPartida', { estado }), { largura: 260, altura: 58, icone: 'revanche' });
     botao(this, 640, 670, 'Números do jogo', () => this.abrirNumeros(), { largura: 300, altura: 58, cor: 0xffffff, tamanho: 22, icone: 'trofeu' });
-    botao(this, 960, 670, 'Escolher novos times', () => !this.quadro && this.scene.start('CenaTitulo'), { largura: 300, altura: 58, cor: TEMA.ciano, tamanho: 20, icone: 'trocar' });
+    botao(this, 960, 670, 'Escolher novos times', () => !this.quadro && this.scene.start('CenaJogadores', { jogadores: estado.times.map((t) => ({ nome: t.nome, cor: t.cor, era: t.era })) }), { largura: 300, altura: 58, cor: TEMA.ciano, tamanho: 20, icone: 'trocar' });
   }
 
   // Quadro "Números do jogo": o que cada craque fez na partida (minutos, gols, assistências, cartões
