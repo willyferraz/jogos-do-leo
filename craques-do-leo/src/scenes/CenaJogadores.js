@@ -25,6 +25,8 @@ export default class CenaJogadores extends Phaser.Scene {
     this.jogadores = (dados.jogadores ?? ultimos ?? jogadoresPadrao().map((j) => ({ ...j, era: 'atuais' }))).map((j) => ({ ...j }));
     this.editando = null; // qual time está escrevendo o nome
     this.add.text(640, 40, 'Quem vai jogar?', estiloForte(44)).setOrigin(0.5);
+    // Volta para a tela inicial (estatísticas, conta, sobre), guardando o que já foi escolhido.
+    botao(this, 80, 38, 'Início', () => this.scene.start('CenaTitulo'), { largura: 130, altura: 46, tamanho: 18, icone: 'casa', cor: 0xdfe6f5 });
     this.add.text(640, 84, 'Toque no nome para mudar, escolha os craques e a cor do time.', estilo(18, TEMA.textoSuave)).setOrigin(0.5);
     [330, 950].forEach((x) => caixa(this, x, 375, 590, 510, { cor: TEMA.painel, raio: 24, borda: 0xffffff, bordaAlfa: 0.07 }));
     this.camada = this.add.container(0, 0);
