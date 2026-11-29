@@ -12,6 +12,42 @@ import { TEMA, botao, caixa, clicavel, corHex, corTextoSobre, estilo, estiloFort
 const GOL = { x: 640, y: 215, w: 440, h: 150 }; // trave (centro em x; y é o travessão)
 const MARCA = { x: 640, y: 560 };
 
+// Para onde vai a bola em cada tipo de cobrança (só animação; o resultado já vem sorteado).
+const MEIO_ALTURA = GOL.y + GOL.h / 2;
+const CANTOS_DO_GOL = [
+  { x: GOL.x - (GOL.w / 2 - 50), y: GOL.y + 35 }, // ângulo esquerdo
+  { x: GOL.x + (GOL.w / 2 - 50), y: GOL.y + 35 }, // ângulo direito
+  { x: GOL.x, y: MEIO_ALTURA + 10 }, // no meio
+  { x: GOL.x - (GOL.w / 2 - 50), y: GOL.y + GOL.h - 30 }, // canto de baixo esquerdo
+  { x: GOL.x + (GOL.w / 2 - 50), y: GOL.y + GOL.h - 30 }, // canto de baixo direito
+];
+const CHUTES_PRA_FORA = [
+  { x: GOL.x - 60, y: GOL.y - 45, frase: 'Por cima do gol!' },
+  { x: GOL.x + 60, y: GOL.y - 45, frase: 'Isolou! Lá na arquibancada!' },
+  { x: GOL.x - GOL.w / 2 - 30, y: GOL.y - 30, frase: 'Por cima do ângulo!' },
+  { x: GOL.x + GOL.w / 2 + 30, y: GOL.y - 30, frase: 'Por cima do ângulo!' },
+  { x: GOL.x - GOL.w / 2 - 45, y: GOL.y + GOL.h - 25, frase: 'Rasteiro, do lado da trave!' },
+  { x: GOL.x + GOL.w / 2 + 45, y: GOL.y + GOL.h - 25, frase: 'Rasteiro, do lado da trave!' },
+];
+const FRASES_CAVADINHA = [
+  'Gol de cavadinha! Que humilhação!',
+  'Gol de cavadinha! Esse jogador é maluco!',
+  'Gol de cavadinha! Jogador gelado!',
+  'Gol de cavadinha! Que categoria!',
+  'Gol de cavadinha! O goleiro nem acreditou!',
+];
+export const CHANCE_CAVADINHA = 0.12; // entre os gols
+
+export function escolherJogada(resultado, rng = Math.random) {
+  const um = (lista) => lista[Math.floor(rng() * lista.length)];
+  if (resultado === 'fora') {
+    const f = um(CHUTES_PRA_FORA);
+    return { alvo: { x: f.x, y: f.y }, frase: f.frase };
+  }
+  if (resultado === 'gol' && rng() < CHANCE_CAVADINHA) return { alvo: { x: GOL.x, y: GOL.y + GOL.h - 50 }, cavadinha: true, frase: um(FRASES_CAVADINHA) };
+  return { alvo: { ...um(CANTOS_DO_GOL) } };
+}
+
 export default class CenaPenaltis extends Phaser.Scene {
   constructor() {
     super('CenaPenaltis');
@@ -258,16 +294,15 @@ export default class CenaPenaltis extends Phaser.Scene {
     this.camada.add(extras);
 
     const resultado = noJogo ? noJogo.resultado : d.cobrar(ti, jogador);
-    // Para onde vai a bola e para onde o goleiro pula.
-    const lado = Phaser.Math.RND.pick([-1, 0, 1]);
-    const alto = Math.random() < 0.5;
-    const alvo = { x: GOL.x + lado * (GOL.w / 2 - 50), y: GOL.y + (alto ? 35 : GOL.h - 30) };
-    let pulo = lado;
-    if (resultado === 'gol') pulo = Phaser.Math.RND.pick([-1, 0, 1].filter((v) => v !== lado));
-    if (resultado === 'fora') {
-      alvo.x = GOL.x + (lado || 1) * (GOL.w / 2 + 40);
-      alvo.y = GOL.y - 30;
-    }
+    // Só a animação muda: o resultado (gol, defesa ou fora) já foi sorteado acima.
+    const jogada = escolherJogada(resultado);
+    const { alvo } = jogada;
+    const alto = alvo.y < GOL.y + GOL.h / 2;
+    const ladoBola = Math.sign(alvo.x - GOL.x);
+    let pulo = ladoBola;
+    if (resultado === 'gol') pulo = jogada.cavadinha ? Phaser.Math.RND.pick([-1, 1]) : Phaser.Math.RND.pick([-1, 0, 1].filter((v) => v !== ladoBola));
+    if (resultado === 'fora') pulo = Phaser.Math.RND.pick([-1, 0, 1]);
+    const duracaoBola = jogada.cavadinha ? 1500 : 380;
 
     som.apito('curto');
     this.tweens.add({
@@ -277,22 +312,42 @@ export default class CenaPenaltis extends Phaser.Scene {
       duration: 700,
       ease: 'Quad.in',
       onComplete: () => {
-        this.tweens.add({ targets: bola, x: alvo.x, y: alvo.y, scale: 0.7, duration: 380, ease: 'Quad.out' });
-        this.tweens.add({ targets: gk, x: GOL.x + pulo * (GOL.w / 2 - 60), y: gk.y - (alto ? 40 : 0), angle: pulo * 50, duration: 360, ease: 'Quad.out' });
-        this.time.delayedCall(450, () => {
+        if (jogada.cavadinha) {
+          // Cavadinha: a bola sobe devagarinho, faz uma curva e cai no meio do gol.
+          const inicio = { x: bola.x, y: bola.y };
+          const prog = { t: 0 };
+          this.tweens.add({
+            targets: prog,
+            t: 1,
+            duration: duracaoBola,
+            ease: 'Sine.inOut',
+            onUpdate: () => {
+              const t = prog.t;
+              bola.setPosition(inicio.x + (alvo.x - inicio.x) * t, inicio.y + (alvo.y - inicio.y) * t - Math.sin(Math.PI * t) * 110);
+              bola.setScale(1 - 0.3 * t);
+              bola.setAngle(t * 200);
+            },
+          });
+        } else {
+          this.tweens.add({ targets: bola, x: alvo.x, y: alvo.y, scale: 0.7, duration: duracaoBola, ease: 'Quad.out' });
+        }
+        this.tweens.add({ targets: gk, x: GOL.x + pulo * (GOL.w / 2 - 60), y: gk.y - (alto && pulo !== 0 ? 40 : 0), angle: pulo * 50, duration: 360, ease: 'Quad.out' });
+        this.time.delayedCall(duracaoBola + 70, () => {
           const textos = { gol: ['GOL!', corHex(t.cor)], defesa: ['DEFENDEU!', '#ffd43b'], fora: ['PRA FORA!', '#ff6b6b'] };
           const [txt, cor] = textos[resultado];
           const aviso = this.add.text(640, 400, txt, estiloForte(84, cor)).setOrigin(0.5).setScale(0.3);
-          this.camada.add(aviso);
+          const sub = this.add.text(640, 470, jogada.frase ?? '', estiloForte(30, '#ffffff', { stroke: '#0b1026', strokeThickness: 6 })).setOrigin(0.5).setAlpha(0);
+          this.camada.add([aviso, sub]);
           this.tweens.add({ targets: aviso, scale: 1, duration: 260, ease: 'Back.out' });
+          this.tweens.add({ targets: sub, alpha: 1, delay: 200, duration: 250 });
           if (resultado === 'gol') {
             this.cameras.main.shake(200, 0.004);
             som.gol();
           } else som.perigo();
           if (noJogo) this.textoPlacarJogo.setText(`${this.partida.placar[0]} x ${this.partida.placar[1]}`);
           else this.atualizarPlacar();
-          this.time.delayedCall(noJogo ? 1700 : 1400, () => {
-            [...extras, aviso].forEach((o) => o.destroy());
+          this.time.delayedCall((noJogo ? 1700 : 1400) + (jogada.frase ? 500 : 0), () => {
+            [...extras, aviso, sub].forEach((o) => o.destroy());
             if (aoTerminar) aoTerminar();
             else this.proximaCobranca();
           });
