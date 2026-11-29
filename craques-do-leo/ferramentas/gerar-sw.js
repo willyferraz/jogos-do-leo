@@ -52,17 +52,19 @@ self.addEventListener('activate', (e) => {
 
 // A página do jogo (index.html) vem primeiro da internet, para pegar a versão nova logo;
 // sem internet, usa a guardada. O resto (código, fotos, sons) vem primeiro do aparelho.
+// ignoreVary: o navegador pede o código com cabeçalhos diferentes dos usados ao guardar;
+// sem isso, alguns servidores (que mandam "Vary: Origin") fariam o jogo não abrir sem internet.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   // Login do Google e banco das estatísticas (outros sites): direto pela internet, sem passar pelo cache.
   if (new URL(e.request.url).origin !== self.location.origin) return;
   if (e.request.mode === 'navigate') {
     e.respondWith(
-      fetch(e.request, { cache: 'no-store' }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./'))),
+      fetch(e.request, { cache: 'no-store' }).catch(() => caches.match(e.request, { ignoreSearch: true, ignoreVary: true }).then((r) => r || caches.match('./', { ignoreVary: true }))),
     );
     return;
   }
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request)));
+  e.respondWith(caches.match(e.request, { ignoreSearch: true, ignoreVary: true }).then((r) => r || fetch(e.request)));
 });
 `;
 writeFileSync(join(DIST, 'sw.js'), sw);
