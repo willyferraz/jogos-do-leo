@@ -3,6 +3,20 @@
 // Para uma versão nova: acrescente um item no começo da lista e mude a versão no package.json.
 export const NOVIDADES = [
   {
+    versao: '1.0.7',
+    data: '29 de novembro de 2026',
+    itens: [
+      '😂 Muito mais motivos para o craque estar animado ou desanimado: 40 de cada, alguns bem engraçados (tropeçou num calango!).',
+      '🔄 Reservas com um jogador de cada posição (sempre com goleiro reserva).',
+      '📊 Placar com a posse de bola embaixo do nome de cada time, e chutes mostrados em barras coloridas.',
+      '🎯 Avisos de início, intervalo e fim aparecem no meio do campo.',
+      '🎨 Cores dos times escolhidas para aparecer bem no fundo do jogo (saíram as escuras e os verdes).',
+      '⭐ Frase explicando "Atuais" e "Legends" na escolha dos times.',
+      '🗺️ Legenda com cores no quadro "Força dos times".',
+      '📶 Barra de progresso ao carregar as fotos, e o jogo abre sem internet.',
+    ],
+  },
+  {
     versao: '1.0.6',
     data: '29 de novembro de 2026',
     itens: [
