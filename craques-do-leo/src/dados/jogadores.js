@@ -256,8 +256,8 @@ export const JOGADORES = [
 // As duas épocas: cada time escolhe se joga com os Atuais ou com as Lendas (1991 a 2020).
 export { LENDAS };
 export const ERAS = {
-  atuais: { nome: 'Atuais', icone: '⭐', jogadores: JOGADORES },
-  lendas: { nome: 'Legends', icone: '🏆', jogadores: LENDAS },
+  atuais: { nome: 'Atuais', icone: '⭐', explicacao: 'Craques que jogam hoje, nos times de agora', jogadores: JOGADORES },
+  lendas: { nome: 'Legends', icone: '🏆', explicacao: 'Craques que já pararam, os grandes de outras épocas', jogadores: LENDAS },
 };
 export const jogadoresDaEra = (era) => (ERAS[era] ?? ERAS.atuais).jogadores;
 export const eraDoJogador = (j) => (j.lenda ? 'lendas' : 'atuais');

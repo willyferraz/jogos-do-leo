@@ -144,8 +144,10 @@ export default class CenaJogadores extends Phaser.Scene {
         this.camada.add(b);
         this.camada.add(this.add.text(bx, 300, `${era.icone} ${era.nome}`, estiloForte(22, escolhida ? '#1d2b53' : '#8f9cc8')).setOrigin(0.5));
       });
+      // Uma frase curta explica a época escolhida (quem ainda não conhece "Atuais" e "Legends").
+      this.camada.add(this.add.text(x0 + 300, 338, ERAS[j.era ?? 'atuais'].explicacao, estilo(14, '#ffe082')).setOrigin(0.5));
       FAMILIAS_DE_CORES.forEach((familia, f) => {
-        const y = 356 + f * 34;
+        const y = 378 + f * 34;
         const bloqueada = f === familiaOutro;
         this.camada.add(this.add.text(x0 + 40, y, familia.nome, estilo(15, bloqueada ? '#4a5785' : '#ffffff')).setOrigin(0, 0.5));
         familia.cores.forEach((cor, k) => {
