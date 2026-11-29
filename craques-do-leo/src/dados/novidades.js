@@ -3,6 +3,15 @@
 // Para uma versão nova: acrescente um item no começo da lista e mude a versão no package.json.
 export const NOVIDADES = [
   {
+    versao: '1.0.6',
+    data: '29 de novembro de 2026',
+    itens: [
+      '⚡ Tela inicial mais simples e rápida, sem as fotos de enfeite. As fotos dos craques ficaram 10 vezes mais leves e só carregam quando precisa.',
+      '🔄 O jogo não recarrega mais sozinho na tela inicial; a versão nova aparece na próxima vez que abrir.',
+      '📖 Texto do "Sobre o jogo" atualizado: como o Léo, o papai e o Claude fizeram o jogo juntos.',
+    ],
+  },
+  {
     versao: '1.0.5',
     data: '29 de novembro de 2026',
     itens: [

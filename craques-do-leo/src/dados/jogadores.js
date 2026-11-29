@@ -3,7 +3,7 @@
 // pensadas para o jogo ficar equilibrado. Podem mudar as notas e adicionar jogadores!
 // pais: código da seleção (BRA, ARG, ESP...), usado no entrosamento e nas rivalidades.
 // temperamento: o que o jogador mais gosta de ouvir do treinador (incentivo, orientacao ou bronca).
-// foto: true quando existe public/assets/jogadores/<id>.png (créditos em CREDITOS_FOTOS.md).
+// foto: true quando existe fotos-fonte/<id>.png (e a versão leve public/assets/jogadores/<id>.webp) (créditos em CREDITOS_FOTOS.md).
 //
 // Posições: GOL goleiro, ZAG zagueiro, LD lateral direito, LE lateral esquerdo,
 // VOL volante, MC meio-campo, MEI meia, PD ponta direita, PE ponta esquerda, ATA atacante.

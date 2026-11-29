@@ -26,7 +26,7 @@ jobs:
           python-version: '3.12'
       - run: pip install "opencv-python-headless<5" pillow numpy
       - if: inputs.originais == ''
-        run: python3 ferramentas/fotos_lendas.py
+        run: python3 ferramentas/fotos_lendas.py && python3 ferramentas/fotos_webp.py
       - if: inputs.originais != ''
         run: python3 ferramentas/fotos_originais.py ${{ inputs.originais }}
       - if: inputs.originais == ''
@@ -35,7 +35,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/assets/jogadores src/dados/lendas.js CREDITOS_FOTOS.md
+          git add public/assets/jogadores fotos-fonte src/dados/lendas.js CREDITOS_FOTOS.md
           [ -d fotos-originais ] && git add fotos-originais
           git diff --cached --quiet || git commit -m "Fotos das lendas (baixadas pelo GitHub Actions)"
           git push

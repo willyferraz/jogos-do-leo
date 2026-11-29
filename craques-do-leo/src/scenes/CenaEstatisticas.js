@@ -1,5 +1,6 @@
 // Estatísticas: rankings de todos os jogos de quem entrou com a conta (a partir da versão 1.0.0).
 import Phaser from 'phaser';
+import { carregarFotos } from '../fotos.js';
 import { JOGADOR_POR_ID } from '../dados/jogadores.js';
 import { POSICOES, corDaPosicao } from '../dados/posicoes.js';
 import { rankings, somarResumos } from '../logica/estatisticas.js';
@@ -56,6 +57,10 @@ export default class CenaEstatisticas extends Phaser.Scene {
   }
 
   // dados.partidas: só para testar a tela sem o banco de dados.
+  preload() {
+    carregarFotos(this);
+  }
+
   create(dados = {}) {
     som.tocarTrilha('musica');
     telaHD(this);

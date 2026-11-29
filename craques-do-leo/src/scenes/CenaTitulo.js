@@ -1,10 +1,9 @@
 // Tela de título: a primeira coisa que aparece quando o jogo abre.
 import Phaser from 'phaser';
 import { som } from '../som.js';
-import { TODOS_JOGADORES } from '../dados/jogadores.js';
 import { jogadoresPadrao } from '../estado.js';
 import { NOVIDADES } from '../dados/novidades.js';
-import { TEMA, botao, caixa, confirmar, corTextoSobre, estilo, estiloForte, fotoJogador, telaHD } from '../ui.js';
+import { TEMA, botao, caixa, confirmar, corTextoSobre, estilo, estiloForte, telaHD } from '../ui.js';
 import { aoMudarUsuario, ehAdmin, entrar, nuvemConfigurada, sair, usuario } from '../nuvem.js';
 
 // Convite para entrar com o Google: só uma vez por vez que o jogo é aberto.
@@ -16,28 +15,11 @@ export default class CenaTitulo extends Phaser.Scene {
     super('CenaTitulo');
   }
 
-  // Carrega as fotos dos jogadores antes de tudo.
-  preload() {
-    const carregando = this.add.text(640, 360, 'Carregando as fotos dos craques...', estilo(28)).setOrigin(0.5);
-    this.load.on('complete', () => carregando.destroy());
-    for (const j of TODOS_JOGADORES) if (j.foto) this.load.image(`foto-${j.id}`, `assets/jogadores/${j.id}.png`);
-  }
-
   create() {
     som.tocarTrilha('musica');
     telaHD(this);
     this.sobre = null;
     this.convite = null;
-    // Craques flutuando de enfeite.
-    const comFoto = TODOS_JOGADORES.filter((j) => j.foto && this.textures.exists(`foto-${j.id}`));
-    const escolhidos = Phaser.Utils.Array.Shuffle([...comFoto]).slice(0, 14);
-    escolhidos.forEach((j, k) => {
-      const emCima = k < 7;
-      const x = 110 + (k % 7) * 176 + (emCima ? 0 : 60);
-      const y = emCima ? 70 + (k % 2) * 24 : 660 - (k % 2) * 24;
-      const f = fotoJogador(this, x, y, j, 34, 0xffffff, 3).setAlpha(0.9);
-      this.tweens.add({ targets: f, y: y - 8, duration: 1600 + k * 90, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    });
 
     caixa(this, 640, 360, 820, 440, { cor: TEMA.painel, raio: 28, borda: 0xffffff, bordaAlfa: 0.08, sombra: 0.6 });
     const titulo = this.add.text(640, 205, 'Craques do Léo Ferraz', estiloForte(76)).setOrigin(0.5);
@@ -155,7 +137,7 @@ export default class CenaTitulo extends Phaser.Scene {
       const texto = [
         'O Léo e o papai passavam um tempão montando escalações: cada um fazia o seu time ideal e os dois disputavam quem tinha o melhor. Depois começamos a colocar essas escalações no Gemini para simular os resultados.',
         'Daí surgiu a ideia deste jogo: um lugar para montar os times, ver quem ganha e discutir quem é melhor jogador do que quem. Aquela resenha boa entre pai e filho!',
-        'O Craques do Léo Ferraz foi criado em novembro de 2026 pelo Léo (Leonardo Ferraz, 6 anos) e pelo papai, com a ajuda do Claude, uma inteligência artificial. O papai conversava com o Claude, que escrevia o código, desenhava as telas e testava tudo com milhares de partidas de mentirinha.',
+        'O Craques do Léo Ferraz foi criado em novembro de 2026 pelo Léo (Leonardo Ferraz, 6 anos) e pelo papai. O Léo dava as ideias e dizia o que achava legal; o papai transformava isso num texto um pouco mais técnico; e, com a ajuda de uma inteligência artificial, o Claude, isso virava código.',
         'Como o Léo ainda está aprendendo a ler, quase tudo tem foto, cor ou desenho.',
       ].join('\n\n');
       c.add(this.add.text(-350, -210, texto, estilo(18, '#ffffff', { wordWrap: { width: 700 }, lineSpacing: 4 })));

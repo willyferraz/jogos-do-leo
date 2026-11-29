@@ -7,7 +7,7 @@
 // carreira: [clube, primeira temporada, última temporada] (a temporada é o ano em que começa).
 // extra: posições onde a lenda joga quase igual (como POSICOES_EXTRAS). penalti: aproveitamento nos pênaltis.
 // lesao: 'alto' ou 'baixo' para histórico de lesões fora do normal.
-// foto: true quando existe public/assets/jogadores/<id>.png (créditos em CREDITOS_FOTOS.md).
+// foto: true quando existe fotos-fonte/<id>.png (e a versão leve public/assets/jogadores/<id>.webp) (créditos em CREDITOS_FOTOS.md).
 // wiki: título do artigo na Wikipédia em inglês (de onde vem a foto).
 
 export const LENDAS = [

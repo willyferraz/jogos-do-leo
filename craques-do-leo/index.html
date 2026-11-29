@@ -24,15 +24,8 @@
       // Guarda o jogo no aparelho para abrir sem internet (só na versão publicada, não no "npm run dev").
       if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) {
         window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }));
-        // Quando chega uma versão nova do jogo, a tela inicial recarrega sozinha para mostrá-la
-        // (só na tela inicial, para nunca interromper uma escolha de times ou uma partida).
-        if (navigator.serviceWorker.controller) {
-          let recarregou = false;
-          navigator.serviceWorker.addEventListener('controllerchange', () => {
-            const naTelaInicial = !window.jogo || window.jogo.scene.isActive('CenaTitulo');
-            if (!recarregou && naTelaInicial) { recarregou = true; location.reload(); }
-          });
-        }
+        // A versão nova (quando houver) é baixada em segundo plano e aparece na próxima vez que o jogo abrir.
+        // Não recarregamos a página sozinhos para não interromper quem está jogando ou lendo.
       }
     </script>
   </body>

@@ -4,6 +4,7 @@
 //    (arrastando a carta até a bolinha, ou tocando na bolinha e depois na carta);
 // 3) quando os 22 titulares estão no lugar, os reservas são escolhidos automaticamente.
 import Phaser from 'phaser';
+import { carregarFotos } from '../fotos.js';
 import { som } from '../som.js';
 import { ERAS, JOGADOR_POR_ID, jogadoresDaEra } from '../dados/jogadores.js';
 import { FORMACOES, LIMITES, POSICOES, REGIOES, AREA_LIVRE, contarPosicoes, corDaPosicao, esquemaValido, nomeDoEsquema, posicaoDaRegiao, vagasDoTime, fatorDoJogador, forcaNaVaga } from '../dados/posicoes.js';
@@ -40,6 +41,10 @@ const contarIgual = (a, b) => a.map((v) => v.pos).sort().join() === b.map((v) =>
 export default class CenaMontagem extends Phaser.Scene {
   constructor() {
     super('CenaMontagem');
+  }
+
+  preload() {
+    carregarFotos(this);
   }
 
   create({ estado }) {

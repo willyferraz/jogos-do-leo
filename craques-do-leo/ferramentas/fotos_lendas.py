@@ -8,7 +8,7 @@ from io import BytesIO
 from PIL import Image, ImageDraw
 
 JOGO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEST = os.path.join(JOGO, "public", "assets", "jogadores")
+DEST = os.path.join(JOGO, "fotos-fonte")  # depois rode ferramentas/fotos_webp.py
 LENDAS = os.path.join(JOGO, "src", "dados", "lendas.js")
 CREDITOS = os.path.join(JOGO, "CREDITOS_FOTOS.md")
 UA = {"User-Agent": "thumbnail-fetch-script/1.0 (personal non-commercial use)"}
