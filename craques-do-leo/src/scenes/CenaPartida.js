@@ -911,15 +911,17 @@ export default class CenaPartida extends Phaser.Scene {
     return c;
   }
 
+  // Centralizado no campo, como os outros avisos da partida.
   mostrarAviso(texto, cor, subtitulo = '') {
-    const c = this.add.container(640, 320).setDepth(10);
+    const c = this.add.container(CAMPO.x + CAMPO.w / 2, CAMPO.y + CAMPO.h / 2 - (subtitulo ? 28 : 0)).setDepth(10);
     const t = this.add.text(0, 0, texto, estiloForte(76, cor)).setOrigin(0.5);
     const largura = Math.max(t.width, subtitulo ? 420 : 0) + 90;
     c.add(caixa(this, 0, subtitulo ? 28 : 0, Math.round(largura), subtitulo ? 170 : 116, { cor: TEMA.painelEscuro, raio: 30, alfa: 0.9, borda: 0xffffff, bordaAlfa: 0.15, sombra: 0.6 }));
     c.add(t);
     if (subtitulo) c.add(this.add.text(0, 70, subtitulo, estiloForte(32)).setOrigin(0.5));
-    c.setScale(0.4);
-    this.tweens.add({ targets: c, scale: 1, duration: 300, ease: 'Back.easeOut' });
+    const escala = Math.min(1, (CAMPO.w - 30) / largura); // textos longos encolhem para caber no campo
+    c.setScale(0.4 * escala);
+    this.tweens.add({ targets: c, scale: escala, duration: 300, ease: 'Back.easeOut' });
     this.tweens.add({ targets: c, alpha: 0, delay: 1300, duration: 400, onComplete: () => c.destroy() });
   }
 
