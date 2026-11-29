@@ -3,6 +3,13 @@
 // Para uma versão nova: acrescente um item no começo da lista e mude a versão no package.json.
 export const NOVIDADES = [
   {
+    versao: '1.0.9',
+    data: '29 de novembro de 2026',
+    itens: [
+      '🥅 Novo modo "Só pênaltis": monte os times e vá direto para a disputa de pênaltis, sem jogar a partida (não conta nas estatísticas).',
+    ],
+  },
+  {
     versao: '1.0.8',
     data: '29 de novembro de 2026',
     itens: [
