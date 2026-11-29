@@ -3,6 +3,14 @@
 // Para uma versão nova: acrescente um item no começo da lista e mude a versão no package.json.
 export const NOVIDADES = [
   {
+    versao: '1.0.4',
+    data: '29 de novembro de 2026',
+    itens: [
+      '🏠 Botão "Início" na tela "Quem vai jogar?": dá para voltar à tela inicial (estatísticas, conta) sem perder os nomes e as cores.',
+      '🛠️ Tela de administrador para acompanhar quantas partidas cada conta jogou.',
+    ],
+  },
+  {
     versao: '1.0.3',
     data: '28 de novembro de 2026',
     itens: [
