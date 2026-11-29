@@ -5,7 +5,7 @@ import { FORMACOES, POSICOES, fatorPosicao, forcaNaVaga } from '../src/dados/pos
 import { calcularEntrosamento, motivoEntrosamento, motivoRivalidade, setoresSeEntendem } from '../src/dados/rivalidades.js';
 import { Partida, MAX_TROCAS } from '../src/logica/partida.js';
 import { montarParaPartida } from '../src/logica/escalacao.js';
-import { COTA_RESERVAS, escolherReservas, mediaDosSetores } from '../src/logica/reservas.js';
+import { TIPOS_RESERVA, escolherReservas, mediaDosSetores, tiposDoTime } from '../src/logica/reservas.js';
 
 function rngFixo(semente) {
   let s = semente;
@@ -46,19 +46,26 @@ test('jogar longe da posição diminui a força', () => {
   assert.ok(fatorPosicao('ATA', 'GOL') < 0.3);
 });
 
-test('reservas: 7 por time, proporcionais e mais fracos que a média do setor', () => {
+test('reservas: 7 por time, um de cada tipo de posição (sempre um goleiro) e mais fracos que a média do setor', () => {
   const times = doisTimes();
   const usados = new Set(times.flatMap((t) => t.titulares));
   times.forEach((t) => {
     assert.equal(t.reservas.length, 7);
     const medias = mediaDosSetores(t, JOGADOR_POR_ID);
-    for (const [grupo, qtd] of Object.entries(COTA_RESERVAS)) {
-      const doGrupo = t.reservas.filter((j) => POSICOES[j.pos].grupo === grupo);
-      assert.equal(doGrupo.length, qtd, grupo);
-      for (const j of doGrupo) assert.ok(j.forca < medias[grupo], `${j.nome} ${j.forca} >= ${medias[grupo]}`);
+    const tipo = (j) => TIPOS_RESERVA.find((tp) => tp.posicoes.includes(j.pos)).id;
+    assert.equal(t.reservas.filter((j) => j.pos === 'GOL').length, 1, 'um goleiro reserva');
+    assert.equal(new Set(t.reservas.map(tipo)).size, 7, 'sete tipos de posição diferentes');
+    for (const j of t.reservas) {
+      const grupo = POSICOES[j.pos].grupo;
+      assert.ok(j.forca < medias[grupo], `${j.nome} ${j.forca} >= ${medias[grupo]}`);
     }
     for (const j of t.reservas) if (!j.daBase) assert.ok(!usados.has(j.id), 'reserva não pode ser titular');
   });
+  // O tipo que fica de fora nunca é o goleiro; no 4-4-2 (sem meia) é sempre a meia.
+  for (let k = 0; k < 50; k++) {
+    assert.ok(tiposDoTime({ formacao: '4-3-3' }).some((tp) => tp.id === 'GOL'));
+    assert.ok(!tiposDoTime({ formacao: '4-4-2' }).some((tp) => tp.id === 'MEI'));
+  }
   const ids = times.flatMap((t) => t.reservas.map((j) => j.id));
   assert.equal(new Set(ids).size, ids.length, 'o mesmo reserva não vai para os dois times');
 });
