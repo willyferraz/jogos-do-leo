@@ -800,16 +800,19 @@ export default class CenaMontagem extends Phaser.Scene {
       suave(1002, y, texto);
     });
     this.camadaCampos.add(gl);
-    suave(945, 600, 'Nota do craque na posição:');
+    // Nota na posição, em % da nota do craque (veja corDoFator em ui.js).
+    suave(945, 600, 'Nota na posição, comparada à nota do craque:');
     let xn = 945;
     [
-      [1, 'certa'],
-      [0.9, 'parecida'],
-      [0.75, 'longe'],
-      [0.5, 'bem longe'],
-    ].forEach(([fator, texto]) => {
-      this.camadaCampos.add(etiqueta(this, xn + 11, 616, '88', corDoFator(fator), { largura: 22, altura: 15, tamanho: 10 }));
-      xn += 26 + suave(xn + 26, 616, texto).width + 10;
+      [1, '100%', 'certa'],
+      [0.9, '85%+', 'parecida'],
+      [0.75, '70%+', 'longe'],
+      [0.5, '<70%', 'bem longe'],
+    ].forEach(([fator, faixa, texto]) => {
+      this.camadaCampos.add(etiqueta(this, xn + 16, 616, faixa, corDoFator(fator), { largura: 32, altura: 15, tamanho: 9 }));
+      const t = this.add.text(xn + 35, 616, texto, estilo(10, TEMA.textoSuave)).setOrigin(0, 0.5);
+      this.camadaCampos.add(t);
+      xn += 35 + t.width + 7;
     });
   }
 
