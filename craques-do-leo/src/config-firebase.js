@@ -17,4 +17,4 @@ export const GOOGLE_CLIENT_ID = '430206128454-hm7pdo3e8otass75jpmn03r3p3bjsf3c.a
 
 // Contas de administrador (o UID está em Authentication > Users > User UID).
 // Só essas contas veem a tela "Admin" com todos os usuários. As regras do Firestore precisam ter os mesmos UIDs.
-export const ADMIN_UIDS = [];
+export const ADMIN_UIDS = ['p8ufI3VD9TNaxQAEyyXhKNXL8xO2'];

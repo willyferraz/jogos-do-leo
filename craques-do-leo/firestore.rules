@@ -7,7 +7,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // Administradores: os mesmos UIDs de ADMIN_UIDS em src/config-firebase.js.
     function ehAdmin() {
-      return request.auth != null && request.auth.uid in ['COLE_AQUI_O_SEU_UID'];
+      return request.auth != null && request.auth.uid in ['p8ufI3VD9TNaxQAEyyXhKNXL8xO2'];
     }
     match /usuarios/{uid} {
       allow read: if request.auth != null && (request.auth.uid == uid || ehAdmin());
