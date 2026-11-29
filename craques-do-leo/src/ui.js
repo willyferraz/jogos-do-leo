@@ -452,3 +452,28 @@ export function confirmar(cena, titulo, texto, rotuloSim, aoSim, opcoes = {}) {
   cena.tweens.add({ targets: c, scale: 1, duration: 200, ease: 'Back.easeOut' });
   return c;
 }
+
+// Escolhe, entre lugares candidatos (retângulos {x, y, w, h} com x/y no centro), o que menos
+// encosta nos lugares já ocupados (fotos, notas, nomes, outras etiquetas) e não sai dos limites.
+// Empate: fica o primeiro da lista (o lugar de costume).
+export function lugarMaisLivre(candidatos, ocupados, limites = null) {
+  const sobreposicao = (a, b) => {
+    const w = Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2);
+    const h = Math.min(a.y + a.h / 2, b.y + b.h / 2) - Math.max(a.y - a.h / 2, b.y - b.h / 2);
+    return w > 0 && h > 0 ? w * h : 0;
+  };
+  let melhor = candidatos[0];
+  let menor = Infinity;
+  for (const c of candidatos) {
+    let custo = ocupados.reduce((s, o) => s + sobreposicao(c, o), 0);
+    if (limites) {
+      const fora = c.w * c.h - sobreposicao(c, { x: limites.x + limites.w / 2, y: limites.y + limites.h / 2, w: limites.w, h: limites.h });
+      custo += fora * 3;
+    }
+    if (custo < menor - 0.5) {
+      menor = custo;
+      melhor = c;
+    }
+  }
+  return melhor;
+}

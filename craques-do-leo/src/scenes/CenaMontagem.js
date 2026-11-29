@@ -13,7 +13,7 @@ import { historicoJuntos, nomeTemporada } from '../dados/carreiras.js';
 import { nomePais } from '../dados/paises.js';
 import { buracosNaDefesa, calcularSetores, perfilDoEsquema } from '../logica/partida.js';
 import { escolherReservas, mediaDosSetores } from '../logica/reservas.js';
-import { confirmar as confirmarNaTela, COR_ENTROSAMENTO, FONTE_FORTE, corTextoSobre, TEMA, botao, caixa, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, linhaEntrosamento, telaHD, textoNome, textoQueCabe } from '../ui.js';
+import { confirmar as confirmarNaTela, lugarMaisLivre, COR_ENTROSAMENTO, FONTE_FORTE, corTextoSobre, TEMA, botao, caixa, corDoFator, corHex, estilo, estiloForte, etiqueta, fotoJogador, linhaEntrosamento, telaHD, textoNome, textoQueCabe } from '../ui.js';
 
 // Abas da lista de craques, uma por posição. O meio-campo usa tons de azul (volante escuro, meia claro).
 const ABAS = [
@@ -699,6 +699,7 @@ export default class CenaMontagem extends Phaser.Scene {
       }
     }
     const previa = this.selecionado != null ? JOGADOR_POR_ID[this.selecionado] : null;
+    this.lugaresBonus = this.lugaresDosBonus(vagas, campo, bonus);
     vagas.forEach((vaga, i) => this.desenharVaga(i, vaga, campo[i].jogador, bonus[i], previa));
 
     // Campo pequeno do adversário
@@ -714,6 +715,16 @@ export default class CenaMontagem extends Phaser.Scene {
       linhaEntrosamento(linhasOutro, pa.x, pa.y, pb.x, pb.y, motivo, 3);
     }
     this.camadaCampos.add(linhasOutro);
+    // Etiquetas de bônus do campinho: cada uma no canto mais livre em volta da foto.
+    const posOutro = vagasOutro.map((v) => this.naTela(MINI, v));
+    const ocupadosMini = posOutro.map((q, i) => ({ x: q.x, y: q.y, w: 28, h: 28, dono: i }));
+    const lugarMini = (p, i) => {
+      const c = (dx, dy) => ({ x: p.x + dx, y: p.y + dy, w: 20, h: 14 });
+      const outros = ocupadosMini.filter((o) => o.dono !== i);
+      const l = lugarMaisLivre([c(20, -12), c(-20, -12), c(20, 12), c(-20, 12), c(25, 0), c(-25, 0), c(0, -22), c(0, 22)], outros, MINI);
+      ocupadosMini.push(l);
+      return l;
+    };
     vagasDoTime(outro).forEach((vaga, i) => {
       const p = this.naTela(MINI, vaga);
       const j = JOGADOR_POR_ID[outro.titulares[i]];
@@ -723,8 +734,9 @@ export default class CenaMontagem extends Phaser.Scene {
       }
       this.camadaCampos.add(fotoJogador(this, p.x, p.y, j, 13, outro.cor, 2));
       if (entOutro.bonus[i] > 0) {
+        const l = lugarMini(p, i);
         this.camadaCampos.add(
-          this.add.text(p.x + 11, p.y - 12, `+${entOutro.bonus[i]}`, estilo(11, '#69f0ae', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 3 })).setOrigin(0, 0.5),
+          this.add.text(l.x, l.y, `+${entOutro.bonus[i]}`, estilo(11, '#69f0ae', { fontFamily: FONTE_FORTE, stroke: '#0b1026', strokeThickness: 3 })).setOrigin(0.5),
         );
       }
     });
@@ -819,6 +831,28 @@ export default class CenaMontagem extends Phaser.Scene {
     });
   }
 
+  // Onde vai a etiqueta de bônus (+2, +4...) de cada craque no campo grande: em volta da foto,
+  // no lugar que menos encosta em outras fotos, notas, nomes e etiquetas.
+  lugaresDosBonus(vagas, campo, bonus) {
+    const pos = vagas.map((v) => this.naTela(CAMPO, v));
+    const ocupados = [];
+    pos.forEach(({ x, y }, i) => {
+      if (!campo[i].jogador) return ocupados.push({ x, y, w: 56, h: 56, dono: i });
+      ocupados.push({ x, y, w: 56, h: 56, dono: i }, { x: x + 28, y: y - 20, w: 34, h: 20 }, { x, y: y + 37, w: 84, h: 18 });
+    });
+    const lugares = [];
+    pos.forEach(({ x, y }, i) => {
+      if (!campo[i].jogador || !(bonus[i] > 0)) return;
+      const c = (dx, dy) => ({ x: x + dx, y: y + dy, w: 30, h: 18 });
+      // A etiqueta encosta de propósito na própria foto; o que conta é não cair em cima dos outros.
+      const outros = ocupados.filter((o) => o.dono !== i);
+      const lugar = lugarMaisLivre([c(30, 1), c(-30, 1), c(-30, -20), c(32, 20), c(-32, 20), c(0, -38)], outros, CAMPO);
+      lugares[i] = lugar;
+      ocupados.push(lugar);
+    });
+    return lugares;
+  }
+
   desenharVaga(i, vaga, j, bonus, previa) {
     const { x, y } = this.naTela(CAMPO, vaga);
     const t = this.estado.times[this.indiceNoCampo];
@@ -846,7 +880,8 @@ export default class CenaMontagem extends Phaser.Scene {
       );
       this.badge(x + 28, y - 20, forcaNaVaga(j, vaga.pos), corDoFator(fatorDoJogador(j, vaga.pos)));
       // Bônus de entrosamento ao lado da nota (a nota em si não muda).
-      if (bonus > 0) this.camadaCampos.add(etiqueta(this, x + 30, y + 1, `+${bonus}`, COR_ENTROSAMENTO.verde, { largura: 30, altura: 18, tamanho: 12, corTexto: '#0b1026' }));
+      const lb = this.lugaresBonus?.[i] ?? { x: x + 30, y: y + 1 }; // no lugar mais livre em volta da foto
+      if (bonus > 0) this.camadaCampos.add(etiqueta(this, lb.x, lb.y, `+${bonus}`, COR_ENTROSAMENTO.verde, { largura: 30, altura: 18, tamanho: 12, corTexto: '#0b1026' }));
       return;
     }
     const marcada = this.vagaSelecionada === i;
