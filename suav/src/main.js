@@ -5,19 +5,20 @@ import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import './estilo.css';
-import { AREAS, ATRIBUTOS, LISTA_ATRIBUTOS, TIPOS_EVENTO, EQUIPAMENTOS, NOME_EQUIPAMENTO, DIAS_SEMANA, MESES, TURNOS, RECURSOS, IMPREVISTOS, DIFICULDADES, POSTOS } from './logica/dados.js';
+import { AREAS, ATRIBUTOS, LISTA_ATRIBUTOS, TIPOS_EVENTO, EVOLUCOES, ESPACOS_EVOLUCAO, MAX_PROJETO, DIAS_SEMANA, MESES, TURNOS, RECURSOS, IMPREVISTOS, DIFICULDADES, POSTOS } from './logica/dados.js';
 import {
   criarSorteio, novoJogo, alternarEscala, previsao, conceito, iniciarDia, 
-  contratar, dispensar, treinar, melhorarEquipamento, precoMelhoria, bonusMensal, custoRequisicao,
+  contratar, dispensar, treinar, bonusMensal, custoRequisicao,
   cargoAtual, dataDoDia, diaDaSemana, fimDeSemana, tecnicoLivre, eventoDoServidor, emCurso, melhorArea,
   CUSTO_CURSO, DIAS_CURSO, exigencia, nomeLocal, alternarSuporte, suporteDoServidor,
   definirPosto, postosDoEvento, postoDoServidor, maxEquipe,
   abrirTurno, fecharTurno, opcoesImprevisto, designarImprevisto, eventosDoTurno,
+  iniciarProjeto, alternarProjeto, projetoDoServidor, precoProjeto, nivelNoEspaco, rendimentoProjeto,
 } from './logica/jogo.js';
 import { criarCena } from './mapa/iso.js';
 import { SALA_BASE, SALA_TREINO, SALA_DOCA } from './mapa/planta.js';
 
-const CHAVE = 'suav-jogo-v6';
+const CHAVE = 'suav-jogo-v8';
 const DURACAO_TURNO = 7000; // milissegundos de cada turno na tela (dá tempo da equipe andar)
 let estado = null;
 let sorteio = criarSorteio();
@@ -91,7 +92,7 @@ function desenharTopo() {
 const ABAS = [
   ['agenda', '📅 Agenda'],
   ['equipe', '👥 Equipe'],
-  ['compras', '🛒 Investir'],
+  ['compras', '🛠️ Projetos'],
   ['noticias', '📰 Notícias'],
 ];
 
@@ -150,6 +151,11 @@ function conteudoAgenda() {
     h += `<h3 class="turno ${agora ? 'agora' : ''}">${turnoNome(turno)}${agora ? ' · agora' : ''}</h3>`;
     h += `<div class="suporte-linha"><span>🛟 Suporte: ${sup.length ? `<b>${esc(sup.join(', '))}</b>` : '<span class="sub">ninguém de plantão</span>'}</span>
       ${planejando ? `<button class="btn" data-acao="suporte" data-id="${turno}">Escalar suporte</button>` : ''}</div>`;
+    if (estado.projeto || (estado.projetoEquipe?.[turno] ?? []).length) {
+      const pj = (estado.projetoEquipe?.[turno] ?? []).map((id) => estado.equipe.find((x) => x.id === id)?.nome.split(' ')[0]).filter(Boolean);
+      h += `<div class="suporte-linha"><span>📐 Projeto: ${pj.length ? `<b>${esc(pj.join(', '))}</b>` : '<span class="sub">ninguém no posto</span>'}</span>
+        ${planejando && estado.projeto ? `<button class="btn" data-acao="projeto-turno" data-id="${turno}">Escalar no projeto</button>` : ''}</div>`;
+    }
     h += prontos.map((r) => `<div class="cartao feito">
         <h3>${TIPOS_EVENTO[r.tipo].icone} ${esc(r.titulo)}</h3>
         <div class="linha"><b class="t-${r.conceito.classe}">${r.conceito.icone} ${r.conceito.nome} · ${r.qualidade}%</b>${r.ganho ? `<span class="sub">+${estrelas(r.ganho)}</span>` : ''}</div></div>`).join('');
@@ -213,19 +219,49 @@ function conteudoEquipe() {
   return h;
 }
 
+// ---------- Projetos de evolução ----------
+let espacoProjetos = 'p';
+function projetoAtualHtml() {
+  const pj = estado.projeto;
+  if (!pj) return '<div class="cartao"><h3>📐 Posto de projeto livre</h3><div class="sub">Escolha um espaço e uma evolução abaixo para começar.</div></div>';
+  const pct = Math.round((pj.feito / pj.total) * 100);
+  const quem = (estado.projetoEquipe ?? []).flatMap((l, tn) => l.map((id) => `${TURNOS[tn].icone} ${esc(estado.equipe.find((x) => x.id === id)?.nome.split(' ')[0] ?? '?')}`));
+  return `<div class="cartao hoje">
+    <h3>📐 Em elaboração: ${esc(EVOLUCOES[pj.linha].niveis[pj.nivel - 1])}</h3>
+    <div class="sub">${esc(ESPACOS_EVOLUCAO[pj.espaco].nome)} · recurso já pago · falta elaborar o projeto</div>
+    <div class="linha"><span class="sub">Projeto</span>${medidor(pct)}</div>
+    <div class="linha"><span class="sub">${quem.length ? `No posto hoje: ${quem.join(', ')}` : 'Ninguém no posto de projeto hoje. Escale na aba Agenda (até 2 por turno).'}</span></div>
+  </div>`;
+}
+
 function conteudoCompras() {
-  return `<p class="dica">Equipamento melhor ajuda em todos os eventos e diminui as chances de pane. Você tem <b>${estrelas(estado.reconhecimento)}</b>.</p>` +
-    Object.keys(EQUIPAMENTOS).map((a) => {
-      const n = estado.equipamentos[a];
-      const preco = precoMelhoria(estado, a);
-      return `<div class="cartao">
-        <h3>${NOME_EQUIPAMENTO[a].icone} ${NOME_EQUIPAMENTO[a].nome} · nível ${n}</h3>
-        <div class="sub">Hoje: ${EQUIPAMENTOS[a][n - 1]}</div>
-        ${preco != null ? `<div class="linha"><span class="sub">Próximo: <b>${EQUIPAMENTOS[a][n]}</b></span></div>
-        <div class="linha"><button class="btn sim" data-acao="comprar" data-id="${a}" ${estado.reconhecimento < preco ? 'disabled' : ''}>Investir ${estrelas(preco)}</button></div>`
-        : '<div class="linha"><span class="etiqueta">Melhor equipamento possível</span></div>'}
-      </div>`;
-    }).join('');
+  const esp = espacoProjetos;
+  const fator = ESPACOS_EVOLUCAO[esp].fator;
+  const linha = (l) => {
+    const ev = EVOLUCOES[l];
+    const n = nivelNoEspaco(estado, esp, l);
+    const preco = precoProjeto(estado, esp, l);
+    const emAndamento = estado.projeto?.espaco === esp && estado.projeto?.linha === l;
+    const degraus = ev.niveis.map((nome, i) => `<div class="degrau ${i < n ? 'feito' : ''} ${i === n ? 'proximo' : ''}">
+      <span>${i < n ? '✅' : i === n ? (emAndamento ? '📐' : '➡️') : '🔒'}</span> ${esc(nome)}${i > 0 ? ` <span class="sub">${estrelas(Math.round((ev.preco[i] * fator) / 5) * 5)}</span>` : ''}</div>`).join('');
+    let botao = '<span class="etiqueta">Último nível</span>';
+    if (emAndamento) botao = '<span class="etiqueta hoje">Projeto em elaboração</span>';
+    else if (preco != null) botao = `<button class="btn sim" data-acao="comprar" data-id="${l}" ${estado.reconhecimento < preco || estado.projeto ? 'disabled' : ''}>Pagar ${estrelas(preco)} e começar o projeto</button>`;
+    return `<div class="cartao">
+      <h3>${ev.icone} ${ev.nome} · nível ${n} de ${ev.niveis.length}</h3>
+      <div class="degraus">${degraus}</div>
+      <div class="linha">${botao}</div>
+    </div>`;
+  };
+  const grupo = (area, titulo) => `<h3 class="turno">${titulo}</h3>` + Object.keys(EVOLUCOES).filter((l) => EVOLUCOES[l].area === area).map(linha).join('');
+  const abas = Object.entries(ESPACOS_EVOLUCAO).map(([k, v]) => `<button class="chip ${k === esp ? 'ativo' : ''}" data-acao="espaco-projeto" data-id="${k}">${esc(v.nome)}</button>`).join('');
+  return `<p class="dica">Cada espaço tem o seu equipamento, e todos começam no nível 1. Uma evolução precisa de duas coisas:
+    o <b>recurso</b> (⭐ Reconhecimento trocado por dinheiro) e o <b>projeto</b>, elaborado por até ${MAX_PROJETO} servidores no
+    posto de projeto da sala do SUAV (em vez de operar). Quanto mais ${ATRIBUTOS.projetos.icone} Projetos, mais rápido.
+    Não dá para pular nível, e o posto faz um projeto de cada vez. Você tem <b>${estrelas(estado.reconhecimento)}</b>.</p>
+    ${projetoAtualHtml()}
+    <div class="postos-escolha" style="margin:10px 0">${abas}</div>`
+    + grupo('audio', `🎙️ Áudio · ${esc(ESPACOS_EVOLUCAO[esp].nome)}`) + grupo('video', `🎥 Vídeo · ${esc(ESPACOS_EVOLUCAO[esp].nome)}`);
 }
 
 function conteudoNoticias() {
@@ -358,6 +394,7 @@ function motivoOcupado(tec, dia) {
   if (emCurso(estado, tec, dia)) return 'em curso';
   const outro = eventoDoServidor(estado, tec.id, dia);
   if (outro) return `já trabalha: ${TURNOS[outro.turno].nome.toLowerCase()}, ${outro.sala === 'externo' ? 'externo' : nomeLocal(outro)}`;
+  if (projetoDoServidor(estado, tec.id) != null) return `projeto da ${TURNOS[projetoDoServidor(estado, tec.id)].nome.toLowerCase()}`;
   const sup = suporteDoServidor(estado, tec.id);
   return sup != null ? `suporte da ${TURNOS[sup].nome.toLowerCase()}` : 'ocupado';
 }
@@ -383,6 +420,33 @@ function janelaSuporte(turno) {
       (mídia ou música de última hora, falha de áudio ou de vídeo).
       Os imprevistos de um turno acontecem ao mesmo tempo, então cada um atende só um. Se faltar suporte,
       quem resolve é alguém da equipe do evento, e a operação de áudio ou vídeo dele fica sem ninguém enquanto isso. Bons de suporte: ${ATRIBUTOS.reparo.icone} Reparo, ${ATRIBUTOS.audio.icone} Áudio e ${ATRIBUTOS.video.icone} Vídeo.</p>
+    ${linhas}
+    <div class="rodape"><button class="btn sim" data-acao="fechar">Pronto</button></div>`);
+}
+
+let turnoProjeto = null;
+function janelaProjeto(turno) {
+  turnoProjeto = turno;
+  const pj = estado.projeto;
+  if (!pj) return fecharJanela();
+  const lista = estado.projetoEquipe?.[turno] ?? [];
+  const falta = pj.total - pj.feito;
+  const linhas = estado.equipe.map((tec) => {
+    const marcado = lista.includes(tec.id);
+    const livre = marcado || tecnicoLivre(estado, tec.id, estado.dia, null, null, turno);
+    const turnos = Math.ceil(falta / Math.max(0.5, rendimentoProjeto(tec)));
+    return `<div class="escolha ${marcado ? 'marcado' : ''} ${!livre ? 'bloqueado' : ''}" data-acao="${livre ? 'alternar-projeto' : ''}" data-id="${tec.id}">
+      <div class="avatar" style="background:${corDoNome(tec.nome)}">${iniciais(tec.nome)}</div>
+      <div class="info"><b>${esc(tec.nome)}</b> ${!livre ? `<span class="etiqueta">${motivoOcupado(tec, estado.dia)}</span>` : ''}
+        <div class="demandas"><span>${ATRIBUTOS.projetos.icone} Projetos ${tec.atributos.projetos}</span><span>⚡ ${tec.energia}%</span>
+        <span>sozinho terminaria em ~${turnos} turno${turnos > 1 ? 's' : ''}</span></div></div>
+      <div>${marcado ? '✅' : '⬜'}</div></div>`;
+  }).join('');
+  abrirJanela(`
+    <h2>📐 Posto de projeto · ${TURNOS[turno].nome.toLowerCase()}</h2>
+    <p class="dica">${esc(EVOLUCOES[pj.linha].niveis[pj.nivel - 1])} no ${esc(ESPACOS_EVOLUCAO[pj.espaco].nome)}: ${Math.round((pj.feito / pj.total) * 100)}% pronto.
+      Quem fica no posto de projeto passa o turno na sala do SUAV elaborando o projeto, em vez de operar.
+      Cabem até ${MAX_PROJETO}: com dois, o projeto anda no dobro da velocidade.</p>
     ${linhas}
     <div class="rodape"><button class="btn sim" data-acao="fechar">Pronto</button></div>`);
 }
@@ -428,6 +492,8 @@ function janelaRelatorio(rel) {
         ...r.incidentes.map((i) => `${ATRIBUTOS[i.area]?.icone ?? '⚠️'} ${esc(i.texto)}`), r.conversa && esc(r.conversa), r.elogio, ...r.evolucoes.map((x) => `⭐ ${esc(x)}`)].filter(Boolean).map((x) => `<li>${x}</li>`).join('')}</ul>
     </div>`).join('');
   const mes = rel.mes ? `<div class="resultado"><b>📅 Virada do mês</b><ul><li>A Mesa Diretora reconheceu o setor: +${estrelas(rel.mes.bonus)}</li><li>Tem servidores novos disponíveis na aba Equipe.</li></ul></div>` : '';
+  const pjs = (rel.projeto ?? []).map((p) => `<li>${TURNOS[p.turno ?? 0]?.icone ?? ''} ${esc(EVOLUCOES[p.linha].niveis[p.nivel - 1])} (${esc(ESPACOS_EVOLUCAO[p.espaco].nome)}): ${p.concluido ? '<b class="r-ok">concluído! 🎉</b>' : `${p.pct}% pronto`}</li>`).join('');
+  const projetoHtml = pjs ? `<div class="resultado" style="border-color:var(--azul)"><b>📐 Posto de projeto</b><ul>${pjs}</ul></div>` : '';
   const avisos = rel.avisos.length ? `<div class="resultado"><b>📌 Avisos</b><ul>${rel.avisos.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>` : '';
   const fim = rel.fim ? `<div class="resultado" style="border-color:var(--destaque)"><b>${rel.fim.tipo === 'vitoria' ? '🏆' : '📉'} ${esc(rel.fim.texto)}</b></div>` : '';
   abrirJanela(`
@@ -435,7 +501,7 @@ function janelaRelatorio(rel) {
     <div class="sub">${nomeDia(rel.dia)}</div>
     ${evs || '<p class="dica" style="margin-top:10px">Nenhum evento hoje. A equipe organizou os cabos (de novo).</p>'}
     ${!rel.fim ? `<div class="resultado" style="border-color:var(--destaque)"><b>📅 A agenda de amanhã foi lançada</b><ul><li>${nomeDia(rel.dia + 1)}: ${rel.amanha ? `${rel.amanha} ${rel.amanha > 1 ? 'eventos' : 'evento'} nos espaços. Hora de planejar quem vai em cada turno.` : 'nenhum evento. Folga merecida!'}</li></ul></div>` : ''}
-    ${mes}${avisos}${fim}
+    ${projetoHtml}${mes}${avisos}${fim}
     <div class="rodape">${rel.fim ? '<button class="btn azul" data-acao="novo">Jogar de novo</button>' : ''}
       <button class="btn sim" data-acao="fechar">${rel.fim ? 'Ver o setor' : 'Planejar o dia seguinte ▶'}</button></div>`);
 }
@@ -591,6 +657,7 @@ function passarTurno() {
     }
     cena?.balao(sala, `${ev.conceito.icone} ${ev.conceito.nome} ${ev.qualidade}%`, ev.conceito.classe);
   }
+  if (r.projeto) cena?.balao(SALA_BASE, r.projeto.concluido ? '🎉 Projeto concluído!' : `📐 Projeto ${r.projeto.pct}%`, r.projeto.concluido ? 'otimo' : 'bom');
   salvar(); // a tela só muda para o próximo turno depois da pausa
   const seguir = () => {
     atualizarTudo();
@@ -631,7 +698,10 @@ document.addEventListener('click', (ev) => {
     case 'treinar': if (resultado(treinar(estado, id, el.dataset.area))) { atualizarTudo(); janelaFicha(id); } break;
     case 'dispensar': if (resultado(dispensar(estado, id))) { fecharJanela(); atualizarTudo(); } break;
     case 'contratar': if (resultado(contratar(estado, id))) atualizarTudo(); break;
-    case 'comprar': if (resultado(melhorarEquipamento(estado, id))) atualizarTudo(); break;
+    case 'comprar': if (resultado(iniciarProjeto(estado, espacoProjetos, id))) atualizarTudo(); break;
+    case 'espaco-projeto': espacoProjetos = id; desenharConteudo(); break;
+    case 'projeto-turno': janelaProjeto(Number(id)); break;
+    case 'alternar-projeto': resultado(alternarProjeto(estado, turnoProjeto, id)); janelaProjeto(turnoProjeto); atualizarTudo(); break;
     case 'comecar-dia': comecarDia(); break;
     case 'adiantar':
       if (relogio?.seguir) { clearTimeout(relogio.timer); relogio.seguir(); }

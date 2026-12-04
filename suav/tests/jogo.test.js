@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TIPOS_EVENTO, LISTA_ATRIBUTOS } from '../src/logica/dados.js';
 import {
-  criarSorteio, novoJogo, alternarEscala, previsao, treinar, melhorarEquipamento, contratar, dispensar,
+  criarSorteio, novoJogo, alternarEscala, previsao, treinar, contratar, dispensar,
   tecnicoLivre, iniciarDia, realizarTurno, jogarDia, salaLivre, realizarEvento, fimDeSemana, diaDaSemana, dataDoDia,
 } from '../src/logica/jogo.js';
 import { carregarMapa, caminho, SALAS } from '../src/mapa/planta.js';
@@ -118,8 +118,7 @@ test('curso e equipamento custam reconhecimento e melhoram a equipe', () => {
   assert.equal(treinar(e, t.id, 'pontualidade').ok, false);
   for (let i = 0; i < 3; i++) { escalarTudo(e); jogarDia(e, s); }
   assert.equal(t.atributos.reparo, Math.min(10, antes + 2));
-  assert.ok(melhorarEquipamento(e, 'audio').ok);
-  assert.equal(e.equipamentos.audio, 2);
+
 });
 
 test('trazer e dispensar servidores mexem na equipe', () => {
@@ -228,7 +227,7 @@ async function diaDeTeste(semente, eventos, montar) {
   const base = { dia: e.dia, turno: 0, recursos: [], solicitante: 'Comissão' };
   e.agenda = eventos.map((x) => ({ ...base, escala: [], titulo: x.id, ...x }));
   for (const t of e.equipe) t.atributos.foco = 1;
-  e.equipamentos.audio = 1; e.equipamentos.video = 1; e.equipamentos.transmissao = 1;
+  
   montar(e, { alternarSuporte });
   iniciarDia(e);
   return { e, s };
@@ -369,11 +368,56 @@ test('evento externo: sem imprevistos, com a van para carregar já no planejamen
   }
   const e = novoJogo(s);
   for (const t of e.equipe) t.atributos.foco = 1;
-  e.equipamentos.audio = 1; e.equipamentos.video = 1; e.equipamentos.transmissao = 1;
+  
   let imprevistos = 0;
   for (let i = 0; i < 200; i++) {
     const ev = { id: 'x' + i, tipo: 'externo_m', sala: 'externo', lugar: 'numa praça', dia: e.dia, turno: 0, escala: [e.equipe[0].id], titulo: 'x', solicitante: 'Gabinete', recursos: ['van_media'], postos: { audio: e.equipe[0].id, video: null } };
     imprevistos += realizarEvento(e, ev, criarSorteio(i)).imprevistos.length;
   }
   assert.equal(imprevistos, 0);
+});
+
+test('evoluções: por espaço, uma de cada vez, com recurso e projeto elaborado no posto de projeto', async () => {
+  const { EVOLUCOES, ESPACOS_EVOLUCAO } = await import('../src/logica/dados.js');
+  const { bonusEquipamento, iniciarProjeto, alternarProjeto, precoProjeto, alternarSuporte, nivelNoEspaco } = await import('../src/logica/jogo.js');
+  assert.deepEqual(Object.keys(EVOLUCOES), ['mesa', 'micSemFio', 'micComFio', 'exibicao', 'sinal']);
+  assert.equal(EVOLUCOES.exibicao.niveis.length, 4);
+  const s = criarSorteio(2);
+  const e = novoJogo(s);
+  // Todas as salas começam no nível 1 de tudo.
+  for (const esp of Object.keys(ESPACOS_EVOLUCAO)) for (const l of Object.keys(EVOLUCOES)) assert.equal(nivelNoEspaco(e, esp, l), 1);
+  e.agenda = [];
+  e.reconhecimento = 0;
+  assert.equal(iniciarProjeto(e, 'p', 'exibicao').ok, false); // sem recurso
+  e.reconhecimento = 5000;
+  assert.ok(precoProjeto(e, '1', 'exibicao') < precoProjeto(e, 'p', 'exibicao')); // sala pequena custa menos
+  const [a, b, c] = e.equipe;
+  assert.equal(alternarProjeto(e, 0, a.id).ok, false); // sem projeto
+  assert.ok(iniciarProjeto(e, 'p', 'exibicao').ok);
+  assert.equal(iniciarProjeto(e, 'a', 'mesa').ok, false); // um projeto por vez
+  assert.equal(e.projeto.nivel, 2); // não pula nível: do projetor antigo vai para o laser
+  const video = bonusEquipamento(e, 'video', 'p');
+  // Posto de projeto: até 2 por turno, e conta como o turno do servidor.
+  assert.ok(alternarProjeto(e, 0, a.id).ok);
+  assert.ok(alternarProjeto(e, 0, b.id).ok);
+  assert.equal(alternarProjeto(e, 0, c.id).ok, false);
+  assert.equal(alternarSuporte(e, 1, a.id).ok, false);
+  a.atributos.projetos = 10; b.atributos.projetos = 10;
+  let dias = 0;
+  while (e.projeto && dias < 10) {
+    for (const t of [a, b]) alternarProjeto(e, 0, t.id);
+    jogarDia(e, s); dias++;
+    e.agenda = [];
+  }
+  assert.equal(e.projeto, null);
+  assert.equal(nivelNoEspaco(e, 'p', 'exibicao'), 2);
+  assert.equal(nivelNoEspaco(e, 'a', 'exibicao'), 1); // só no espaço do projeto
+  assert.ok(bonusEquipamento(e, 'video', 'p') > video);
+  // Sozinho e mais fraco, demora mais.
+  assert.ok(iniciarProjeto(e, 'p', 'exibicao').ok);
+  assert.equal(e.projeto.nivel, 3);
+  a.atributos.projetos = 3;
+  let diasSolo = 0;
+  while (e.projeto && diasSolo < 30) { alternarProjeto(e, 0, a.id); jogarDia(e, s); diasSolo++; e.agenda = []; }
+  assert.ok(diasSolo > dias, `solo ${diasSolo} x dupla ${dias}`);
 });

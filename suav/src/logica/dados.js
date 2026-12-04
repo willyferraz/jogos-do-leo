@@ -102,18 +102,18 @@ export const DIFICULDADES = {
 // Recursos que o evento vai precisar (já se sabe no planejamento). testa: atributos usados.
 // grupo: só um recurso de cada grupo por evento.
 export const RECURSOS = {
-  remota: { nome: 'Participação remota', icone: '💻', dif: 2, testa: ['video', 'foco'], equip: 'video' },
-  musica_simples: { nome: 'Apresentação musical simples', icone: '🎸', dif: 2, testa: ['audio'], equip: 'audio', grupo: 'musica' },
-  musica_complexa: { nome: 'Apresentação musical complexa', icone: '🎻', dif: 3, testa: ['audio', 'projetos'], equip: 'audio', grupo: 'musica' },
-  headset: { nome: 'Palestrante com headset', icone: '🎧', dif: 2, testa: ['audio'], equip: 'audio' },
-  midias_poucas: { nome: 'Poucas mídias', icone: '🖼️', dif: 1, testa: ['video'], equip: 'video', grupo: 'midias' },
-  midias: { nome: 'Mídias', icone: '🎞️', dif: 2, testa: ['video', 'organizacao'], equip: 'video', grupo: 'midias' },
-  midias_muitas: { nome: 'Muitas mídias', icone: '📚', dif: 3, testa: ['video', 'organizacao'], equip: 'video', grupo: 'midias' },
-  gravacao: { nome: 'Gravação', icone: '📹', dif: 1, testa: ['video'], equip: 'video' },
+  remota: { nome: 'Participação remota', icone: '💻', dif: 2, testa: ['video', 'foco'], equip: ['sinal'] },
+  musica_simples: { nome: 'Apresentação musical simples', icone: '🎸', dif: 2, testa: ['audio'], equip: ['mesa', 'micComFio'], grupo: 'musica' },
+  musica_complexa: { nome: 'Apresentação musical complexa', icone: '🎻', dif: 3, testa: ['audio', 'projetos'], equip: ['mesa', 'micComFio', 'micSemFio'], grupo: 'musica' },
+  headset: { nome: 'Palestrante com headset', icone: '🎧', dif: 2, testa: ['audio'], equip: ['micSemFio'] },
+  midias_poucas: { nome: 'Poucas mídias', icone: '🖼️', dif: 1, testa: ['video'], equip: ['exibicao'], grupo: 'midias' },
+  midias: { nome: 'Mídias', icone: '🎞️', dif: 2, testa: ['video', 'organizacao'], equip: ['exibicao', 'sinal'], grupo: 'midias' },
+  midias_muitas: { nome: 'Muitas mídias', icone: '📚', dif: 3, testa: ['video', 'organizacao'], equip: ['exibicao', 'sinal'], grupo: 'midias' },
+  gravacao: { nome: 'Gravação', icone: '📹', dif: 1, testa: ['video'], equip: ['sinal'] },
   // Eventos externos: carregar a van com tudo o que o evento precisa (quanto maior o evento, mais difícil).
-  van_pequena: { nome: 'Carregar a van', icone: '📦', dif: 1, testa: ['organizacao'], equip: null },
-  van_media: { nome: 'Carregar a van', icone: '📦', dif: 2, testa: ['organizacao'], equip: null },
-  van_grande: { nome: 'Carregar a van', icone: '📦', dif: 3, testa: ['organizacao', 'projetos'], equip: null },
+  van_pequena: { nome: 'Carregar a van', icone: '📦', dif: 1, testa: ['organizacao'], equip: [] },
+  van_media: { nome: 'Carregar a van', icone: '📦', dif: 2, testa: ['organizacao'], equip: [] },
+  van_grande: { nome: 'Carregar a van', icone: '📦', dif: 3, testa: ['organizacao', 'projetos'], equip: [] },
 };
 
 // Chance de cada recurso aparecer em cada tipo de evento.
@@ -132,16 +132,16 @@ export const RECURSOS_POR_TIPO = {
 
 // Imprevistos: acontecem durante o evento. Quem resolve é a equipe do evento ou o suporte do turno.
 export const IMPREVISTOS = {
-  midia_ultima: { nome: 'Mídia de última hora', icone: '📎', dif: 2, testa: ['video', 'organizacao'], equip: 'video',
+  midia_ultima: { nome: 'Mídia de última hora', icone: '📎', dif: 2, testa: ['video', 'organizacao'], equip: ['exibicao', 'sinal'],
     textos: ['Chegou um vídeo no WhatsApp para passar "agora".', 'O palestrante trocou a apresentação cinco minutos antes.', 'A assessoria pediu para exibir uma foto que ninguém tinha.'] },
-  musica_ultima_simples: { nome: 'Apresentação musical de última hora', icone: '🎤', dif: 3, testa: ['audio'], equip: 'audio',
+  musica_ultima_simples: { nome: 'Apresentação musical de última hora', icone: '🎤', dif: 3, testa: ['audio'], equip: ['mesa', 'micSemFio'],
     textos: ['Apareceu um violonista "rapidinho, só uma música".', 'O coral da escola chegou sem avisar.'] },
-  musica_ultima_complexa: { nome: 'Apresentação musical complexa de última hora', icone: '🎺', dif: 4, testa: ['audio', 'projetos'], equip: 'audio',
+  musica_ultima_complexa: { nome: 'Apresentação musical complexa de última hora', icone: '🎺', dif: 4, testa: ['audio', 'projetos'], equip: ['mesa', 'micSemFio', 'micComFio'],
     textos: ['Uma banda de dez integrantes subiu no palco sem passagem de som.', 'Chegou a orquestra da cidade, de surpresa.'] },
-  falha_audio_simples: { nome: 'Falha técnica de áudio', icone: '🔊', dif: 2, testa: ['audio', 'reparo'], equip: 'audio', textos: 'audio' },
-  falha_audio_complexa: { nome: 'Falha técnica de áudio (complexa)', icone: '🔊', dif: 3, testa: ['audio', 'reparo'], equip: 'audio', textos: 'audio' },
-  falha_video_simples: { nome: 'Falha técnica de vídeo', icone: '📺', dif: 2, testa: ['video', 'reparo'], equip: 'video', textos: 'video' },
-  falha_video_complexa: { nome: 'Falha técnica de vídeo (complexa)', icone: '📺', dif: 3, testa: ['video', 'reparo'], equip: 'video', textos: 'video' },
+  falha_audio_simples: { nome: 'Falha técnica de áudio', icone: '🔊', dif: 2, testa: ['audio', 'reparo'], equip: ['mesa', 'micComFio', 'micSemFio'], textos: 'audio' },
+  falha_audio_complexa: { nome: 'Falha técnica de áudio (complexa)', icone: '🔊', dif: 3, testa: ['audio', 'reparo'], equip: ['mesa', 'micComFio', 'micSemFio'], textos: 'audio' },
+  falha_video_simples: { nome: 'Falha técnica de vídeo', icone: '📺', dif: 2, testa: ['video', 'reparo'], equip: ['sinal', 'exibicao'], textos: 'video' },
+  falha_video_complexa: { nome: 'Falha técnica de vídeo (complexa)', icone: '📺', dif: 3, testa: ['video', 'reparo'], equip: ['sinal', 'exibicao'], textos: 'video' },
 };
 
 // Quem pede o evento (só para dar sabor aos textos).
@@ -169,16 +169,57 @@ export const TEMAS = [
   'feiras livres', 'segurança no trânsito', 'acessibilidade', 'bibliotecas públicas', 'turismo',
 ];
 
-// Equipamento de cada área: nível 1 já vem com o setor. Cada nível ajuda em todos os eventos.
-// Equipamento: Som ajuda o Áudio; Câmeras e Transmissão ajudam o Vídeo (e Transmissão evita a live cair).
-export const EQUIPAMENTOS = {
-  audio: ['Mesa analógica cansada', 'Mesa digital de 32 canais', 'Microfones sem fio novos', 'Sistema de som com cancelamento de microfonia'],
-  video: ['Duas câmeras antigas', 'Câmeras robóticas (PTZ)', 'Switcher de vídeo em HD', 'Estúdio completo em 4K'],
-  transmissao: ['Notebook e uma live improvisada', 'Encoder dedicado', 'Link de internet reserva', 'Central de transmissão com legendas'],
+// Evoluções: o gestor troca ⭐ Reconhecimento por projetos que melhoram os equipamentos.
+// Cada linha começa no nível 1 (o que o setor já tem). area: em que área a linha ajuda.
+// bonus: quanto cada nível soma na área. preco: em ⭐, para chegar a cada nível (o 1º é de graça).
+// Os nomes ainda são provisórios.
+export const EVOLUCOES = {
+  mesa: {
+    nome: 'Mesa de som', icone: '🎛️', area: 'audio',
+    niveis: ['Mesa de som analógica', 'Mesa de som digital', 'Processadores digitais integrados'],
+    bonus: [0.7, 2, 3.5], preco: [0, 120, 300],
+  },
+  micSemFio: {
+    nome: 'Microfones sem fio', icone: '🎤', area: 'audio',
+    niveis: ['Microfones sem fio de entrada', 'Microfones sem fio profissionais', 'Microfones sem fio nível Super Bowl'],
+    bonus: [0.7, 2, 3.5], preco: [0, 120, 300],
+  },
+  micComFio: {
+    nome: 'Microfones com fio', icone: '🎙️', area: 'audio',
+    niveis: ['Microfones com fio de entrada', 'Microfones com fio profissionais', 'Microfones com fio padrão ONU'],
+    bonus: [0.7, 2, 3.5], preco: [0, 100, 260],
+  },
+  exibicao: {
+    nome: 'Exibição', icone: '🖥️', area: 'video',
+    niveis: ['Projetor antigo', 'Projetor a laser', 'Painel de LED SMD', 'Painel de LED COB fine pitch'],
+    bonus: [1, 2, 3.5, 5], preco: [0, 100, 220, 420],
+  },
+  sinal: {
+    nome: 'Distribuição de sinal', icone: '🔀', area: 'video',
+    niveis: ['Splitter HDMI do AliExpress', 'Switch de vídeo', 'Processadora de vídeo'],
+    bonus: [1, 2.5, 4.5], preco: [0, 120, 300],
+  },
 };
-export const NOME_EQUIPAMENTO = { audio: { nome: 'Som', icone: '🎙️' }, video: { nome: 'Câmeras', icone: '🎥' }, transmissao: { nome: 'Transmissão', icone: '📡' } };
-export const PRECO_NIVEL = [0, 90, 200, 380]; // em ⭐ Reconhecimento, para chegar ao nível 1, 2, 3, 4
-export const BONUS_NIVEL = [0, 2, 4, 7, 10]; // quanto cada nível soma na área
+// As evoluções são de cada espaço: cada sala tem o seu equipamento (e os externos, o seu kit).
+// fator: espaços menores custam menos e o projeto é mais rápido.
+export const ESPACOS_EVOLUCAO = {
+  p: { nome: 'Plenário', fator: 1 },
+  a: { nome: 'Auditório', fator: 1 },
+  1: { nome: 'Multiuso 1', fator: 0.5 },
+  2: { nome: 'Multiuso 2', fator: 0.5 },
+  3: { nome: 'Multiuso 3', fator: 0.5 },
+  4: { nome: 'Multiuso 4', fator: 0.5 },
+  5: { nome: 'Multiuso 5', fator: 0.5 },
+  externo: { nome: 'Kit dos externos', fator: 0.7 },
+};
+// Posto de projeto (na sala do setor): até 2 servidores por turno. Cada turno de trabalho rende o
+// atributo Projetos do servidor (menos se estiver cansado). Trabalho de um projeto: TRABALHO_NIVEL × nível × fator.
+export const MAX_PROJETO = 2;
+export const TRABALHO_NIVEL = 8;
+export const LINHAS_POR_AREA = {
+  audio: Object.keys(EVOLUCOES).filter((k) => EVOLUCOES[k].area === 'audio'),
+  video: Object.keys(EVOLUCOES).filter((k) => EVOLUCOES[k].area === 'video'),
+};
 
 export const PRIMEIROS_NOMES = [
   'Ana', 'Bruno', 'Carla', 'Diego', 'Elisa', 'Fábio', 'Gabi', 'Heitor', 'Iara', 'João', 'Kátia', 'Lucas',

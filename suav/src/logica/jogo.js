@@ -2,7 +2,7 @@
 // o que aconteceu. Nada de tela aqui, assim dá para testar com `npm test`.
 import {
   ATRIBUTOS, LISTA_ATRIBUTOS, TECNICOS, TIPOS_EVENTO, LOCAIS, LUGARES_EXTERNOS, SOLICITANTES, TEMAS,
-  EQUIPAMENTOS, NOME_EQUIPAMENTO, PRECO_NIVEL, BONUS_NIVEL, PRIMEIROS_NOMES, SOBRENOMES, INCIDENTES, ATRASOS,
+  EVOLUCOES, LINHAS_POR_AREA, ESPACOS_EVOLUCAO, MAX_PROJETO, TRABALHO_NIVEL, PRIMEIROS_NOMES, SOBRENOMES, INCIDENTES, ATRASOS,
   ESQUECIMENTOS, ELOGIOS, CARGOS, INICIO, FIM, TURNOS, DIFICULDADES, RECURSOS, RECURSOS_POR_TIPO, IMPREVISTOS,
   POSTOS,
 } from './dados.js';
@@ -75,14 +75,17 @@ export function melhorArea(tecnico) {
 // ---------- Estado inicial ----------
 export function novoJogo(sorteio, nomeGestor = 'Você') {
   const estado = {
-    versao: 6,
+    versao: 7,
     gestor: nomeGestor,
     dia: 1,
     reconhecimento: 60, // ⭐ a moeda do jogo: vem do trabalho bem feito
     reputacao: 10,
     equipe: [],
     candidatos: [],
-    equipamentos: Object.fromEntries(Object.keys(EQUIPAMENTOS).map((a) => [a, 1])),
+    // Nível de cada linha de evolução em cada espaço: { p: { mesa: 1, ... }, a: {...}, '1': {...}, externo: {...} }
+    equipamentos: Object.fromEntries(Object.keys(ESPACOS_EVOLUCAO).map((esp) => [esp, Object.fromEntries(Object.keys(EVOLUCOES).map((l) => [l, 1]))])),
+    projeto: null, // projeto de evolução em elaboração: { espaco, linha, nivel, total, feito }
+    projetoEquipe: [[], [], []], // quem está no posto de projeto em cada turno de hoje
     fase: 'planejamento', // planejamento (escalar a equipe) ou operacao (o dia rodando)
     turno: 0, // 0 manhã, 1 tarde, 2 noite
     agenda: [], // eventos lançados para o dia (cada um com espaço e turno)
@@ -227,10 +230,11 @@ export function emCurso(estado, t, dia = estado.dia) {
 
 // O servidor pode pegar um evento (ou um plantão de suporte) nesse dia? Cada servidor trabalha só
 // um turno por dia, e quem está em curso não trabalha.
-export function tecnicoLivre(estado, tecnicoId, dia, ignorarEvento = null, ignorarSuporte = null) {
+export function tecnicoLivre(estado, tecnicoId, dia, ignorarEvento = null, ignorarSuporte = null, ignorarProjeto = null) {
   const t = estado.equipe.find((x) => x.id === tecnicoId);
   if (!t || emCurso(estado, t, dia)) return false;
   if (dia === estado.dia && (estado.suporte ?? []).some((lista, turno) => turno !== ignorarSuporte && lista.includes(tecnicoId))) return false;
+  if (dia === estado.dia && (estado.projetoEquipe ?? []).some((lista, turno) => turno !== ignorarProjeto && lista.includes(tecnicoId))) return false;
   return !estado.agenda.some((e) => e.dia === dia && e.id !== ignorarEvento && e.escala.includes(tecnicoId));
 }
 
@@ -252,6 +256,78 @@ export function alternarSuporte(estado, turno, tecnicoId) {
   if (!tecnicoLivre(estado, tecnicoId, estado.dia, null, turno)) return { ok: false, motivo: 'Esse servidor já tem um turno hoje (cada um trabalha só um turno por dia).' };
   lista.push(tecnicoId);
   return { ok: true };
+}
+
+// ---------- Projetos de evolução ----------
+// Para evoluir o equipamento de um espaço: paga o recurso (⭐) e o projeto precisa ser elaborado
+// no posto de projeto da sala do setor (até 2 servidores por turno; o tempo depende do atributo Projetos).
+export const espacoDoEvento = (ev) => (ev.sala === 'externo' ? 'externo' : ev.sala);
+export const nivelNoEspaco = (estado, espaco, linha) => estado.equipamentos?.[espaco]?.[linha] ?? 1;
+export function precoProjeto(estado, espaco, linha) {
+  const n = nivelNoEspaco(estado, espaco, linha);
+  if (n >= EVOLUCOES[linha].niveis.length) return null;
+  return Math.round((EVOLUCOES[linha].preco[n] * ESPACOS_EVOLUCAO[espaco].fator) / 5) * 5;
+}
+export const trabalhoProjeto = (espaco, nivel) => Math.round(TRABALHO_NIVEL * nivel * (0.5 + ESPACOS_EVOLUCAO[espaco].fator / 2));
+// Quanto um servidor rende num turno no posto de projeto.
+export const rendimentoProjeto = (t) => t.atributos.projetos * (0.5 + t.energia / 200);
+
+export function iniciarProjeto(estado, espaco, linha) {
+  if (!ESPACOS_EVOLUCAO[espaco] || !EVOLUCOES[linha]) return { ok: false, motivo: 'Projeto não encontrado.' };
+  if (estado.projeto) return { ok: false, motivo: 'Já tem um projeto em elaboração. O posto de projeto faz um de cada vez.' };
+  const preco = precoProjeto(estado, espaco, linha);
+  if (preco == null) return { ok: false, motivo: 'Esse equipamento já está no último nível.' };
+  if (estado.reconhecimento < preco) return { ok: false, motivo: 'Falta Reconhecimento para o recurso do projeto.' };
+  estado.reconhecimento -= preco;
+  const nivel = nivelNoEspaco(estado, espaco, linha) + 1;
+  estado.projeto = { espaco, linha, nivel, total: trabalhoProjeto(espaco, nivel), feito: 0 };
+  noticia(estado, `Recurso garantido para ${EVOLUCOES[linha].niveis[nivel - 1]} (${ESPACOS_EVOLUCAO[espaco].nome}). Agora falta elaborar o projeto.`);
+  return { ok: true };
+}
+
+export function projetoDoServidor(estado, tecnicoId) {
+  const i = (estado.projetoEquipe ?? []).findIndex((lista) => lista.includes(tecnicoId));
+  return i < 0 ? null : i;
+}
+
+// Coloca ou tira um servidor do posto de projeto num turno de hoje (no máximo 2 por turno).
+export function alternarProjeto(estado, turno, tecnicoId) {
+  if (estado.fase !== 'planejamento') return { ok: false, motivo: 'O dia já começou: a escala está fechada.' };
+  estado.projetoEquipe ??= [[], [], []];
+  const lista = estado.projetoEquipe[turno];
+  if (lista.includes(tecnicoId)) {
+    estado.projetoEquipe[turno] = lista.filter((x) => x !== tecnicoId);
+    return { ok: true };
+  }
+  if (!estado.projeto) return { ok: false, motivo: 'Nenhum projeto em elaboração. Comece um na aba Projetos.' };
+  if (lista.length >= MAX_PROJETO) return { ok: false, motivo: `O posto de projeto comporta no máximo ${MAX_PROJETO} servidores.` };
+  if (!tecnicoLivre(estado, tecnicoId, estado.dia, null, null, turno)) return { ok: false, motivo: 'Esse servidor já tem um turno hoje (cada um trabalha só um turno por dia).' };
+  lista.push(tecnicoId);
+  return { ok: true };
+}
+
+// Trabalho do posto de projeto no turno. Devolve { ganho, quem, concluido } ou null.
+function trabalharNoProjeto(estado, turno) {
+  const ids = (estado.projetoEquipe ?? [])[turno] ?? [];
+  const pj = estado.projeto;
+  if (!pj || !ids.length) return null;
+  const equipe = ids.map((id) => estado.equipe.find((t) => t.id === id)).filter(Boolean);
+  const ganho = equipe.reduce((s, t) => s + rendimentoProjeto(t), 0);
+  pj.feito = Math.min(pj.total, pj.feito + ganho);
+  for (const t of equipe) {
+    t.energia = limitar(t.energia - 12, 0, 100);
+    t.xp.projetos = (t.xp.projetos ?? 0) + 4;
+  }
+  const r = { turno, ganho, quem: equipe.map((t) => t.id), espaco: pj.espaco, linha: pj.linha, nivel: pj.nivel, pct: Math.round((pj.feito / pj.total) * 100), concluido: false };
+  if (pj.feito >= pj.total) {
+    estado.equipamentos[pj.espaco][pj.linha] = pj.nivel;
+    r.concluido = true;
+    noticia(estado, `Evolução concluída: ${EVOLUCOES[pj.linha].niveis[pj.nivel - 1]} no ${ESPACOS_EVOLUCAO[pj.espaco].nome}! 🎉`);
+    estado.projeto = null;
+    // Sem projeto, quem estava escalado no posto nos próximos turnos fica livre.
+    for (let tn = turno + 1; tn < estado.projetoEquipe.length; tn++) estado.projetoEquipe[tn] = [];
+  }
+  return r;
 }
 
 // Em que evento do dia o servidor está escalado (ou null).
@@ -325,12 +401,17 @@ const media = (lista, attr) => (lista.length ? lista.reduce((s, t) => s + t.atri
 const melhor = (lista, attr) => lista.reduce((m, t) => (!m || t.atributos[attr] > m.atributos[attr] ? t : m), null);
 
 // Quanto o equipamento soma em cada área.
-export function bonusEquipamento(estado, area) {
-  const n = estado.equipamentos;
-  if (area === 'audio') return BONUS_NIVEL[n.audio];
-  if (area === 'video') return (BONUS_NIVEL[n.video] + BONUS_NIVEL[n.transmissao]) * 0.6;
-  return 0; // Projetos é só cabeça
+// O equipamento é de cada espaço (espaco: 'p', 'a', '1' a '5' ou 'externo').
+export const bonusLinha = (estado, linha, espaco = 'p') => EVOLUCOES[linha].bonus[nivelNoEspaco(estado, espaco, linha) - 1];
+export function bonusEquipamento(estado, area, espaco = 'p') {
+  return (LINHAS_POR_AREA[area] ?? []).reduce((s, l) => s + bonusLinha(estado, l, espaco), 0); // Projetos é só cabeça
 }
+// Num recurso ou imprevisto, só contam as linhas de equipamento envolvidas (média delas).
+function bonusDesafio(estado, linhas, espaco) {
+  return linhas?.length ? (linhas.reduce((s, l) => s + bonusLinha(estado, l, espaco), 0) / linhas.length) * 1.5 : 0;
+}
+// Equipamento no nível de entrada quebra mais: basta uma linha da área no nível 1.
+const basico = (estado, area, espaco) => LINHAS_POR_AREA[area].some((l) => nivelNoEspaco(estado, espaco, l) === 1);
 
 // atrasados: ids de quem chegou atrasado (rende metade).
 // Quem está no posto da área (o de áudio, o de vídeo ou o unificado) é quem conta de verdade.
@@ -351,7 +432,7 @@ export function coberturaArea(estado, ev, area, atrasados = new Set()) {
   }
   const apoio = equipe.filter((t) => !noPosto.has(t.id)).map(valor).sort((a, b) => b - a);
   soma += apoio.reduce((s, v, i) => s + v * (PESOS_APOIO[i] ?? 0.1), 0);
-  return soma + bonusEquipamento(estado, area);
+  return soma + bonusEquipamento(estado, area, espacoDoEvento(ev));
 }
 
 // Quanto mais famoso o setor, mais a Casa exige (até 90% a mais).
@@ -362,16 +443,16 @@ export const chanceAtraso = (t) => Math.max(0, (9 - t.atributos.pontualidade) * 
 
 // Quanto um servidor rende num desafio (recurso ou imprevisto): média dos atributos testados,
 // com cansaço e atraso pesando, mais metade do bônus do equipamento.
-export function forcaNoDesafio(estado, t, desafio, atrasado = false) {
+export function forcaNoDesafio(estado, t, desafio, atrasado = false, espaco = 'p') {
   const base = desafio.testa.reduce((s, a) => s + t.atributos[a], 0) / desafio.testa.length;
-  return base * (0.6 + t.energia / 250) * (atrasado ? 0.5 : 1) + bonusEquipamento(estado, desafio.equip) / 2;
+  return base * (0.6 + t.energia / 250) * (atrasado ? 0.5 : 1) + bonusDesafio(estado, desafio.equip, espaco);
 }
 
 // O melhor de uma lista de servidores para um desafio. Devolve { quem, valor }.
-export function melhorPara(estado, lista, desafio, atrasados = new Set()) {
+export function melhorPara(estado, lista, desafio, atrasados = new Set(), espaco = 'p') {
   let quem = null, valor = 0;
   for (const t of lista) {
-    const v = forcaNoDesafio(estado, t, desafio, atrasados.has(t.id));
+    const v = forcaNoDesafio(estado, t, desafio, atrasados.has(t.id), espaco);
     if (v > valor) { valor = v; quem = t; }
   }
   return { quem, valor };
@@ -402,7 +483,7 @@ export function previsao(estado, ev, atrasados) {
   const equipeEv = escalados(estado, ev);
   const recursos = (ev.recursos ?? []).map((id) => {
     const r = RECURSOS[id];
-    const { quem, valor } = melhorPara(estado, equipeEv, r, atrasados);
+    const { quem, valor } = melhorPara(estado, equipeEv, r, atrasados, espacoDoEvento(ev));
     const res = quem ? resultadoDesafio(estado, valor, r.dif) : 'falhou';
     qualidade -= perdaDesafio(r.dif, res);
     return { id, res, quem: quem?.id ?? null };
@@ -470,7 +551,7 @@ export function prepararEvento(estado, ev, sorteio) {
   const chanceMusica = { plenario: 0.1, auditorio: 0.1, externo: 0.04, multiuso: 0.02 }[t.local] + (ev.tipo === 'solene' ? 0.06 : 0);
   if (sorteio.chance(chanceMusica)) sorteados.push(sorteio.chance(0.35) ? 'musica_ultima_complexa' : 'musica_ultima_simples');
   for (const area of ['audio', 'video']) {
-    const nivel = area === 'audio' ? estado.equipamentos.audio : Math.min(estado.equipamentos.video, estado.equipamentos.transmissao);
+    const nivel = basico(estado, area, espacoDoEvento(ev)) ? 1 : 2;
     const chance = ((1 - (prev.porArea[area] ?? 1)) * 0.6 + (nivel === 1 ? 0.1 : 0.04)) * fatorFoco;
     if (sorteio.chance(chance)) sorteados.push(`falha_${area}_${sorteio.chance(nivel === 1 ? 0.45 : 0.25) ? 'complexa' : 'simples'}`);
   }
@@ -510,7 +591,7 @@ function opcoesDe(estado, ev, idx, doTurno = eventosDoTurno(estado)) {
   const opcoes = [];
   const add = (t, origem, extra = {}) => {
     if (!t || ocupados.has(t.id)) return;
-    let valor = forcaNoDesafio(estado, t, desafio, extra.atrasado);
+    let valor = forcaNoDesafio(estado, t, desafio, extra.atrasado, espacoDoEvento(ev));
     if (origem === 'outro') valor -= DEMORA_OUTRO_ESPACO;
     opcoes.push({ quem: t.id, nome: t.nome.split(' ')[0], origem, valor, previsto: resultadoDesafio(estado, valor, desafio.dif), ...extra });
   };
@@ -687,6 +768,7 @@ export function dispensar(estado, tecnicoId) {
   const [t] = estado.equipe.splice(i, 1);
   for (const ev of estado.agenda) tirarDaEscala(ev, tecnicoId);
   estado.suporte = (estado.suporte ?? [[], [], []]).map((l) => l.filter((x) => x !== tecnicoId));
+  estado.projetoEquipe = (estado.projetoEquipe ?? [[], [], []]).map((l) => l.filter((x) => x !== tecnicoId));
   noticia(estado, `${t.nome} foi dispensado e voltou para a lotação de origem.`);
   return { ok: true };
 }
@@ -706,24 +788,12 @@ export function treinar(estado, tecnicoId, area) {
   t.treinandoAte = estado.dia + DIAS_CURSO;
   t.cursoArea = area;
   for (const ev of estado.agenda) if (ev.dia < t.treinandoAte) tirarDaEscala(ev, tecnicoId);
-  if (estado.fase === 'planejamento') estado.suporte = (estado.suporte ?? [[], [], []]).map((l) => l.filter((x) => x !== tecnicoId));
+  if (estado.fase === 'planejamento') {
+    estado.suporte = (estado.suporte ?? [[], [], []]).map((l) => l.filter((x) => x !== tecnicoId));
+    estado.projetoEquipe = (estado.projetoEquipe ?? [[], [], []]).map((l) => l.filter((x) => x !== tecnicoId));
+  }
   if (estado.fase === 'operacao') t.treinandoAte++; // o curso começa amanhã
   noticia(estado, `${t.nome} foi fazer um curso de ${ATRIBUTOS[area].nome} (volta em ${DIAS_CURSO} dias).`);
-  return { ok: true };
-}
-
-export function precoMelhoria(estado, area) {
-  const n = estado.equipamentos[area];
-  return n >= PRECO_NIVEL.length ? null : PRECO_NIVEL[n];
-}
-
-export function melhorarEquipamento(estado, area) {
-  const preco = precoMelhoria(estado, area);
-  if (preco == null) return { ok: false, motivo: 'Já é o melhor equipamento.' };
-  if (estado.reconhecimento < preco) return { ok: false, motivo: 'Falta Reconhecimento.' };
-  estado.reconhecimento -= preco;
-  estado.equipamentos[area]++;
-  noticia(estado, `Chegou equipamento novo de ${NOME_EQUIPAMENTO[area].nome}! Depois de só três meses de licitação.`);
   return { ok: true };
 }
 
@@ -765,7 +835,7 @@ export function fecharTurno(estado, sorteio) {
   const idsSuporte = (estado.suporte ?? [])[turno] ?? [];
   const suporte = idsSuporte.map((id) => estado.equipe.find((t) => t.id === id)).filter(Boolean);
   const usos = new Map();
-  const trabalharam = new Set([...doTurno.flatMap((e) => e.escala), ...idsSuporte]);
+  const trabalharam = new Set([...doTurno.flatMap((e) => e.escala), ...idsSuporte, ...((estado.projetoEquipe ?? [])[turno] ?? [])]);
   // Primeiro registra quem saiu de um espaço para ajudar outro, depois conclui (para a perda aparecer lá).
   const ordem = [...doTurno].sort((a, b) => (cedeAlguem(estado, a, doTurno) ? 1 : 0) - (cedeAlguem(estado, b, doTurno) ? 1 : 0));
   const porId = new Map(ordem.map((ev) => [ev.id, concluirEvento(estado, ev, sorteio, { usos, eventos: doTurno })]));
@@ -778,11 +848,13 @@ export function fecharTurno(estado, sorteio) {
     if (usos.get(t.id)) t.eventos++;
   }
   estado.hojeResultados.push(...eventos);
+  const projeto = trabalharNoProjeto(estado, turno);
+  if (projeto) (estado.hojeProjeto ??= []).push(projeto);
   // Quem ficou na sala do setor nesse turno descansa um pouco.
   for (const t of estado.equipe) if (!trabalharam.has(t.id)) t.energia = limitar(t.energia + 8, 0, 100);
   estado.turno++;
   const fimDoDia = estado.turno >= TURNOS.length ? fecharDia(estado, sorteio) : null;
-  return { turno, eventos, fimDoDia };
+  return { turno, eventos, projeto, fimDoDia };
 }
 // Algum servidor desse evento foi mandado para outro espaço? (esse evento é concluído por último)
 function cedeAlguem(estado, ev, doTurno) {
@@ -797,12 +869,15 @@ export function realizarTurno(estado, sorteio) {
 
 function fecharDia(estado, sorteio) {
   const hoje = estado.dia;
-  const relatorio = { dia: hoje, eventos: estado.hojeResultados, avisos: [] };
+  const relatorio = { dia: hoje, eventos: estado.hojeResultados, projeto: estado.hojeProjeto ?? [], avisos: [] };
+  estado.hojeProjeto = [];
 
   const turnos = {};
   for (const r of estado.hojeResultados) for (const id of r.escala) turnos[id] = (turnos[id] ?? 0) + 1;
   for (const lista of estado.suporte ?? []) for (const id of lista) turnos[id] = (turnos[id] ?? 0) + 1;
   estado.suporte = [[], [], []];
+  for (const lista of estado.projetoEquipe ?? []) for (const id of lista) turnos[id] = (turnos[id] ?? 0) + 1;
+  estado.projetoEquipe = [[], [], []];
 
   estado.dia++;
   estado.fase = 'planejamento';

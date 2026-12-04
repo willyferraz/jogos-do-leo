@@ -151,3 +151,7 @@ i.dif { font-style: normal; font-size: 8px; color: var(--fraco); }
 .imprevisto-bloco { margin-top: 12px; padding: 10px; border-radius: 12px; border: 1px solid #5a1d1d; background: #1d1416; }
 .imprevisto-bloco h3 { margin: 0 0 2px; }
 .imprevisto-bloco .escolha .info .sub { font-size: 12px; }
+.degraus { display: flex; flex-direction: column; gap: 3px; margin: 6px 0; font-size: 13px; }
+.degrau { color: var(--fraco); }
+.degrau.feito { color: var(--texto); }
+.degrau.proximo { color: var(--destaque); font-weight: 700; }

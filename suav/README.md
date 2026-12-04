@@ -90,8 +90,25 @@ Para rodar os testes: `npm test`.
   ficha e na escala. Por enquanto nada muda a felicidade e ela não afeta o jogo; as regras vêm depois.
 - **Equipe**: traga servidores novos para o setor (novos nomes todo mês; cada um a mais custa 35% mais,
   até 10), mande para cursos (⭐ 30, 3 dias na sala de Treinamento, +2 no atributo) ou dispense.
-- **Compras** (investimentos): Som, Câmeras e Transmissão têm 4 níveis cada (⭐ 90, 200 e 380); Som ajuda o Áudio, Câmeras e
-  Transmissão ajudam o Vídeo, e equipamento velho quebra mais.
+- **🛠️ Projetos de evolução**: cada espaço (Plenário, Auditório, cada Multiuso e o kit dos externos) tem o seu
+  equipamento, e todos começam no nível 1 de cada linha. Para evoluir é preciso:
+  1. o **recurso**: ⭐ Reconhecimento trocado por dinheiro (espaços menores custam menos);
+  2. o **projeto**: elaborado no 📐 **posto de projeto** da sala do SUAV. Na aba Agenda, escale até 2 servidores por
+     turno no projeto (em vez de operar). Cada turno rende o atributo 📐 Projetos de quem está lá; com dois, anda no dobro.
+  O posto faz um projeto de cada vez, e não dá para pular nível (o painel COB só depois do SMD, que só vem depois do laser).
+  Linhas e níveis (nomes provisórios; preços do Plenário e do Auditório):
+
+  | Área | Linha | Níveis |
+  | --- | --- | --- |
+  | 🎙️ Áudio | 🎛️ Mesa de som | analógica → digital (⭐ 120) → processadores digitais integrados (⭐ 300) |
+  | 🎙️ Áudio | 🎤 Microfones sem fio | entrada → profissionais (⭐ 120) → nível Super Bowl (⭐ 300) |
+  | 🎙️ Áudio | 🎙️ Microfones com fio | entrada → profissionais (⭐ 100) → padrão ONU (⭐ 260) |
+  | 🎥 Vídeo | 🖥️ Exibição | projetor antigo → projetor a laser (⭐ 100) → painel LED SMD (⭐ 220) → painel LED COB fine pitch (⭐ 420) |
+  | 🎥 Vídeo | 🔀 Distribuição de sinal | splitter HDMI do AliExpress → switch de vídeo (⭐ 120) → processadora de vídeo (⭐ 300) |
+
+  Cada linha soma na sua área naquele espaço e ajuda nos recursos e imprevistos que usam aquele equipamento
+  (headset usa os microfones sem fio; música usa a mesa e os microfones; mídias usam a exibição e o sinal; gravação e
+  participação remota usam o sinal). Enquanto alguma linha da área estiver no nível 1, as falhas técnicas são mais frequentes.
 - **Reputação**: sobe com eventos bons e abre eventos maiores (e o cargo do gestor). Esfria um
   pouco todo mês, e quanto mais famoso o setor, mais a Casa exige.
 - **Fim**: o ano vai de 1º de fevereiro até o recesso, em 18 de dezembro. Perde quem zerar a reputação.
