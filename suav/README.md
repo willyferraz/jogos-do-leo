@@ -63,18 +63,19 @@ Para rodar os testes: `npm test`.
   Ao escalar, o ícone fica verde (dá conta), laranja (no sufoco) ou vermelho (não dá conta).
 - **Imprevistos** (durante o evento): 📎 mídia de última hora (média), 🎤 apresentação musical de última
   hora (difícil, ou muito difícil se for complexa), 🔊 falha de áudio e 📺 falha de vídeo (simples ou complexa).
-  Quem resolve é o **🛟 suporte do turno**: servidores escalados de plantão, que esperam na sala do SUAV
-  e correm até o evento. Os imprevistos de um turno acontecem ao mesmo tempo, então cada um do suporte
-  atende só um. Se faltar suporte, alguém da equipe do evento resolve, e a operação de áudio e/ou vídeo
-  dele fica sem ninguém enquanto isso (a satisfação cai mais).
+  O **🛟 suporte do turno** são servidores escalados de plantão, que esperam na sala do SUAV até
+  o gestor mandar. Os imprevistos de um turno acontecem ao mesmo tempo.
 - **Cabines e postos**: cada cabine do Plenário e do Auditório tem um 🎙️ posto de áudio e um 🎥 posto
   de vídeo e cabe até 3 servidores. As salas multiuso têm um 🎛️ posto unificado (áudio e vídeo juntos) e
   cabem até 2. Ao escalar, cada servidor senta no posto que combina com ele (dá para trocar), e quem sobra
   fica de 🙋 apoio. Quem está no posto é quem conta de verdade naquela área; posto vazio derruba a satisfação.
   Os externos não têm cabine: têm posto de áudio e de vídeo, e o limite é o da equipe do evento.
-- **Quem resolve o imprevisto**, nesta ordem: o 🛟 suporte (vem da sala do setor, rápido), o apoio do
-  próprio evento, o apoio de **outra cabine** do mesmo turno (demora mais para chegar e rende menos) e,
-  por último, um operador, que larga o posto: no multiuso isso deixa áudio e vídeo sem ninguém.
+- **Quem resolve o imprevisto é o gestor**: no meio do turno o relógio para e aparece a janela do imprevisto.
+  Você escolhe quem vai: o 🛟 suporte (vem da sala do setor, rápido), o 🙋 apoio do próprio evento,
+  🏃 alguém de **outro espaço** do mesmo turno (demora mais e, se for operador, a operação de lá fica
+  descoberta) ou um operador do próprio evento, que larga o posto (no multiuso, áudio e vídeo ficam sem ninguém).
+  Cada opção mostra se a pessoa dá conta. Suporte e gente de outro espaço atendem um imprevisto cada.
+  Se você não escolher, a equipe do evento se vira sozinha (o suporte não sai da sala sem ordem sua).
 - **Música**: apresentações musicais (planejadas ou de última hora) são bem mais comuns no Plenário e no Auditório.
 - **Eventos de dois turnos**: alguns eventos (seminários, sessões, externos grandes) ocupam dois
   turnos seguidos no mesmo espaço. Eles aparecem como 1ª e 2ª parte, cada uma com a sua equipe.

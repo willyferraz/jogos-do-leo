@@ -148,3 +148,6 @@ i.dif { font-style: normal; font-size: 8px; color: var(--fraco); }
 .postos-escolha { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 2px 52px; }
 .chip { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--linha); background: var(--fundo); color: var(--texto, #eee); cursor: pointer; }
 .chip.ativo { border-color: var(--destaque); background: var(--destaque); color: #1b1b1b; font-weight: 800; }
+.imprevisto-bloco { margin-top: 12px; padding: 10px; border-radius: 12px; border: 1px solid #5a1d1d; background: #1d1416; }
+.imprevisto-bloco h3 { margin: 0 0 2px; }
+.imprevisto-bloco .escolha .info .sub { font-size: 12px; }

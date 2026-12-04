@@ -269,7 +269,6 @@ export function postosDoEvento(ev) {
   return ev.postos;
 }
 export const postoDoServidor = (ev, id) => Object.entries(postosDoEvento(ev)).find(([, x]) => x === id)?.[0] ?? null;
-const DEMORA_OUTRA_CABINE = 1.5; // quem vem de outra cabine chega depois e rende menos
 const notaNoPosto = (t, posto) => POSTOS[posto].areas.reduce((s, a) => s + t.atributos[a], 0) / POSTOS[posto].areas.length;
 
 function tirarDaEscala(ev, id) {
@@ -431,7 +430,10 @@ export function conceito(q) {
 }
 
 // ---------- Realizar evento ----------
-export function realizarEvento(estado, ev, sorteio, ctx = {}) {
+// O evento acontece em duas etapas. Na primeira (prepararEvento), sai quem atrasou, os incidentes e os
+// imprevistos. Aí o gestor decide quem resolve cada imprevisto (designarImprevisto). Na segunda
+// (concluirEvento), sai o resultado.
+export function prepararEvento(estado, ev, sorteio) {
   const t = TIPOS_EVENTO[ev.tipo];
   const equipe = escalados(estado, ev);
   const incidentes = [];
@@ -446,9 +448,6 @@ export function realizarEvento(estado, ev, sorteio, ctx = {}) {
     }
   }
   const prev = previsao(estado, ev, atrasados);
-
-  // Recursos planejados: o melhor da equipe para cada um tenta dar conta (já descontado em prev.qualidade).
-  const recursos = prev.recursos.map((r) => ({ ...r, perda: perdaDesafio(RECURSOS[r.id].dif, r.res) }));
 
   // 📐 Projetos: evento grande sem planejamento vira bagunça.
   if (prev.porArea.projetos != null && sorteio.chance((1 - prev.porArea.projetos) * 0.8)) {
@@ -473,45 +472,133 @@ export function realizarEvento(estado, ev, sorteio, ctx = {}) {
     const chance = ((1 - (prev.porArea[area] ?? 1)) * 0.6 + (nivel === 1 ? 0.1 : 0.04)) * fatorFoco;
     if (sorteio.chance(chance)) sorteados.push(`falha_${area}_${sorteio.chance(nivel === 1 ? 0.45 : 0.25) ? 'complexa' : 'simples'}`);
   }
-  // Quem resolve: de preferência o suporte do turno. Os imprevistos de um turno acontecem ao mesmo
-  // tempo, então cada servidor de suporte só atende um. Sem suporte livre, quem resolve é alguém da
-  // equipe do evento, e enquanto isso a operação dele (áudio e/ou vídeo) fica sem ninguém.
-  const imprevistos = [];
-  const emDescoberto = new Set();
-  for (const id of sorteados) {
+  const imprevistos = sorteados.map((id) => {
     const im = IMPREVISTOS[id];
     const lista = Array.isArray(im.textos) ? im.textos : INCIDENTES[im.textos === 'video' ? sorteio.escolher(['video', 'transmissao', 'projecao']) : im.textos];
-    const texto = sorteio.escolher(lista);
-    const presentes = equipe.filter((x) => !atrasados.has(x.id));
-    const daEquipe = melhorPara(estado, presentes, im);
-    const doApoio = melhorPara(estado, presentes.filter((x) => !postoDoServidor(ev, x.id)), im);
-    const doSuporte = melhorPara(estado, (ctx.suporte ?? []).filter((x) => !ctx.usos?.get(x.id)), im);
-    // Apoio de outra cabine do mesmo turno: dá para puxar, mas demora para chegar (rende menos).
-    const vizinhos = (ctx.outrasCabines ?? []).filter((o) => o.evento !== ev.id && !ctx.usos?.get(o.t.id));
-    const doVizinho = melhorPara(estado, vizinhos.map((o) => o.t), im);
-    if (doVizinho.quem) doVizinho.valor -= DEMORA_OUTRA_CABINE;
-    // Ordem: suporte do turno (vem da sala do setor, rápido), quem está de apoio no evento,
-    // apoio de outra cabine (mais lento) e só então um operador sai do posto.
-    const vem = doSuporte.quem && doSuporte.valor >= daEquipe.valor - 2 ? { ...doSuporte, suporte: true }
-      : doApoio.quem && doApoio.valor >= daEquipe.valor - 2 ? { ...doApoio, suporte: false }
-      : doVizinho.quem && doVizinho.valor >= daEquipe.valor - 2 ? { ...doVizinho, suporte: false, vizinho: vizinhos.find((o) => o.t === doVizinho.quem) }
-      : { ...daEquipe, suporte: false };
-    // Operação descoberta: o operador largou o posto (áudio, vídeo ou os dois, no posto unificado).
-    const descoberto = [];
-    const posto = !vem.suporte && !vem.vizinho && vem.quem ? postoDoServidor(ev, vem.quem.id) : null;
-    if (posto && !emDescoberto.has(posto)) {
-      emDescoberto.add(posto);
-      descoberto.push(...POSTOS[posto].areas.filter((a) => t.demanda[a]));
-    }
-    const valor = vem.quem ? vem.valor + sorteio.inteiro(-1, 1) : 0;
-    const res = vem.quem ? resultadoDesafio(estado, valor, im.dif) : 'falhou';
-    if ((vem.suporte || vem.vizinho) && vem.quem) ctx.usos?.set(vem.quem.id, (ctx.usos.get(vem.quem.id) ?? 0) + 1);
-    imprevistos.push({
-      id, texto, res, quem: vem.quem?.id ?? null, nome: vem.quem ? primeiro(vem.quem.nome) : null,
-      suporte: vem.suporte, descoberto, posto, deOutraCabine: vem.vizinho?.sala ?? null,
-      perda: (res === 'ok' ? 2 : perdaDesafio(im.dif, res)) + descoberto.length * (equipe.length > 1 ? 4 : 8) + (vem.vizinho ? 2 : 0),
-    });
+    return { id, texto: sorteio.escolher(lista), escolha: undefined };
+  });
+  ev.andamento = { atrasados: [...atrasados], incidentes, imprevistos, cedidos: [] };
+  return ev.andamento;
+}
+
+// Quem pode resolver um imprevisto (o gestor escolhe). origem:
+//   suporte: plantão do turno, vem da sala do setor (rápido)
+//   apoio: quem está de apoio no próprio evento
+//   outro: alguém de outro espaço do mesmo turno (demora mais; se for operador, larga o posto de lá)
+//   operador: um operador do próprio evento larga o posto (a operação dele fica descoberta)
+// Suporte e gente de outro espaço só atendem um imprevisto cada (é tudo ao mesmo tempo).
+const DEMORA_OUTRO_ESPACO = 1.5;
+export function opcoesImprevisto(estado, evId, idx) {
+  const ev = eventosDoTurno(estado).find((e) => e.id === evId);
+  return ev ? opcoesDe(estado, ev, idx) : [];
+}
+function opcoesDe(estado, ev, idx, doTurno = eventosDoTurno(estado)) {
+  if (!doTurno.includes(ev)) doTurno = [ev];
+  const evId = ev.id;
+  const im = ev?.andamento?.imprevistos[idx];
+  if (!im) return [];
+  const desafio = IMPREVISTOS[im.id];
+  const porId = (id) => estado.equipe.find((t) => t.id === id);
+  const atrasadosDe = (e) => new Set(e.andamento?.atrasados ?? []);
+  // Quem já foi mandado para outro imprevisto (suporte e gente de outro espaço só atendem um).
+  const ocupados = new Set();
+  for (const e of doTurno) (e.andamento?.imprevistos ?? []).forEach((x, j) => {
+    if (x.escolha && (e.id !== evId || j !== idx) && x.origem && ['suporte', 'outro'].includes(x.origem)) ocupados.add(x.escolha);
+  });
+  const opcoes = [];
+  const add = (t, origem, extra = {}) => {
+    if (!t || ocupados.has(t.id)) return;
+    let valor = forcaNoDesafio(estado, t, desafio, extra.atrasado);
+    if (origem === 'outro') valor -= DEMORA_OUTRO_ESPACO;
+    opcoes.push({ quem: t.id, nome: t.nome.split(' ')[0], origem, valor, previsto: resultadoDesafio(estado, valor, desafio.dif), ...extra });
+  };
+  for (const id of (estado.suporte ?? [])[estado.turno] ?? []) add(porId(id), 'suporte');
+  const at = atrasadosDe(ev);
+  const area = (p) => POSTOS[p].areas.filter((a) => TIPOS_EVENTO[ev.tipo].demanda[a]);
+  for (const id of ev.escala) {
+    if (at.has(id)) continue;
+    const posto = postoDoServidor(ev, id);
+    add(porId(id), posto ? 'operador' : 'apoio', posto ? { posto, descobre: area(posto) } : {});
   }
+  // Outros espaços da Casa no mesmo turno (externos estão longe demais).
+  if (ev.sala !== 'externo') {
+    for (const o of doTurno) {
+      if (o.id === ev.id || o.sala === 'externo') continue;
+      const ato = atrasadosDe(o);
+      for (const id of o.escala) {
+        if (ato.has(id)) continue;
+        // Quem já está resolvendo coisa no próprio espaço não sai de lá.
+        if ((o.andamento?.imprevistos ?? []).some((x) => x.escolha === id)) continue;
+        const posto = postoDoServidor(o, id);
+        add(porId(id), 'outro', { de: o.id, sala: nomeLocal(o), posto, descobre: posto ? POSTOS[posto].areas.filter((a) => TIPOS_EVENTO[o.tipo].demanda[a]) : [] });
+      }
+    }
+  }
+  const ordem = { suporte: 0, apoio: 1, outro: 2, operador: 3 };
+  return opcoes.sort((a, b) => ordem[a.origem] - ordem[b.origem] || b.valor - a.valor);
+}
+
+// O gestor manda alguém resolver o imprevisto (quem = null: deixa a equipe do evento se virar).
+export function designarImprevisto(estado, evId, idx, quem) {
+  const ev = eventosDoTurno(estado).find((e) => e.id === evId);
+  const im = ev?.andamento?.imprevistos[idx];
+  if (!im) return { ok: false, motivo: 'Imprevisto não encontrado.' };
+  if (quem == null) { im.escolha = undefined; im.origem = undefined; return { ok: true }; }
+  const op = opcoesImprevisto(estado, evId, idx).find((o) => o.quem === quem);
+  if (!op) return { ok: false, motivo: 'Essa pessoa não pode ir agora (já está resolvendo outro imprevisto ou chegou atrasada).' };
+  im.escolha = quem;
+  im.origem = op.origem;
+  return { ok: true };
+}
+
+// Sem escolha do gestor, a equipe do evento se vira: o apoio, se der, senão o melhor operador.
+function escolhaPadrao(estado, ev, idx) {
+  const ops = opcoesDe(estado, ev, idx).filter((o) => o.origem === 'apoio' || o.origem === 'operador');
+  const melhorOp = ops.reduce((m, o) => (!m || o.valor > m.valor ? o : m), null);
+  const apoio = ops.filter((o) => o.origem === 'apoio').reduce((m, o) => (!m || o.valor > m.valor ? o : m), null);
+  return apoio && melhorOp && apoio.valor >= melhorOp.valor - 2 ? apoio : melhorOp;
+}
+
+export function concluirEvento(estado, ev, sorteio, ctx = {}) {
+  const t = TIPOS_EVENTO[ev.tipo];
+  const equipe = escalados(estado, ev);
+  const primeiro = (n) => n.split(' ')[0];
+  const and = ev.andamento ?? prepararEvento(estado, ev, sorteio);
+  const atrasados = new Set(and.atrasados);
+  const incidentes = [...and.incidentes];
+  const prev = previsao(estado, ev, atrasados);
+  const recursos = prev.recursos.map((r) => ({ ...r, perda: perdaDesafio(RECURSOS[r.id].dif, r.res) }));
+
+  // Quem saiu daqui para ajudar em outro espaço deixou a operação descoberta.
+  for (const c of and.cedidos) {
+    if (c.descobre.length) incidentes.push({ area: 'outro', texto: `${c.nome} saiu para ajudar em ${c.para} e ${c.descobre.map((a) => (a === 'audio' ? 'o áudio' : 'o vídeo')).join(' e ')} ${c.descobre.length > 1 ? 'ficaram' : 'ficou'} sem operação.`, peso: c.descobre.length * 4 });
+  }
+
+  const imprevistos = [];
+  const emDescoberto = new Set();
+  and.imprevistos.forEach((x, idx) => {
+    const im = IMPREVISTOS[x.id];
+    const op = (x.escolha && opcoesDe(estado, ev, idx).find((o) => o.quem === x.escolha)) || escolhaPadrao(estado, ev, idx);
+    const quem = op ? estado.equipe.find((s) => s.id === op.quem) : null;
+    const descoberto = [];
+    if (op?.origem === 'operador' && !emDescoberto.has(op.posto)) {
+      emDescoberto.add(op.posto);
+      descoberto.push(...op.descobre);
+    }
+    if (op?.origem === 'outro') {
+      const de = ctx.eventos?.find((e) => e.id === op.de);
+      if (de?.andamento && op.descobre.length) de.andamento.cedidos.push({ nome: op.nome, para: nomeLocal(ev), descobre: op.descobre });
+    }
+    if (op && (op.origem === 'suporte' || op.origem === 'outro')) ctx.usos?.set(op.quem, (ctx.usos.get(op.quem) ?? 0) + 1);
+    const valor = op ? op.valor + sorteio.inteiro(-1, 1) : 0;
+    const res = op ? resultadoDesafio(estado, valor, im.dif) : 'falhou';
+    imprevistos.push({
+      id: x.id, texto: x.texto, res, quem: op?.quem ?? null, nome: quem ? primeiro(quem.nome) : null,
+      origem: op?.origem ?? null, suporte: op?.origem === 'suporte', descoberto, posto: op?.origem === 'operador' ? op.posto : null,
+      deOutraCabine: op?.origem === 'outro' ? op.sala : null, decidido: !!x.escolha,
+      perda: (res === 'ok' ? 2 : perdaDesafio(im.dif, res)) + descoberto.length * (equipe.length > 1 ? 4 : 8) + (op?.origem === 'outro' ? 2 : 0),
+    });
+  });
 
   // prev.qualidade já desconta os recursos; aqui entram os imprevistos e os incidentes.
   const perda = incidentes.reduce((s, i) => s + i.peso, 0) + imprevistos.reduce((s, i) => s + i.perda, 0);
@@ -561,6 +648,12 @@ export function realizarEvento(estado, ev, sorteio, ctx = {}) {
   estado.historico.unshift(resultado);
   estado.historico.length = Math.min(estado.historico.length, 60);
   return resultado;
+}
+
+// Atalho: prepara e conclui o evento de uma vez (a equipe se vira sozinha).
+export function realizarEvento(estado, ev, sorteio, ctx = {}) {
+  prepararEvento(estado, ev, sorteio);
+  return concluirEvento(estado, ev, sorteio, ctx);
 }
 
 // ---------- Gestão ----------
@@ -646,22 +739,37 @@ export function iniciarDia(estado) {
   return true;
 }
 
-// Realiza os eventos do turno atual. Depois da noite, fecha o dia e lança a agenda do dia seguinte.
-export function realizarTurno(estado, sorteio) {
+// Eventos do turno que está rodando.
+export const eventosDoTurno = (estado) => estado.agenda.filter((e) => e.dia === estado.dia && e.turno === estado.turno);
+
+// 1ª etapa do turno: os eventos começam e surgem os imprevistos. Devolve a lista de imprevistos
+// ([{ evento, idx }]) para o gestor decidir quem resolve.
+export function abrirTurno(estado, sorteio) {
   if (estado.fim || estado.fase !== 'operacao') return null;
+  if (!estado.turnoAberto) {
+    for (const ev of eventosDoTurno(estado)) prepararEvento(estado, ev, sorteio);
+    estado.turnoAberto = true;
+  }
+  return pendentesDoTurno(estado);
+}
+export const pendentesDoTurno = (estado) => eventosDoTurno(estado).flatMap((ev) => (ev.andamento?.imprevistos ?? []).map((_, idx) => ({ evento: ev.id, idx })));
+
+// 2ª etapa: os eventos terminam. Depois da noite, fecha o dia e lança a agenda do dia seguinte.
+export function fecharTurno(estado, sorteio) {
+  if (estado.fim || estado.fase !== 'operacao') return null;
+  if (!estado.turnoAberto) abrirTurno(estado, sorteio);
   const turno = estado.turno;
-  const doTurno = estado.agenda.filter((e) => e.dia === estado.dia && e.turno === turno);
-  estado.agenda = estado.agenda.filter((e) => !doTurno.includes(e));
+  const doTurno = eventosDoTurno(estado);
   const idsSuporte = (estado.suporte ?? [])[turno] ?? [];
   const suporte = idsSuporte.map((id) => estado.equipe.find((t) => t.id === id)).filter(Boolean);
   const usos = new Map();
   const trabalharam = new Set([...doTurno.flatMap((e) => e.escala), ...idsSuporte]);
-  // Quem está de apoio numa cabine da Casa pode ser puxado para outra (externos estão longe).
-  const outrasCabines = doTurno.filter((e) => e.sala !== 'externo').flatMap((e) => e.escala
-    .filter((id) => !postoDoServidor(e, id))
-    .map((id) => ({ t: estado.equipe.find((x) => x.id === id), evento: e.id, sala: nomeLocal(e) }))
-    .filter((o) => o.t));
-  const eventos = doTurno.map((ev) => realizarEvento(estado, ev, sorteio, { suporte, usos, outrasCabines }));
+  // Primeiro registra quem saiu de um espaço para ajudar outro, depois conclui (para a perda aparecer lá).
+  const ordem = [...doTurno].sort((a, b) => (cedeAlguem(estado, a, doTurno) ? 1 : 0) - (cedeAlguem(estado, b, doTurno) ? 1 : 0));
+  const porId = new Map(ordem.map((ev) => [ev.id, concluirEvento(estado, ev, sorteio, { usos, eventos: doTurno })]));
+  const eventos = doTurno.map((ev) => porId.get(ev.id));
+  estado.agenda = estado.agenda.filter((e) => !doTurno.includes(e));
+  estado.turnoAberto = false;
   // O plantão de suporte cansa pouco, a não ser quando precisa correr para algum evento.
   for (const t of suporte) {
     t.energia = limitar(t.energia - 6 - (usos.get(t.id) ?? 0) * 10, 0, 100);
@@ -673,6 +781,16 @@ export function realizarTurno(estado, sorteio) {
   estado.turno++;
   const fimDoDia = estado.turno >= TURNOS.length ? fecharDia(estado, sorteio) : null;
   return { turno, eventos, fimDoDia };
+}
+// Algum servidor desse evento foi mandado para outro espaço? (esse evento é concluído por último)
+function cedeAlguem(estado, ev, doTurno) {
+  return doTurno.some((o) => o !== ev && (o.andamento?.imprevistos ?? []).some((x) => x.origem === 'outro' && ev.escala.includes(x.escolha)));
+}
+
+// As duas etapas de uma vez, sem decisões do gestor.
+export function realizarTurno(estado, sorteio) {
+  if (!abrirTurno(estado, sorteio)) return null;
+  return fecharTurno(estado, sorteio);
 }
 
 function fecharDia(estado, sorteio) {

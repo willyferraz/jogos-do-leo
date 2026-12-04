@@ -219,32 +219,56 @@ test('eventos chegam com recursos conhecidos (no máximo um de mídias e um de m
   assert.ok(com > total / 3, `${com} de ${total}`);
 });
 
-test('o suporte do turno ocupa o turno do servidor e resolve imprevistos', async () => {
+// Monta um dia com os eventos dados no turno da manhã, já em operação, com tudo garantindo imprevistos.
+async function diaDeTeste(semente, eventos, montar) {
   const { alternarSuporte } = await import('../src/logica/jogo.js');
-  const s = criarSorteio(21);
+  const s = criarSorteio(semente);
   const e = novoJogo(s);
-  const [a, b] = e.equipe;
-  assert.ok(alternarSuporte(e, 1, a.id).ok);
-  assert.equal(alternarSuporte(e, 0, a.id).ok, false); // já tem turno
-  e.agenda = [{ id: 'z', tipo: 'comissao', sala: '1', dia: e.dia, turno: 1, escala: [], titulo: 'z', solicitante: 'Comissão', recursos: [] }];
-  assert.equal(alternarEscala(e, 'z', a.id).ok, false);
-  assert.ok(alternarEscala(e, 'z', b.id).ok);
-  // Muitos sorteios: com um "faz-tudo" no suporte, ele acaba atendendo algum imprevisto.
-  for (const k of Object.keys(a.atributos)) a.atributos[k] = 10;
-  for (const k of Object.keys(b.atributos)) b.atributos[k] = 1;
-  let atendeu = 0;
-  for (let i = 0; i < 200; i++) {
-    const r = realizarEvento(e, { ...e.agenda[0], id: 'z' + i }, criarSorteio(i), { suporte: [a], usos: new Map() });
-    atendeu += r.imprevistos.filter((x) => x.suporte && x.quem === a.id).length;
+  e.equipe.push(...e.candidatos.splice(0, 3));
+  const base = { dia: e.dia, turno: 0, recursos: [], solicitante: 'Comissão' };
+  e.agenda = eventos.map((x) => ({ ...base, escala: [], titulo: x.id, ...x }));
+  for (const t of e.equipe) t.atributos.foco = 1;
+  e.equipamentos.audio = 1; e.equipamentos.video = 1; e.equipamentos.transmissao = 1;
+  montar(e, { alternarSuporte });
+  iniciarDia(e);
+  return { e, s };
+}
+
+test('o suporte do turno ocupa o turno do servidor, e é o gestor quem decide mandá-lo', async () => {
+  const { alternarSuporte, abrirTurno, fecharTurno, opcoesImprevisto, designarImprevisto } = await import('../src/logica/jogo.js');
+  const e0 = novoJogo(criarSorteio(21));
+  const [a0, b0] = e0.equipe;
+  assert.ok(alternarSuporte(e0, 1, a0.id).ok);
+  assert.equal(alternarSuporte(e0, 0, a0.id).ok, false); // já tem turno
+  e0.agenda = [{ id: 'z', tipo: 'comissao', sala: '1', dia: e0.dia, turno: 1, escala: [], titulo: 'z', solicitante: 'Comissão', recursos: [], postos: { av: null } }];
+  assert.equal(alternarEscala(e0, 'z', a0.id).ok, false);
+  assert.ok(alternarEscala(e0, 'z', b0.id).ok);
+
+  let semDecisao = 0, comDecisao = 0, descobertos = 0, total = 0;
+  for (let i = 0; i < 80; i++) {
+    for (const decide of [false, true]) {
+      const { e, s } = await diaDeTeste(i, [{ id: 'z', tipo: 'comissao', sala: '1', postos: { av: null } }], (e, f) => {
+        const [a, b] = e.equipe;
+        f.alternarSuporte(e, 0, a.id);
+        alternarEscala(e, 'z', b.id);
+      });
+      const pend = abrirTurno(e, s);
+      if (decide) for (const p of pend) {
+        const sup = opcoesImprevisto(e, p.evento, p.idx).find((o) => o.origem === 'suporte');
+        if (sup) assert.ok(designarImprevisto(e, p.evento, p.idx, sup.quem).ok);
+      }
+      const r = fecharTurno(e, s);
+      const ims = r.eventos[0].imprevistos;
+      total += ims.length;
+      if (decide) comDecisao += ims.filter((x) => x.suporte).length;
+      else { semDecisao += ims.filter((x) => x.suporte).length; descobertos += ims.filter((x) => x.descoberto.length === 2).length; }
+    }
   }
-  assert.ok(atendeu > 10, `suporte atendeu ${atendeu}`);
-  // Sem suporte, quem resolve é da equipe e deixa a operação descoberta.
-  let descobertos = 0;
-  for (let i = 0; i < 200; i++) {
-    const r = realizarEvento(e, { ...e.agenda[0], id: 'w' + i }, criarSorteio(i), { suporte: [], usos: new Map() });
-    descobertos += r.imprevistos.filter((x) => x.descoberto.length).length;
-  }
-  assert.ok(descobertos > 10, `descobertos: ${descobertos}`);
+  assert.ok(total > 10, `imprevistos: ${total}`);
+  assert.equal(semDecisao, 0, 'sem o gestor mandar, o suporte não sai da sala');
+  assert.ok(comDecisao > 5, `suporte mandado: ${comDecisao}`);
+  // Sem suporte, o operador do posto unificado resolve e deixa áudio e vídeo sem ninguém.
+  assert.ok(descobertos > 5, `descobertos: ${descobertos}`);
 });
 
 test('cabines: plenário e auditório têm posto de áudio e de vídeo; multiuso tem um posto unificado', async () => {
@@ -289,39 +313,40 @@ test('cabines: plenário e auditório têm posto de áudio e de vídeo; multiuso
   assert.equal(musica('comissao'), 0);
 });
 
-test('cabines comportam 3 (plenário e auditório) ou 2 (multiuso); reforço vem do suporte ou de outra cabine', async () => {
-  const { maxEquipe, alternarSuporte } = await import('../src/logica/jogo.js');
+test('cabines comportam 3 (plenário e auditório) ou 2 (multiuso); dá para puxar gente de outro espaço', async () => {
+  const { maxEquipe, abrirTurno, fecharTurno, opcoesImprevisto, designarImprevisto } = await import('../src/logica/jogo.js');
   assert.equal(maxEquipe('plenario'), 3);
   assert.equal(maxEquipe('solene'), 3);
   assert.equal(maxEquipe('audiencia'), 3);
   assert.equal(maxEquipe('comissao'), 2);
   assert.ok(maxEquipe('externo_g') >= 4); // externo não tem cabine
-  const s = criarSorteio(8);
-  const e = novoJogo(s);
-  e.equipe.push(...e.candidatos.splice(0, 3));
-  const [a, b, c, d, f] = e.equipe;
-  const base = { dia: e.dia, turno: 0, recursos: [], solicitante: 'Comissão' };
-  e.agenda = [
-    { ...base, id: 'x', tipo: 'comissao', sala: '1', escala: [], titulo: 'x', postos: { av: null } },
-    { ...base, id: 'y', tipo: 'comissao', sala: '2', escala: [], titulo: 'y', postos: { av: null } },
-  ];
-  assert.ok(alternarEscala(e, 'x', a.id).ok);
-  assert.ok(alternarEscala(e, 'x', b.id).ok);
-  assert.equal(alternarEscala(e, 'x', c.id).ok, false); // cabine cheia
-  assert.ok(alternarEscala(e, 'y', c.id).ok);
-  assert.ok(alternarEscala(e, 'y', d.id).ok); // d fica de apoio na sala 2
-  assert.ok(alternarSuporte(e, 0, f.id).ok);
-  // Quem resolve na sala 1: com o apoio (b) fraco, vem o suporte; sem suporte livre, vem o apoio da sala 2.
-  for (const t of [a, b, c]) for (const k of Object.keys(t.atributos)) t.atributos[k] = 1;
-  for (const k of Object.keys(d.atributos)) d.atributos[k] = 10;
-  for (const k of Object.keys(f.atributos)) f.atributos[k] = 10;
-  let doSuporte = 0, deOutra = 0;
-  for (let i = 0; i < 200; i++) {
-    const ctx = { suporte: [f], usos: new Map(), outrasCabines: [{ t: d, evento: 'y', sala: 'Sala Multiuso 2' }] };
-    const r = realizarEvento(e, { ...e.agenda[0], id: 'x' + i }, criarSorteio(i), ctx);
-    doSuporte += r.imprevistos.filter((x) => x.suporte).length;
-    deOutra += r.imprevistos.filter((x) => x.deOutraCabine).length;
+  let puxou = 0, cedeu = 0;
+  for (let i = 0; i < 80; i++) {
+    const { e, s } = await diaDeTeste(i, [
+      { id: 'x', tipo: 'comissao', sala: '1', postos: { av: null } },
+      { id: 'y', tipo: 'comissao', sala: '2', postos: { av: null } },
+    ], (e) => {
+      const [a, b, c, d] = e.equipe;
+      assert.ok(alternarEscala(e, 'x', a.id).ok);
+      assert.ok(alternarEscala(e, 'x', b.id).ok);
+      assert.equal(alternarEscala(e, 'x', c.id).ok, false); // cabine cheia
+      assert.ok(alternarEscala(e, 'y', c.id).ok);
+      assert.ok(alternarEscala(e, 'y', d.id).ok);
+    });
+    const [, , c] = e.equipe;
+    for (const p of abrirTurno(e, s).filter((p) => p.evento === 'x')) {
+      const ops = opcoesImprevisto(e, p.evento, p.idx);
+      const daSala2 = ops.find((o) => o.origem === 'outro' && o.quem === c.id); // c é o operador da sala 2
+      if (daSala2 && designarImprevisto(e, p.evento, p.idx, c.id).ok) puxou++;
+      // A mesma pessoa de outro espaço não atende dois imprevistos ao mesmo tempo.
+      break;
+    }
+    const r = fecharTurno(e, s);
+    const y = r.eventos.find((x) => x.id === 'y');
+    const x = r.eventos.find((x) => x.id === 'x');
+    if (x.imprevistos.some((i) => i.deOutraCabine)) assert.ok(y.incidentes.some((i) => i.area === 'outro'), 'a sala 2 ficou sem o operador');
+    cedeu += y.incidentes.filter((i) => i.area === 'outro').length;
   }
-  assert.ok(doSuporte > 10, `suporte: ${doSuporte}`);
-  assert.ok(deOutra > 0, `outra cabine: ${deOutra}`);
+  assert.ok(puxou > 3, `puxou: ${puxou}`);
+  assert.equal(cedeu, puxou);
 });

@@ -7,11 +7,12 @@ import '@fontsource/nunito/800.css';
 import './estilo.css';
 import { AREAS, ATRIBUTOS, LISTA_ATRIBUTOS, TIPOS_EVENTO, EQUIPAMENTOS, NOME_EQUIPAMENTO, DIAS_SEMANA, MESES, TURNOS, RECURSOS, IMPREVISTOS, DIFICULDADES, POSTOS } from './logica/dados.js';
 import {
-  criarSorteio, novoJogo, alternarEscala, previsao, conceito, iniciarDia, realizarTurno,
+  criarSorteio, novoJogo, alternarEscala, previsao, conceito, iniciarDia, 
   contratar, dispensar, treinar, melhorarEquipamento, precoMelhoria, bonusMensal, custoRequisicao,
   cargoAtual, dataDoDia, diaDaSemana, fimDeSemana, tecnicoLivre, eventoDoServidor, emCurso, melhorArea,
   CUSTO_CURSO, DIAS_CURSO, exigencia, nomeLocal, alternarSuporte, suporteDoServidor,
   definirPosto, postosDoEvento, postoDoServidor, maxEquipe,
+  abrirTurno, fecharTurno, opcoesImprevisto, designarImprevisto, eventosDoTurno,
 } from './logica/jogo.js';
 import { criarCena } from './mapa/iso.js';
 import { SALA_BASE, SALA_TREINO, SALA_DOCA } from './mapa/planta.js';
@@ -403,7 +404,7 @@ function janelaFicha(id) {
 
 function imprevistoHtml(i) {
   const im = IMPREVISTOS[i.id];
-  const quem = i.nome ? `${esc(i.nome)}${i.suporte ? ' (suporte, veio do setor)' : i.deOutraCabine ? ` (veio de outra cabine, ${esc(i.deOutraCabine)}, e demorou mais)` : ''}` : 'ninguém';
+  const quem = i.nome ? `${esc(i.nome)}${i.suporte ? ' (suporte, veio do setor)' : i.deOutraCabine ? ` (veio ${/^Sala/.test(i.deOutraCabine) ? 'da' : 'do'} ${esc(i.deOutraCabine)} e demorou mais)` : ''}` : 'ninguém';
   const fim = { ok: `✅ ${quem} resolveu`, parcial: `⚠️ ${quem} resolveu pela metade`, falhou: i.nome ? `❌ ${quem} não deu conta` : '❌ ninguém pôde ajudar' }[i.res];
   const larga = i.descoberto?.length ? ` <span class="r-parcial">${i.posto ? `Largou o ${POSTOS[i.posto].nome.toLowerCase()}. ` : ''}Enquanto isso, ${i.descoberto.map((a) => (a === 'audio' ? 'o áudio' : 'o vídeo')).join(' e ')} ${i.descoberto.length > 1 ? 'ficaram' : 'ficou'} sem operação.</span>` : '';
   return `${im.icone} <b>${im.nome}</b>: ${esc(i.texto)} <b class="r-${i.res}">${fim}</b>${larga}`;
@@ -478,33 +479,110 @@ function pararRelogio() {
 }
 
 // Cada turno dura alguns segundos na tela (menos quando não tem evento), com a barrinha andando.
+// No meio do turno surgem os imprevistos: o relógio para e o gestor decide quem resolve cada um.
 function agendarTurno() {
   pararRelogio();
+  if (estado.turnoAberto) return meioTurno(); // recarregou a página no meio das decisões
   const temEvento = doDia().some((e) => e.turno === estado.turno);
   const duracao = temEvento ? DURACAO_TURNO : 1500;
-  relogio = { inicio: performance.now(), duracao, timer: setTimeout(passarTurno, duracao) };
+  relogio = { inicio: performance.now(), duracao, timer: setTimeout(meioTurno, duracao / 2), meio: true };
+  animarRelogio();
+}
+function animarRelogio() {
   const anima = () => {
     const barra = document.getElementById('progresso-turno');
-    if (!relogio) return;
+    if (!relogio || relogio.seguir) return;
     if (barra) barra.style.width = `${Math.min(100, ((performance.now() - relogio.inicio) / relogio.duracao) * 100)}%`;
-    requestAnimationFrame(anima);
+    if (!relogio.pausado) requestAnimationFrame(anima);
   };
   anima();
 }
 
+function meioTurno() {
+  const duracao = relogio?.duracao ?? DURACAO_TURNO;
+  pararRelogio();
+  const pend = abrirTurno(estado, sorteio) ?? [];
+  salvar();
+  for (const p of pend) {
+    const ev = eventosDoTurno(estado).find((e) => e.id === p.evento);
+    const im = IMPREVISTOS[ev.andamento.imprevistos[p.idx].id];
+    cena?.balao(ev.sala === 'externo' ? SALA_DOCA : ev.sala, `${im.icone} ${im.nome}`, 'ruim');
+  }
+  if (pend.length) {
+    relogio = { inicio: performance.now() - duracao / 2, duracao, pausado: true };
+    animarRelogio();
+    setTimeout(janelaImprevistos, 700); // dá tempo de ver o balão no mapa
+  } else retomarTurno(duracao);
+}
+
+function retomarTurno(duracao = DURACAO_TURNO) {
+  pararRelogio();
+  relogio = { inicio: performance.now() - duracao / 2, duracao, timer: setTimeout(passarTurno, duracao / 2) };
+  animarRelogio();
+}
+
+const ORIGEM = {
+  suporte: { icone: '🛟', texto: (o) => 'suporte, vem da sala do setor (rápido)' },
+  apoio: { icone: '🙋', texto: (o) => 'apoio do próprio evento' },
+  outro: { icone: '🏃', texto: (o) => `vem ${/^Sala/.test(o.sala) ? 'da' : 'do'} ${esc(o.sala)} e demora mais${o.descobre?.length ? `; lá ${descobreTexto(o.descobre)}` : ''}` },
+  operador: { icone: '🎚️', texto: (o) => `larga o ${POSTOS[o.posto].nome.toLowerCase()}: ${descobreTexto(o.descobre)}` },
+};
+const descobreTexto = (areas) => (areas.length ? `${areas.map((a) => (a === 'audio' ? 'o áudio' : 'o vídeo')).join(' e ')} ${areas.length > 1 ? 'ficam' : 'fica'} sem operação` : 'ninguém fica sem operação');
+const PREVISTO = { ok: '✅ dá conta', parcial: '⚠️ no sufoco', falhou: '❌ não dá conta' };
+
+function janelaImprevistos() {
+  if (!estado.turnoAberto) return;
+  const blocos = eventosDoTurno(estado).flatMap((ev) => (ev.andamento?.imprevistos ?? []).map((x, idx) => {
+    const im = IMPREVISTOS[x.id];
+    const ops = opcoesImprevisto(estado, ev.id, idx);
+    const linha = (o) => `<div class="escolha ${x.escolha === o.quem ? 'marcado' : ''}" data-acao="mandar" data-id="${o.quem}" data-ev="${ev.id}" data-idx="${idx}">
+        <div class="avatar" style="background:${corDoNome(estado.equipe.find((t) => t.id === o.quem)?.nome ?? '')}">${ORIGEM[o.origem].icone}</div>
+        <div class="info"><b>${esc(o.nome)}</b> <span class="sub">${ORIGEM[o.origem].texto(o)}</span>
+          <div class="demandas"><span class="r-${o.previsto}">${PREVISTO[o.previsto]}</span></div></div>
+        <div>${x.escolha === o.quem ? '✅' : '⬜'}</div></div>`;
+    return `<div class="imprevisto-bloco">
+      <h3>${im.icone} ${im.nome} <i class="dif">${'●'.repeat(im.dif)}</i></h3>
+      <div class="sub">${TIPOS_EVENTO[ev.tipo].icone} ${esc(ev.titulo)} · ${esc(nomeLocal(ev))}</div>
+      <div class="sub" style="margin:4px 0">${esc(x.texto)}</div>
+      ${ops.map(linha).join('') || '<div class="sub r-falhou">Ninguém disponível para resolver.</div>'}
+      <div class="escolha ${!x.escolha ? 'marcado' : ''}" data-acao="mandar" data-id="" data-ev="${ev.id}" data-idx="${idx}">
+        <div class="avatar" style="background:#555">🤷</div>
+        <div class="info"><b>Deixar a equipe do evento se virar</b> <div class="sub">o apoio resolve se der; senão, o melhor operador larga o posto</div></div>
+        <div>${!x.escolha ? '✅' : '⬜'}</div></div>
+    </div>`;
+  }));
+  abrirJanela(`<div class="bloqueia"></div>
+    <h2>⚠️ Imprevisto${blocos.length > 1 ? 's' : ''} no turno da ${TURNOS[estado.turno].nome.toLowerCase()}!</h2>
+    <div class="sub">Decida quem resolve. O suporte vem rápido da sala do setor; puxar alguém de outro espaço demora mais
+      e, se for operador, deixa a operação de lá descoberta. Suporte e gente de outro espaço só atendem um imprevisto cada.</div>
+    ${blocos.join('')}
+    <div class="rodape"><button class="btn sim" data-acao="seguir-turno">Seguir o turno ▶</button></div>`);
+}
+
+function seguirTurno() {
+  fecharJanela();
+  // Quem foi mandado corre até o espaço do imprevisto.
+  for (const ev of eventosDoTurno(estado)) {
+    for (const x of ev.andamento?.imprevistos ?? []) {
+      if (x.escolha && ev.sala !== 'externo' && x.origem !== 'apoio') cena?.enviarPara(x.escolha, ev.sala);
+    }
+  }
+  salvar();
+  retomarTurno(relogio?.duracao ?? DURACAO_TURNO);
+}
+
 function passarTurno() {
   pararRelogio();
-  const r = realizarTurno(estado, sorteio);
+  const r = fecharTurno(estado, sorteio);
   if (!r) return;
-  // O suporte corre até o evento onde deu problema, e os balões mostram o imprevisto e a satisfação.
+  // Quem largou o posto ou veio de longe aparece correndo; os balões mostram a satisfação.
   let correu = false;
   for (const ev of r.eventos) {
     const sala = ev.sala === 'externo' ? SALA_DOCA : ev.sala;
     for (const i of ev.imprevistos ?? []) {
-      cena?.balao(sala, `${IMPREVISTOS[i.id].icone} ${IMPREVISTOS[i.id].nome}`, 'ruim');
-      if (i.quem && ev.sala !== 'externo' && (i.suporte || i.deOutraCabine || i.descoberto?.length)) { cena?.enviarPara(i.quem, sala); correu = true; }
+      if (i.quem && ev.sala !== 'externo' && !i.decidido && i.descoberto?.length) { cena?.enviarPara(i.quem, sala); correu = true; }
     }
-    setTimeout(() => cena?.balao(sala, `${ev.conceito.icone} ${ev.conceito.nome} ${ev.qualidade}%`, ev.conceito.classe), 900);
+    cena?.balao(sala, `${ev.conceito.icone} ${ev.conceito.nome} ${ev.qualidade}%`, ev.conceito.classe);
   }
   salvar(); // a tela só muda para o próximo turno depois da pausa
   const seguir = () => {
@@ -512,7 +590,7 @@ function passarTurno() {
     if (r.fimDoDia) janelaRelatorio(r.fimDoDia);
     else agendarTurno();
   };
-  relogio = { inicio: performance.now(), duracao: 1, timer: setTimeout(seguir, correu ? 3500 : 1800), seguir };
+  relogio = { inicio: performance.now(), duracao: 1, timer: setTimeout(seguir, correu ? 3000 : 1800), seguir };
 }
 
 // ---------- Ações ----------
@@ -548,7 +626,14 @@ document.addEventListener('click', (ev) => {
     case 'contratar': if (resultado(contratar(estado, id))) atualizarTudo(); break;
     case 'comprar': if (resultado(melhorarEquipamento(estado, id))) atualizarTudo(); break;
     case 'comecar-dia': comecarDia(); break;
-    case 'adiantar': if (relogio?.seguir) { clearTimeout(relogio.timer); relogio.seguir(); } else if (relogio) passarTurno(); break;
+    case 'adiantar':
+      if (relogio?.seguir) { clearTimeout(relogio.timer); relogio.seguir(); }
+      else if (relogio?.pausado) janelaImprevistos();
+      else if (relogio?.meio) { clearTimeout(relogio.timer); meioTurno(); }
+      else if (relogio) passarTurno();
+      break;
+    case 'mandar': resultado(designarImprevisto(estado, el.dataset.ev, Number(el.dataset.idx), id || null)); janelaImprevistos(); break;
+    case 'seguir-turno': seguirTurno(); break;
     case 'fechar': fecharJanela(); atualizarTudo(); break;
     case 'menu': pararRelogio(); janelaTitulo(); break;
     case 'novo': comecar(true); break;
@@ -559,7 +644,7 @@ document.addEventListener('click', (ev) => {
   }
 });
 $('#janela').addEventListener('click', (ev) => {
-  if (ev.target.id === 'janela' && estado && !$('#janela .titulo')) { fecharJanela(); atualizarTudo(); }
+  if (ev.target.id === 'janela' && estado && !$('#janela .titulo, #janela .bloqueia')) { fecharJanela(); atualizarTudo(); }
 });
 
 // ---------- Começo ----------
