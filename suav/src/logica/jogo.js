@@ -61,7 +61,7 @@ export function criarTecnico(estado, sorteio, nivel = 1) {
     atributos,
     xp: Object.fromEntries(LISTA_ATRIBUTOS.map((a) => [a, 0])),
     energia: 100,
-    moral: 70,
+    felicidade: 70, // 😊 Felicidade (0 a 100). O que aumenta ou reduz ainda vai ser decidido.
     custo: Math.round((tecnico * 2.2 + jeito * 1.2) / 5) * 5, // em ⭐ Reconhecimento, para trazer ao setor
     treinandoAte: null, // dia em que volta do curso
     eventos: 0,
@@ -337,7 +337,7 @@ export function bonusEquipamento(estado, area) {
 // O apoio ajuda um pouco, e o operador do outro posto ajuda bem pouco.
 const PESOS_APOIO = [0.6, 0.35, 0.2, 0.1];
 export function coberturaArea(estado, ev, area, atrasados = new Set()) {
-  const valor = (t) => t.atributos[area] * (0.5 + t.energia / 200) * (0.85 + t.moral / 670) * (atrasados.has(t.id) ? 0.5 : 1);
+  const valor = (t) => t.atributos[area] * (0.5 + t.energia / 200) * (atrasados.has(t.id) ? 0.5 : 1);
   const postos = postosDoEvento(ev);
   const equipe = escalados(estado, ev);
   const porId = (id) => equipe.find((t) => t.id === id);
@@ -628,7 +628,6 @@ export function concluirEvento(estado, ev, sorteio, ctx = {}) {
     // 🗂️ Organização também poupa energia.
     const gasto = Math.round(t.cansaco * (1.15 - tec.atributos.organizacao * 0.04));
     tec.energia = limitar(tec.energia - gasto, 0, 100);
-    tec.moral = limitar(tec.moral + (c.classe === 'otimo' ? 6 : c.classe === 'bom' ? 2 : c.classe === 'ruim' ? -8 : -2), 0, 100);
     tec.eventos++;
     // Experiência: as áreas do evento, mais um pouquinho de Foco e de Reparo quando teve conserto.
     const ganhos = { ...t.demanda, foco: 3 };
@@ -684,8 +683,7 @@ export function dispensar(estado, tecnicoId) {
   const [t] = estado.equipe.splice(i, 1);
   for (const ev of estado.agenda) tirarDaEscala(ev, tecnicoId);
   estado.suporte = (estado.suporte ?? [[], [], []]).map((l) => l.filter((x) => x !== tecnicoId));
-  for (const o of estado.equipe) o.moral = limitar(o.moral - 5, 0, 100);
-  noticia(estado, `${t.nome} foi dispensado. O clima na sala técnica pesou um pouco.`);
+  noticia(estado, `${t.nome} foi dispensado e voltou para a lotação de origem.`);
   return { ok: true };
 }
 
@@ -810,8 +808,6 @@ function fecharDia(estado, sorteio) {
   // A noite de sono (e o fim de semana) recupera energia; cursos terminam.
   for (const t of estado.equipe) {
     t.energia = limitar(t.energia + (fimDeSemana(hoje) && !turnos[t.id] ? 45 : 25), 0, 100);
-    if (t.energia < 25) t.moral = limitar(t.moral - 3, 0, 100);
-    else if (!turnos[t.id] && t.moral < 60) t.moral = limitar(t.moral + 2, 0, 100);
     if (t.treinandoAte && estado.dia >= t.treinandoAte) {
       t.atributos[t.cursoArea] = Math.min(10, t.atributos[t.cursoArea] + 2);
       relatorio.avisos.push(`${t.nome} voltou do curso: ${ATRIBUTOS[t.cursoArea].nome} agora é ${t.atributos[t.cursoArea]}.`);

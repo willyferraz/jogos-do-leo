@@ -350,3 +350,13 @@ test('cabines comportam 3 (plenário e auditório) ou 2 (multiuso); dá para pux
   assert.ok(puxou > 3, `puxou: ${puxou}`);
   assert.equal(cedeu, puxou);
 });
+
+test('cada servidor tem felicidade (0 a 100), que por enquanto não muda', () => {
+  const s = criarSorteio(4);
+  const e = novoJogo(s);
+  assert.ok(e.equipe.every((t) => t.felicidade >= 0 && t.felicidade <= 100));
+  assert.ok(e.candidatos.every((t) => typeof t.felicidade === 'number'));
+  const antes = e.equipe.map((t) => t.felicidade);
+  for (let d = 0; d < 10; d++) { escalarTudo(e); jogarDia(e, s); }
+  assert.deepEqual(e.equipe.slice(0, 3).map((t) => t.felicidade), antes);
+});

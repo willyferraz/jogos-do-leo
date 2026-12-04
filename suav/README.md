@@ -82,6 +82,8 @@ Para rodar os testes: `npm test`.
 - **⭐ Reconhecimento**: cada evento rende Reconhecimento conforme o tamanho e a qualidade
   (Impecável vale tudo, Bom 60%, Deu pro gasto 25%, Desastre nada). No fim do mês a Mesa Diretora
   ainda dá um bônus conforme a reputação. Não tem salário nem verba: é tudo Reconhecimento.
+- **😊 Felicidade**: cada servidor tem um nível de felicidade de 0 a 100 (começa em 70), que aparece na
+  ficha e na escala. Por enquanto nada muda a felicidade e ela não afeta o jogo; as regras vêm depois.
 - **Equipe**: traga servidores novos para o setor (novos nomes todo mês; cada um a mais custa 35% mais,
   até 10), mande para cursos (⭐ 30, 3 dias na sala de Treinamento, +2 no atributo) ou dispense.
 - **Compras** (investimentos): Som, Câmeras e Transmissão têm 4 níveis cada (⭐ 90, 200 e 380); Som ajuda o Áudio, Câmeras e

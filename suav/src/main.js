@@ -45,8 +45,15 @@ function salvar() {
   try { localStorage.setItem(CHAVE, JSON.stringify(estado)); } catch { /* sem espaço: segue o jogo */ }
 }
 function carregar() {
-  try { return JSON.parse(localStorage.getItem(CHAVE)); } catch { return null; }
+  try {
+    const e = JSON.parse(localStorage.getItem(CHAVE));
+    for (const t of e?.equipe ?? []) { t.felicidade ??= 70; delete t.moral; } // jogos salvos antes da felicidade
+    return e;
+  } catch { return null; }
 }
+
+// 😊 Felicidade do servidor (0 a 100).
+const rostoFelicidade = (f) => (f >= 80 ? '😄' : f >= 60 ? '🙂' : f >= 40 ? '😐' : f >= 20 ? '😟' : '😢');
 
 function avisar(texto) {
   const a = $('#aviso');
@@ -189,7 +196,7 @@ function cartaoTecnico(t, { botoes = '' } = {}) {
       <div><h3>${esc(t.nome)}</h3><div class="sub">Forte em ${ATRIBUTOS[melhorArea(t)].nome}</div></div>
     </div>
     <div class="habs">${LISTA_ATRIBUTOS.map((a) => `<span title="${ATRIBUTOS[a].nome}: ${ATRIBUTOS[a].efeito}" class="${t.atributos[a] >= 8 ? 'alto' : t.atributos[a] <= 3 ? 'baixo' : ''}">${ATRIBUTOS[a].icone} <small>${ATRIBUTOS[a].nome.slice(0, 5)}</small> ${t.atributos[a]}</span>`).join('')}</div>
-    ${t.energia != null && t.eventos != null ? `<div class="estado-tec"><span>⚡ Energia ${t.energia}%</span><span>🙂 Ânimo ${t.moral}%</span><span>🎬 ${t.eventos} eventos</span></div>` : ''}
+    ${t.energia != null && t.eventos != null ? `<div class="estado-tec"><span>⚡ Energia ${t.energia}%</span><span title="Felicidade">${rostoFelicidade(t.felicidade)} Felicidade ${t.felicidade}%</span><span>🎬 ${t.eventos} eventos</span></div>` : ''}
     ${botoes}`;
 }
 
@@ -300,7 +307,7 @@ function janelaEscala(id) {
       <div class="avatar" style="background:${corDoNome(tec.nome)}">${iniciais(tec.nome)}</div>
       <div class="info"><b>${esc(tec.nome)}</b> ${motivo ? `<span class="etiqueta">${motivo}</span>` : ''}
         <div class="demandas">${[...Object.keys(t.demanda), 'foco', 'reparo', 'relacionamento', 'pontualidade'].map((a) => `<span title="${ATRIBUTOS[a].nome}">${ATRIBUTOS[a].icone} ${tec.atributos[a]}</span>`).join('')}
-        <span>⚡ ${tec.energia}%</span><span>🙂 ${tec.moral}%</span></div></div>
+        <span>⚡ ${tec.energia}%</span><span title="Felicidade">${rostoFelicidade(tec.felicidade)} ${tec.felicidade}%</span></div></div>
       <div>${marcado ? '✅' : '⬜'}</div></div>
       ${marcado ? `<div class="postos-escolha">${[...Object.keys(postosDoEvento(e)), null].map((p) => {
         const ativo = postoDoServidor(e, tec.id) === p;
