@@ -75,7 +75,7 @@ export function melhorArea(tecnico) {
 // ---------- Estado inicial ----------
 export function novoJogo(sorteio, nomeGestor = 'Você') {
   const estado = {
-    versao: 7,
+    versao: 8,
     gestor: nomeGestor,
     dia: 1,
     reconhecimento: 60, // ⭐ a moeda do jogo: vem do trabalho bem feito
@@ -92,7 +92,9 @@ export function novoJogo(sorteio, nomeGestor = 'Você') {
     hojeResultados: [], // o que já aconteceu nos turnos de hoje
     suporte: [[], [], []], // servidores de plantão de suporte em cada turno de hoje
     historico: [], // eventos que já aconteceram
-    noticias: [],
+    sem: [], // 📨 SEM, o Sistema Eletrônico de Mensagens: { id, dia, de, assunto, texto, tipo, lida }
+    reprimida: 0, // eventos que a Casa queria fazer mas o setor não tinha gente
+    avisos: {}, // dia do último aviso de cada tipo (para não repetir todo dia)
     fim: null,
     contador: 0,
   };
@@ -102,7 +104,14 @@ export function novoJogo(sorteio, nomeGestor = 'Você') {
   estado.equipe[1].atributos.video = Math.max(estado.equipe[1].atributos.video, 5);
   estado.candidatos = sortearCandidatos(estado, sorteio);
   gerarAgenda(estado, sorteio, estado.dia);
-  noticia(estado, `Bem-vindo ao SUAV! A Mesa Diretora espera um ano sem microfonia. Boa sorte.`);
+  mensagem(estado, {
+    de: 'Diretoria-Geral', tipo: 'historia', assunto: 'Bem-vindo(a) à chefia do SUAV',
+    texto: `Prezado(a) ${nomeGestor},\n\nA partir de hoje você assume a chefia do SUAV, o Suporte Audiovisual da Casa. `
+      + 'Herdou uma equipe de três servidores, uma mesa analógica com fader chiando, projetores de lâmpada gasta e um PC 486 que ninguém tem coragem de desligar.\n\n'
+      + 'A Casa está crescendo: a cada mês teremos mais sessões, audiências, seminários e eventos externos. Seu trabalho é escalar as pessoas certas em cada evento '
+      + 'e decidir onde investir o Reconhecimento que o setor conquistar: em gente nova ou em equipamento.\n\n'
+      + 'Fique de olho no SEM. Toda noite chega o resumo do dia, e a Administração vai cobrar quando o setor ficar para trás.\n\nBoa sorte. A Mesa Diretora espera um ano sem microfonia.',
+  });
   return estado;
 }
 
@@ -112,9 +121,17 @@ export function sortearCandidatos(estado, sorteio) {
   return estado.candidatos;
 }
 
+// 📨 SEM: toda mensagem que o gestor recebe (relatórios, cobranças, avisos do sistema).
+export function mensagem(estado, { de, assunto, texto, tipo = 'sistema', dia = estado.dia }) {
+  estado.sem ??= [];
+  estado.sem.unshift({ id: novoId(estado, 'm'), dia, de, assunto, texto, tipo, lida: false });
+  estado.sem.length = Math.min(estado.sem.length, 80);
+}
+export const naoLidas = (estado) => (estado.sem ?? []).filter((m) => !m.lida).length;
+export function marcarLidas(estado) { for (const m of estado.sem ?? []) m.lida = true; }
+// Aviso curto do sistema (chegou servidor, curso, projeto...).
 function noticia(estado, texto) {
-  estado.noticias.unshift({ dia: estado.dia, texto });
-  estado.noticias.length = Math.min(estado.noticias.length, 40);
+  mensagem(estado, { de: 'SEM · Sistema', assunto: texto.length > 60 ? `${texto.slice(0, 57)}...` : texto, texto, tipo: 'sistema' });
 }
 
 // ---------- Calendário ----------
@@ -143,11 +160,21 @@ function sortearPeso(sorteio, itens, pesos) {
 
 // Lança a agenda de um dia (acontece no fim do dia anterior). Dia útil: de 1 a 3 eventos, mais com
 // reputação alta. Fim de semana: às vezes nenhum, às vezes um ou dois (externos, solenes, audiências).
+// A Casa pede cada vez mais eventos (cresce com as semanas e com a reputação), mas a agenda só lança
+// o que a equipe consegue cobrir: o resto vira demanda reprimida, e a Administração cobra crescimento.
+export const semanaDoJogo = (dia) => Math.floor((dia - 1) / 7);
+export function demandaDoDia(estado, sorteio, dia) {
+  if (fimDeSemana(dia)) return sorteio.chance(0.45 + semanaDoJogo(dia) * 0.005) ? sorteio.inteiro(1, 2) : 0;
+  return sorteio.inteiro(1, 3) + Math.floor(semanaDoJogo(dia) / 3) + Math.floor(estado.reputacao / 40);
+}
+// Quantos servidores podem trabalhar nesse dia (quem está em curso não conta).
+export const capacidadeDoDia = (estado, dia) => estado.equipe.filter((t) => !emCurso(estado, t, dia)).length;
+
 export function gerarAgenda(estado, sorteio, dia) {
   const fds = fimDeSemana(dia);
-  const qtd = fds
-    ? (sorteio.chance(0.45) ? sorteio.inteiro(1, 2) : 0)
-    : sorteio.inteiro(1, 3) + Math.floor(estado.reputacao / 40);
+  const qtd = demandaDoDia(estado, sorteio, dia);
+  const capacidade = capacidadeDoDia(estado, dia);
+  let ocupados = estado.agenda.filter((e) => e.dia === dia).reduce((s, e) => s + TIPOS_EVENTO[e.tipo].equipe[0], 0);
   const tipos = tiposDisponiveis(estado.reputacao, fds);
   for (let i = 0; i < qtd && tipos.length; i++) {
     const tipo = sortearPeso(sorteio, tipos, tipos.map((id) => TIPOS_EVENTO[id].peso));
@@ -155,6 +182,8 @@ export function gerarAgenda(estado, sorteio, dia) {
     // Alguns eventos ocupam dois turnos seguidos: viram duas partes, cada uma com a sua equipe
     // (cada servidor só trabalha um turno por dia).
     const dois = sorteio.chance(t.doisTurnos ?? 0);
+    // Cada parte de um evento de dois turnos precisa da sua equipe.
+    if (ocupados + t.equipe[0] * (dois ? 2 : 1) > capacidade) { estado.reprimida = (estado.reprimida ?? 0) + 1; continue; }
     // Tenta o turno preferido do evento; se o espaço estiver ocupado, tenta os outros.
     const primeiro = sortearPeso(sorteio, [0, 1, 2], t.turnos);
     const ordem = [primeiro, ...[0, 1, 2].filter((x) => x !== primeiro && t.turnos[x] > 0)];
@@ -178,6 +207,7 @@ export function gerarAgenda(estado, sorteio, dia) {
         ev.titulo = tituloEvento(ev);
         estado.agenda.push(ev);
       });
+      ocupados += t.equipe[0] * partes.length;
       break;
     }
   }
@@ -440,7 +470,8 @@ export function coberturaArea(estado, ev, area, atrasados = new Set()) {
 }
 
 // Quanto mais famoso o setor, mais a Casa exige (até 90% a mais).
-export const exigencia = (estado) => 1 + estado.reputacao / 110;
+// e com o tempo (as semanas passam e a Casa fica mais exigente).
+export const exigencia = (estado) => 1 + estado.reputacao / 110 + semanaDoJogo(estado.dia) * 0.01;
 
 // Chance de cada servidor chegar atrasado (Pontualidade 10 = nunca; 1 = 32%).
 export const chanceAtraso = (t) => Math.max(0, (9 - t.atributos.pontualidade) * 0.04);
@@ -922,7 +953,52 @@ function fecharDia(estado, sorteio) {
   relatorio.amanha = estado.agenda.filter((e) => e.dia === estado.dia).length;
 
   for (const a of relatorio.avisos) noticia(estado, a);
+  mensagensDoDia(estado, relatorio);
   return relatorio;
+}
+
+// 📨 Mensagens da noite: o mini relatório do dia, a cobrança da Administração quando falta gente e o
+// alerta de tecnologia quando o setor só cresce em pessoas.
+export const niveisEvoluidos = (estado) => Object.values(estado.equipamentos).reduce((s, linhas) => s + Object.values(linhas).reduce((x, n) => x + n - 1, 0), 0);
+function mensagensDoDia(estado, rel) {
+  const primeiro = (id) => estado.equipe.find((t) => t.id === id)?.nome.split(' ')[0];
+  const evs = rel.eventos ?? [];
+  if (evs.length) {
+    const linhas = evs.map((r) => `${r.conceito.icone} ${r.titulo}: organizador ${r.conceito.nome.toLowerCase()} (${r.qualidade}%).`);
+    // Destaque: quem resolveu imprevisto, ou quem estava no melhor evento.
+    const resolveu = evs.flatMap((r) => r.imprevistos ?? []).find((i) => i.res === 'ok' && i.quem);
+    const melhor = [...evs].sort((a, b) => b.qualidade - a.qualidade)[0];
+    const pior = [...evs].sort((a, b) => a.qualidade - b.qualidade)[0];
+    if (resolveu && primeiro(resolveu.quem)) linhas.push(`Destaque: ${primeiro(resolveu.quem)} resolveu "${IMPREVISTOS[resolveu.id].nome.toLowerCase()}" sem drama.`);
+    else if (melhor.escala.length && primeiro(melhor.escala[0])) linhas.push(`Destaque: ${primeiro(melhor.escala[0])} brilhou em ${melhor.titulo}.`);
+    if (pior.qualidade < 50) {
+      const motivo = pior.incidentes?.[0]?.texto ?? pior.imprevistos?.find((i) => i.res !== 'ok')?.texto;
+      linhas.push(`Ponto de atenção: ${pior.titulo}.${motivo ? ` ${motivo}` : ''}`);
+    }
+    mensagem(estado, { de: 'SEM · Relatório do dia', tipo: 'relatorio', dia: rel.dia, assunto: `Resumo do dia: ${evs.length} evento${evs.length > 1 ? 's' : ''}`, texto: linhas.join('\n') });
+  }
+  estado.avisos ??= {};
+  const desde = (tipo) => estado.dia - (estado.avisos[tipo] ?? -99);
+  // A Casa pediu mais eventos do que o setor dava conta.
+  if ((estado.reprimida ?? 0) >= 4 && desde('equipe') >= 7) {
+    mensagem(estado, {
+      de: 'Administração', tipo: 'administracao', assunto: 'O seu setor está pequeno demais',
+      texto: `Nesta semana, ${estado.reprimida} pedidos de evento ficaram sem atendimento porque o SUAV não tinha gente. `
+        + 'A Casa tem mais eventos para fazer e o setor precisa crescer. Dê seu jeito de conseguir novos servidores (aba Equipe).',
+    });
+    estado.avisos.equipe = estado.dia;
+    estado.reprimida = 0;
+  }
+  // Muita gente e equipamento parado no tempo.
+  if (estado.equipe.length >= 5 && estado.equipe.length - 3 > niveisEvoluidos(estado) + 1 && !estado.projeto && desde('tecnologia') >= 10) {
+    mensagem(estado, {
+      de: 'Administração', tipo: 'tecnologia', assunto: 'E a modernização dos equipamentos?',
+      texto: 'O setor ganhou gente, mas os equipamentos continuam os mesmos do século passado. Gente boa com projetor de lâmpada gasta '
+        + 'continua tendo problema técnico. Invista em projetos de evolução (aba Projetos).',
+    });
+    estado.avisos.tecnologia = estado.dia;
+  }
+  if (semanaDoJogo(estado.dia) !== semanaDoJogo(rel.dia)) estado.reprimida = Math.floor((estado.reprimida ?? 0) / 2); // a semana vira, a pressão diminui
 }
 
 // Atalho (testes e simulações): começa o dia e roda os 3 turnos.

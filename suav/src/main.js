@@ -13,12 +13,12 @@ import {
   CUSTO_CURSO, DIAS_CURSO, exigencia, nomeLocal, alternarSuporte, suporteDoServidor,
   definirPosto, postosDoEvento, postoDoServidor, maxEquipe,
   abrirTurno, fecharTurno, opcoesImprevisto, designarImprevisto, eventosDoTurno,
-  iniciarProjeto, alternarProjeto, projetoDoServidor, precoProjeto, nivelNoEspaco, rendimentoProjeto,
+  naoLidas, marcarLidas, iniciarProjeto, alternarProjeto, projetoDoServidor, precoProjeto, nivelNoEspaco, rendimentoProjeto,
 } from './logica/jogo.js';
 import { criarCena } from './mapa/iso.js';
 import { SALA_BASE, SALA_TREINO, SALA_DOCA } from './mapa/planta.js';
 
-const CHAVE = 'suav-jogo-v9';
+const CHAVE = 'suav-jogo-v10';
 const DURACAO_TURNO = 7000; // milissegundos de cada turno na tela (dá tempo da equipe andar)
 let estado = null;
 let sorteio = criarSorteio();
@@ -93,12 +93,13 @@ const ABAS = [
   ['agenda', '📅 Agenda'],
   ['equipe', '👥 Equipe'],
   ['compras', '🛠️ Projetos'],
-  ['noticias', '📰 Notícias'],
+  ['noticias', '📨 SEM'],
 ];
 
 function pendencias() {
-  if (estado.fase !== 'planejamento') return {};
-  return { agenda: doDia().filter((e) => e.escala.length < TIPOS_EVENTO[e.tipo].equipe[0]).length };
+  const sem = aba === 'noticias' ? 0 : naoLidas(estado);
+  if (estado.fase !== 'planejamento') return { noticias: sem };
+  return { noticias: sem, agenda: doDia().filter((e) => e.escala.length < TIPOS_EVENTO[e.tipo].equipe[0]).length };
 }
 
 function desenharAbas() {
@@ -268,14 +269,27 @@ function conteudoCompras() {
     + grupo('audio', `🎙️ Áudio · ${esc(ESPACOS_EVOLUCAO[esp].nome)}`) + grupo('video', `${esp === 's' ? '💻 Posto de projeto' : '🎥 Vídeo'} · ${esc(ESPACOS_EVOLUCAO[esp].nome)}`);
 }
 
+// 📨 SEM: o Sistema Eletrônico de Mensagens. Abrir a aba marca tudo como lido (as novas ficam destacadas).
+const ICONE_SEM = { historia: '🏛️', relatorio: '📋', administracao: '📢', tecnologia: '🛠️', sistema: '💬' };
+const textoSem = (t) => esc(t).replace(/\n/g, '<br>');
 function conteudoNoticias() {
-  let h = '';
-  if (estado.historico.length) {
-    h += '<h3 style="margin-bottom:6px">Últimos eventos</h3>';
-    h += estado.historico.slice(0, 8).map((r) => `<div class="noticia"><small>Dia ${r.dia}</small>${TIPOS_EVENTO[r.tipo].icone} ${esc(r.titulo)}: <b class="t-${r.conceito.classe}">${r.conceito.nome} (${r.qualidade}%)</b></div>`).join('');
-    h += '<h3 style="margin:14px 0 6px">Corredores da Casa</h3>';
-  }
-  return h + estado.noticias.map((n) => `<div class="noticia"><small>Dia ${n.dia}</small>${esc(n.texto)}</div>`).join('');
+  const lista = estado.sem ?? [];
+  const html = lista.map((m) => `<div class="mensagem ${m.lida ? '' : 'nova'} m-${m.tipo}">
+      <div class="linha"><b>${ICONE_SEM[m.tipo] ?? '💬'} ${esc(m.assunto)}</b><small>${m.lida ? '' : '<span class="etiqueta hoje">nova</span> '}${nomeDia(m.dia)}</small></div>
+      <div class="sub">De: ${esc(m.de)}</div>
+      ${m.texto !== m.assunto ? `<div class="corpo">${textoSem(m.texto)}</div>` : ''}
+    </div>`).join('');
+  marcarLidas(estado);
+  return `<p class="dica">📨 <b>SEM</b>, o Sistema Eletrônico de Mensagens da Casa. Toda noite chega o resumo do dia; a Administração escreve quando quer cobrar alguma coisa.</p>${html || '<p class="vazio">Nenhuma mensagem.</p>'}`;
+}
+
+function janelaMensagem(m) {
+  if (!m) return;
+  m.lida = true;
+  abrirJanela(`<h2>📨 Nova mensagem no SEM</h2>
+    <div class="mensagem m-${m.tipo}"><div class="linha"><b>${ICONE_SEM[m.tipo] ?? '💬'} ${esc(m.assunto)}</b></div>
+    <div class="sub">De: ${esc(m.de)} · ${nomeDia(m.dia)}</div><div class="corpo">${textoSem(m.texto)}</div></div>
+    <div class="rodape"><button class="btn sim" data-acao="fechar">Vamos ao trabalho ▶</button></div>`);
 }
 
 function desenharConteudo() {
@@ -498,6 +512,8 @@ function janelaRelatorio(rel) {
   const mes = rel.mes ? `<div class="resultado"><b>📅 Virada do mês</b><ul><li>A Mesa Diretora reconheceu o setor: +${estrelas(rel.mes.bonus)}</li><li>Tem servidores novos disponíveis na aba Equipe.</li></ul></div>` : '';
   const pjs = (rel.projeto ?? []).map((p) => `<li>${TURNOS[p.turno ?? 0]?.icone ?? ''} ${esc(EVOLUCOES[p.linha].niveis[p.nivel - 1])} (${esc(ESPACOS_EVOLUCAO[p.espaco].nome)}): ${p.concluido ? '<b class="r-ok">concluído! 🎉</b>' : `${p.pct}% pronto`}</li>`).join('');
   const projetoHtml = pjs ? `<div class="resultado" style="border-color:var(--azul)"><b>📐 Posto de projeto</b><ul>${pjs}</ul></div>` : '';
+  const novas = (estado.sem ?? []).filter((m) => !m.lida && m.dia === rel.dia + 1 && ['administracao', 'tecnologia'].includes(m.tipo));
+  const semHtml = novas.length ? `<div class="resultado" style="border-color:var(--laranja)"><b>📨 Chegou no SEM</b><ul>${novas.map((m) => `<li>${ICONE_SEM[m.tipo]} <b>${esc(m.de)}</b>: ${esc(m.assunto)}</li>`).join('')}</ul></div>` : '';
   const avisos = rel.avisos.length ? `<div class="resultado"><b>📌 Avisos</b><ul>${rel.avisos.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>` : '';
   const fim = rel.fim ? `<div class="resultado" style="border-color:var(--destaque)"><b>${rel.fim.tipo === 'vitoria' ? '🏆' : '📉'} ${esc(rel.fim.texto)}</b></div>` : '';
   abrirJanela(`
@@ -505,7 +521,7 @@ function janelaRelatorio(rel) {
     <div class="sub">${nomeDia(rel.dia)}</div>
     ${evs || '<p class="dica" style="margin-top:10px">Nenhum evento hoje. A equipe organizou os cabos (de novo).</p>'}
     ${!rel.fim ? `<div class="resultado" style="border-color:var(--destaque)"><b>📅 A agenda de amanhã foi lançada</b><ul><li>${nomeDia(rel.dia + 1)}: ${rel.amanha ? `${rel.amanha} ${rel.amanha > 1 ? 'eventos' : 'evento'} nos espaços. Hora de planejar quem vai em cada turno.` : 'nenhum evento. Folga merecida!'}</li></ul></div>` : ''}
-    ${projetoHtml}${mes}${avisos}${fim}
+    ${semHtml}${projetoHtml}${mes}${avisos}${fim}
     <div class="rodape">${rel.fim ? '<button class="btn azul" data-acao="novo">Jogar de novo</button>' : ''}
       <button class="btn sim" data-acao="fechar">${rel.fim ? 'Ver o setor' : 'Planejar o dia seguinte ▶'}</button></div>`);
 }
@@ -684,6 +700,7 @@ function comecar(novo) {
   aba = 'agenda';
   fecharJanela();
   atualizarTudo();
+  if (novo) janelaMensagem(estado.sem?.find((m) => m.tipo === 'historia')); // a historinha de abertura
   if (estado.fase === 'operacao' && !estado.fim) agendarTurno(); // retoma o turno de onde parou
 }
 

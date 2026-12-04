@@ -21,6 +21,14 @@ Para rodar os testes: `npm test`.
 
 ## Como se joga
 
+- **O dilema**: escalar os melhores servidores em cada evento e decidir se o Reconhecimento vai para **gente**
+  (novos servidores) ou para **infraestrutura** (projetos de evolução). A dificuldade cresce: a cada 3 semanas a
+  Casa pede mais eventos por dia (e fica mais exigente), mas a agenda só lança o que a equipe consegue cobrir.
+  O que não cabe vira demanda reprimida.
+- **📨 SEM** (Sistema Eletrônico de Mensagens): começa com a historinha de abertura da Diretoria-Geral. Toda noite
+  chega o resumo do dia (como foi cada evento, um destaque da equipe e o ponto de atenção). A Administração cobra
+  quando muitos pedidos ficam sem atendimento ("o seu setor está pequeno demais") e quando o setor só cresce em
+  pessoas e não moderniza os equipamentos. A aba mostra quantas mensagens estão sem ler.
 - **Servidores**: cada um tem 8 atributos, de 1 a 10:
 
   | Atributo | O que faz no jogo |

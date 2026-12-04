@@ -71,8 +71,13 @@ test('cada servidor trabalha só um turno por dia', () => {
 
 test('eventos de dois turnos viram duas partes seguidas no mesmo espaço', () => {
   const partes = [];
+  // Com equipe de 6 (um evento de dois turnos precisa de uma equipe para cada parte).
   for (let semente = 1; semente <= 40; semente++) {
-    const e = jogarSozinho(semente, 25);
+    const s = criarSorteio(semente);
+    const e = novoJogo(s);
+    e.equipe.push(...e.candidatos.splice(0, 3));
+    e.reputacao = 30;
+    for (let d = 0; d < 25 && !e.fim; d++) { escalarTudo(e); jogarDia(e, s); }
     partes.push(...e.historico.filter((h) => h.parte));
   }
   assert.ok(partes.length > 0, 'nenhum evento de dois turnos apareceu');
@@ -455,4 +460,34 @@ test('computador: em todas as cabines, e o da sala do setor acelera os projetos'
   e.equipamentos.s.computador = 3;
   assert.ok(rendimentoProjeto(t, e) > antes * 1.5);
   assert.equal(nivelNoEspaco(e, 'p', 'computador'), 1);
+});
+
+test('dificuldade crescente: a Casa pede mais eventos com o tempo, limitada pela equipe; o SEM cobra', async () => {
+  const { gerarAgenda, demandaDoDia, naoLidas } = await import('../src/logica/jogo.js');
+  const s = criarSorteio(11);
+  const e = novoJogo(s, 'Willy');
+  assert.equal(e.sem[0].tipo, 'historia');
+  assert.ok(e.sem[0].texto.includes('Willy'));
+  assert.equal(naoLidas(e), 1);
+  // A demanda cresce com as semanas (dias úteis).
+  const media = (dia) => { let t = 0; for (let i = 0; i < 300; i++) t += demandaDoDia(e, s, dia); return t / 300; };
+  assert.ok(media(1 + 7 * 20) > media(1) + 3);
+  // Mas a agenda nunca passa do que a equipe cobre: soma dos mínimos <= servidores disponíveis.
+  for (let d = 2; d < 200; d++) {
+    e.agenda = [];
+    gerarAgenda(e, s, d);
+    const precisa = e.agenda.reduce((x, ev) => x + TIPOS_EVENTO[ev.tipo].equipe[0], 0);
+    assert.ok(precisa <= e.equipe.length, `dia ${d}: ${precisa} > ${e.equipe.length}`);
+  }
+  // Jogando semanas com 3 servidores, a Administração cobra crescimento.
+  const j = novoJogo(criarSorteio(12));
+  for (let d = 0; d < 70 && !j.fim; d++) { escalarTudo(j); jogarDia(j, criarSorteio(100 + d)); j.reputacao = Math.max(j.reputacao, 20); }
+  assert.ok(j.sem.some((m) => m.tipo === 'administracao'), 'cobrança de crescer o setor');
+  assert.ok(j.sem.some((m) => m.tipo === 'relatorio'), 'resumo do dia');
+  // Muita gente e nenhuma evolução: alerta de tecnologia.
+  const k = novoJogo(criarSorteio(13));
+  for (let i = 0; i < 3; i++) k.equipe.push(...k.candidatos.splice(0, 1), ...[]);
+  k.equipe.push(JSON.parse(JSON.stringify({ ...k.equipe[0], id: 'x1', nome: 'Extra Um' })));
+  for (let d = 0; d < 12; d++) { escalarTudo(k); jogarDia(k, criarSorteio(200 + d)); }
+  assert.ok(k.sem.some((m) => m.tipo === 'tecnologia'), 'alerta de tecnologia');
 });

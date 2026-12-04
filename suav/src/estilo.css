@@ -155,3 +155,10 @@ i.dif { font-style: normal; font-size: 8px; color: var(--fraco); }
 .degrau { color: var(--fraco); }
 .degrau.feito { color: var(--texto); }
 .degrau.proximo { color: var(--destaque); font-weight: 700; }
+.mensagem { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--linha); background: var(--painel2); margin-top: 8px; }
+.mensagem.nova { border-color: var(--destaque); }
+.mensagem .linha { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.mensagem .corpo { margin-top: 6px; font-size: 13px; line-height: 1.45; }
+.mensagem.m-administracao { border-left: 4px solid var(--laranja); }
+.mensagem.m-tecnologia { border-left: 4px solid var(--azul); }
+.mensagem.m-historia { border-left: 4px solid var(--destaque); }
