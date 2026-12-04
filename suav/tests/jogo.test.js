@@ -421,3 +421,24 @@ test('evoluções: por espaço, uma de cada vez, com recurso e projeto elaborado
   while (e.projeto && diasSolo < 30) { alternarProjeto(e, 0, a.id); jogarDia(e, s); diasSolo++; e.agenda = []; }
   assert.ok(diasSolo > dias, `solo ${diasSolo} x dupla ${dias}`);
 });
+
+test('equipamento evoluído reduz problemas técnicos e operacionais', async () => {
+  const { prepararEvento } = await import('../src/logica/jogo.js');
+  const { EVOLUCOES } = await import('../src/logica/dados.js');
+  const contar = (max) => {
+    const e = novoJogo(criarSorteio(1));
+    if (max) for (const l of Object.keys(EVOLUCOES)) e.equipamentos.a[l] = EVOLUCOES[l].niveis.length;
+    const [a, b] = e.equipe;
+    let tecnicos = 0, operacionais = 0;
+    for (let i = 0; i < 400; i++) {
+      const ev = { id: 'x' + i, tipo: 'seminario', sala: 'a', dia: e.dia, turno: 0, escala: [a.id, b.id], titulo: 'x', solicitante: 'Escola', recursos: ['midias'], postos: { audio: a.id, video: b.id } };
+      for (const im of prepararEvento(e, ev, criarSorteio(i)).imprevistos) {
+        if (im.id.startsWith('falha')) tecnicos++; else operacionais++;
+      }
+    }
+    return { tecnicos, operacionais };
+  };
+  const velho = contar(false), novo = contar(true);
+  assert.ok(novo.tecnicos < velho.tecnicos, `técnicos ${velho.tecnicos} -> ${novo.tecnicos}`);
+  assert.ok(novo.operacionais < velho.operacionais, `operacionais ${velho.operacionais} -> ${novo.operacionais}`);
+});

@@ -108,7 +108,7 @@ Para rodar os testes: `npm test`.
 
   Cada linha soma na sua área naquele espaço e ajuda nos recursos e imprevistos que usam aquele equipamento
   (headset usa os microfones sem fio; música usa a mesa e os microfones; mídias usam a exibição e o sinal; gravação e
-  participação remota usam o sinal). Enquanto alguma linha da área estiver no nível 1, as falhas técnicas são mais frequentes.
+  participação remota usam o sinal). Quanto mais evoluído o equipamento do espaço, menos problemas: as falhas técnicas ficam mais raras e mais simples, e os problemas operacionais (mídia e música de última hora) aparecem menos, porque o equipamento novo dá conta sem virar imprevisto.
 - **Reputação**: sobe com eventos bons e abre eventos maiores (e o cargo do gestor). Esfria um
   pouco todo mês, e quanto mais famoso o setor, mais a Casa exige.
 - **Fim**: o ano vai de 1º de fevereiro até o recesso, em 18 de dezembro. Perde quem zerar a reputação.

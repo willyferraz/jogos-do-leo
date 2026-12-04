@@ -411,7 +411,11 @@ function bonusDesafio(estado, linhas, espaco) {
   return linhas?.length ? (linhas.reduce((s, l) => s + bonusLinha(estado, l, espaco), 0) / linhas.length) * 1.5 : 0;
 }
 // Equipamento no nível de entrada quebra mais: basta uma linha da área no nível 1.
-const basico = (estado, area, espaco) => LINHAS_POR_AREA[area].some((l) => nivelNoEspaco(estado, espaco, l) === 1);
+// Quão evoluído está o equipamento da área no espaço: 0 (tudo no nível 1) a 1 (tudo no último nível).
+export function evolucaoDaArea(estado, area, espaco) {
+  const linhas = LINHAS_POR_AREA[area];
+  return linhas.reduce((s, l) => s + (nivelNoEspaco(estado, espaco, l) - 1) / (EVOLUCOES[l].niveis.length - 1), 0) / linhas.length;
+}
 
 // atrasados: ids de quem chegou atrasado (rende metade).
 // Quem está no posto da área (o de áudio, o de vídeo ou o unificado) é quem conta de verdade.
@@ -546,14 +550,19 @@ export function prepararEvento(estado, ev, sorteio) {
   const fatorFoco = equipe.length ? 1.25 - media(equipe, 'foco') * 0.07 : 1.3;
   const tem = (g) => (ev.recursos ?? []).some((id) => RECURSOS[id].grupo === g);
   const sorteados = [];
-  if (sorteio.chance(0.1 + (tem('midias') ? 0.1 : 0))) sorteados.push('midia_ultima');
+  // Equipamento evoluído reduz os problemas: técnicos (falhas) e operacionais (a mídia ou a música de
+  // última hora entra sem drama com switch/processadora e mesa digital, e nem vira imprevisto).
+  const esp = espacoDoEvento(ev);
+  const evoVideo = evolucaoDaArea(estado, 'video', esp);
+  const evoAudio = evolucaoDaArea(estado, 'audio', esp);
+  if (sorteio.chance((0.1 + (tem('midias') ? 0.1 : 0)) * (1 - 0.6 * evoVideo))) sorteados.push('midia_ultima');
   // Música de última hora: bem mais comum no Plenário e no Auditório (e mais ainda em sessão solene).
   const chanceMusica = { plenario: 0.1, auditorio: 0.1, externo: 0.04, multiuso: 0.02 }[t.local] + (ev.tipo === 'solene' ? 0.06 : 0);
-  if (sorteio.chance(chanceMusica)) sorteados.push(sorteio.chance(0.35) ? 'musica_ultima_complexa' : 'musica_ultima_simples');
+  if (sorteio.chance(chanceMusica * (1 - 0.5 * evoAudio))) sorteados.push(sorteio.chance(0.35) ? 'musica_ultima_complexa' : 'musica_ultima_simples');
   for (const area of ['audio', 'video']) {
-    const nivel = basico(estado, area, espacoDoEvento(ev)) ? 1 : 2;
-    const chance = ((1 - (prev.porArea[area] ?? 1)) * 0.6 + (nivel === 1 ? 0.1 : 0.04)) * fatorFoco;
-    if (sorteio.chance(chance)) sorteados.push(`falha_${area}_${sorteio.chance(nivel === 1 ? 0.45 : 0.25) ? 'complexa' : 'simples'}`);
+    const evo = area === 'audio' ? evoAudio : evoVideo;
+    const chance = ((1 - (prev.porArea[area] ?? 1)) * 0.6 + 0.1 - 0.08 * evo) * fatorFoco;
+    if (sorteio.chance(chance)) sorteados.push(`falha_${area}_${sorteio.chance(0.45 - 0.3 * evo) ? 'complexa' : 'simples'}`);
   }
   const imprevistos = sorteados.map((id) => {
     const im = IMPREVISTOS[id];
