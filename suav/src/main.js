@@ -257,7 +257,7 @@ function conteudoCompras() {
     const ls = linhasDoEspaco(esp).filter((l) => EVOLUCOES[l].area === area);
     return ls.length ? `<h3 class="turno">${titulo}</h3>` + ls.map(linha).join('') : '';
   };
-  const abas = Object.entries(ESPACOS_EVOLUCAO).map(([k, v]) => `<button class="chip ${k === esp ? 'ativo' : ''}" data-acao="espaco-projeto" data-id="${k}">${esc(v.nome)}</button>`).join('');
+  const abas = ['p', 'a', '1', '2', '3', '4', '5', 'externo', 's'].map((k) => [k, ESPACOS_EVOLUCAO[k]]).map(([k, v]) => `<button class="chip ${k === esp ? 'ativo' : ''}" data-acao="espaco-projeto" data-id="${k}">${esc(v.nome)}</button>`).join('');
   return `<p class="dica">Cada espaço tem o seu equipamento, e todos começam no nível 1. Uma evolução precisa de duas coisas:
     o <b>recurso</b> (⭐ Reconhecimento trocado por dinheiro) e o <b>projeto</b>, elaborado por até ${MAX_PROJETO} servidores no
     posto de projeto da sala do SUAV (em vez de operar). Quanto mais ${ATRIBUTOS.projetos.icone} Projetos, mais rápido.
