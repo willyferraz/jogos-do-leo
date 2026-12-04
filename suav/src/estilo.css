@@ -38,6 +38,11 @@ main { flex: 1; display: flex; min-height: 0; }
 .barra-rep { width: 130px; height: 8px; border-radius: 4px; background: #0a1522; overflow: hidden; margin-top: 3px; }
 .barra-rep div { height: 100%; background: linear-gradient(90deg, var(--laranja), var(--verde)); }
 .espaco { flex: 1; }
+.barra-turno { width: 150px; height: 5px; border-radius: 3px; background: #0a1522; overflow: hidden; margin-top: 3px; }
+.barra-turno div { height: 100%; width: 0; background: var(--destaque); }
+h3.turno { font-size: 15px; color: var(--fraco); margin: 12px 0 6px; }
+h3.turno.agora { color: var(--destaque); }
+.cartao.feito { opacity: 0.75; }
 .btn-dia {
   background: var(--destaque); color: #1b1b1b; font-weight: 800; padding: 10px 18px; font-size: 16px;
   box-shadow: 0 3px 0 #b08700;

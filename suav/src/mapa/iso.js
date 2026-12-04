@@ -430,18 +430,19 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
       const [sx, sy] = naTela(proj(c.x, c.y, 30));
       ctx.font = '700 13px Nunito, sans-serif';
       const nome = SALAS[letra].nome;
-      const extra = rotulos[letra];
-      const w = Math.max(ctx.measureText(nome).width, extra ? ctx.measureText(extra).width : 0) + 16;
-      ctx.fillStyle = extra ? 'rgba(255, 196, 0, 0.92)' : 'rgba(15, 20, 28, 0.7)';
+      const extra = rotulos[letra]?.split('\n') ?? [];
+      ctx.font = '600 11px Nunito, sans-serif';
+      const larg = Math.max(...extra.map((l) => ctx.measureText(l).width), 0);
+      ctx.font = '700 13px Nunito, sans-serif';
+      const w = Math.max(ctx.measureText(nome).width, larg) + 16;
+      ctx.fillStyle = extra.length ? 'rgba(255, 196, 0, 0.92)' : 'rgba(15, 20, 28, 0.7)';
       ctx.beginPath();
-      ctx.roundRect(sx - w / 2, sy - 13, w, extra ? 34 : 20, 8);
+      ctx.roundRect(sx - w / 2, sy - 13, w, 20 + extra.length * 14, 8);
       ctx.fill();
-      ctx.fillStyle = extra ? '#1b1b1b' : '#fff';
+      ctx.fillStyle = extra.length ? '#1b1b1b' : '#fff';
       ctx.fillText(nome, sx, sy + 1);
-      if (extra) {
-        ctx.font = '600 11px Nunito, sans-serif';
-        ctx.fillText(extra, sx, sy + 15);
-      }
+      ctx.font = '600 11px Nunito, sans-serif';
+      extra.forEach((l, i) => ctx.fillText(l, sx, sy + 15 + i * 14));
     }
 
     // 4) Balões de resultado

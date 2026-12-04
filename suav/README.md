@@ -1,8 +1,8 @@
 # SUAV - Suporte Audiovisual 🎙️
 
 Um jogo de gestão (no estilo "tycoon") em que você é o gestor da equipe de audiovisual de uma
-Assembleia Legislativa. Todo dia chegam pedidos de comissões, gabinetes e da Mesa Diretora;
-você aceita os eventos, escala a equipe e cuida do cansaço e do ânimo do pessoal. O trabalho bem
+Assembleia Legislativa. No fim de cada dia, a agenda do dia seguinte é lançada nos espaços;
+você planeja quem trabalha em cada evento e cuida do cansaço e do ânimo do pessoal. O trabalho bem
 feito rende **⭐ Reconhecimento**, a moeda do jogo, que você troca por novos servidores, cursos
 e investimento em equipamento. O prédio aparece em visão isométrica, com a equipe
 andando de verdade pelos corredores até o evento.
@@ -34,14 +34,18 @@ Para rodar os testes: `npm test`.
   | 🗂️ Organização | Gasta menos energia e não esquece equipamento nos eventos externos |
   | ⏰ Pontualidade | Quem atrasa rende metade naquele evento (não tem curso para isso) |
 
-- **Pedidos**: cada pedido mostra o evento, o local, o dia, quanto ele exige de 🎙️ Áudio, 🎥 Vídeo
-  e 📐 Projetos e quantos servidores precisa.
-  Responda até o fim do dia seguinte: recusar custa 1 de reputação; ignorar custa 2.
-- **Agenda**: escale a equipe de cada evento. A janela mostra a qualidade esperada, área por área,
-  e avisa dos riscos (chance de atraso, ninguém bom de reparo...). Um servidor só faz um evento por dia. Cansaço e ânimo baixos pioram o trabalho.
-- **Encerrar o dia**: os eventos de hoje acontecem. Pode dar microfonia, live caindo, câmera
-  filmando o teto... Quanto mais preparada a equipe, menos imprevistos.
-  Eventos bons dão reputação e experiência (os servidores melhoram sozinhos com o tempo).
+- **O dia**: tem 3 turnos de operação, 🌅 manhã, ☀️ tarde e 🌙 noite, e o jogo segue o calendário
+  de verdade (de segunda a domingo; no fim de semana os eventos são mais raros e só de alguns tipos).
+  1. **Planejamento**: a agenda de hoje já está lançada nos espaços (aparece no mapa e na aba Agenda).
+     Escale a equipe de cada evento. A janela mostra a qualidade esperada, área por área, e os riscos
+     (chance de atraso, ninguém bom de reparo...). **Cada servidor trabalha só um turno por dia.**
+  2. **Começar o dia**: os turnos rodam um depois do outro. Quem trabalha naquele turno vai até o
+     espaço (ou sai de van pela doca), o evento acontece e o resultado aparece em cima da sala.
+     Dá para adiantar o turno. Pode dar microfonia, live caindo, câmera filmando o teto...
+     Eventos bons dão reputação, Reconhecimento e experiência (os servidores melhoram com o tempo).
+  3. **Fim do dia**: resumo do dia e a agenda de amanhã é lançada. Volta para o planejamento.
+- **Eventos de dois turnos**: alguns eventos (seminários, sessões, externos grandes) ocupam dois
+  turnos seguidos no mesmo espaço. Eles aparecem como 1ª e 2ª parte, cada uma com a sua equipe.
 - **⭐ Reconhecimento**: cada evento rende Reconhecimento conforme o tamanho e a qualidade
   (Impecável vale tudo, Bom 60%, Deu pro gasto 25%, Desastre nada). No fim do mês a Mesa Diretora
   ainda dá um bônus conforme a reputação. Não tem salário nem verba: é tudo Reconhecimento.
@@ -51,15 +55,15 @@ Para rodar os testes: `npm test`.
   Transmissão ajudam o Vídeo, e equipamento velho quebra mais.
 - **Reputação**: sobe com eventos bons e abre eventos maiores (e o cargo do gestor). Esfria um
   pouco todo mês, e quanto mais famoso o setor, mais a Casa exige.
-- **Fim**: o ano tem 10 meses de sessão legislativa (um mês = 20 dias úteis). Perde quem zerar a reputação.
+- **Fim**: o ano vai de 1º de fevereiro até o recesso, em 18 de dezembro. Perde quem zerar a reputação.
 
 ## O prédio
 
 | No mapa | O que é | Eventos |
 | --- | --- | --- |
-| Plenário | grande, um evento por dia | Sessão Ordinária, Sessão Solene |
-| Auditório | grande, um evento por dia | Seminário, Audiência Pública |
-| Multiuso 1 a 5 | pequenas e vizinhas (divisórias), até 5 eventos no mesmo dia | Reunião de Comissão, Coletiva de Imprensa |
+| Plenário | grande, um evento por turno | Sessão Ordinária, Sessão Solene |
+| Auditório | grande, um evento por turno | Seminário, Audiência Pública |
+| Multiuso 1 a 5 | pequenas e vizinhas (divisórias), até 5 eventos no mesmo turno | Reunião de Comissão, Coletiva de Imprensa |
 | Doca | a van do setor | Eventos externos pequeno, médio e grande: a equipe carrega a van e sai pelo portão |
 | Sala do SUAV | onde a equipe fica quando não tem evento | |
 | Treinamento | onde fica quem está em curso | |

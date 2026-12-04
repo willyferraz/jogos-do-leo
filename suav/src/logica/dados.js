@@ -33,44 +33,46 @@ export const LOCAIS = {
 };
 
 // demanda: quanto de cada área o evento precisa (habilidade da equipe + equipamento).
-// equipe: [mínimo, máximo] de técnicos. repMin: reputação para o pedido começar a aparecer.
-// premio: reputação ganha num evento excelente (e o Reconhecimento ganho é premio × 10). cansaco: energia que cada técnico gasta.
+// equipe: [mínimo, máximo] de servidores. repMin: reputação para o evento começar a aparecer na agenda.
+// premio: reputação ganha num evento excelente (metade do premio, arredondado para cima; e o Reconhecimento ganho é premio × 5). cansaco: energia que cada servidor gasta.
+// turnos: chance de cair de manhã, de tarde e de noite. fds: se pode acontecer no sábado e no domingo.
+// doisTurnos: chance de o evento ocupar dois turnos seguidos (cada turno com a sua equipe).
 export const TIPOS_EVENTO = {
   comissao: {
     nome: 'Reunião de Comissão', icone: '🗂️', local: 'multiuso',
-    demanda: { audio: 6, video: 5 }, equipe: [1, 2], repMin: 0, premio: 2, cansaco: 20, peso: 5,
+    demanda: { audio: 6, video: 5 }, equipe: [1, 2], repMin: 0, premio: 2, cansaco: 20, peso: 5, turnos: [6, 4, 0], fds: false,
   },
   coletiva: {
     nome: 'Coletiva de Imprensa', icone: '🗞️', local: 'multiuso',
-    demanda: { audio: 5, video: 6 }, equipe: [1, 2], repMin: 0, premio: 1, cansaco: 15, peso: 3,
+    demanda: { audio: 5, video: 6 }, equipe: [1, 2], repMin: 0, premio: 1, cansaco: 15, peso: 3, turnos: [6, 4, 0], fds: false,
   },
   externo_p: {
     nome: 'Evento externo pequeno', icone: '🚐', local: 'externo',
-    demanda: { audio: 5, video: 6 }, equipe: [1, 2], repMin: 5, premio: 2, cansaco: 30, peso: 2,
+    demanda: { audio: 5, video: 6 }, equipe: [1, 2], repMin: 5, premio: 2, cansaco: 30, peso: 2, turnos: [4, 4, 2], fds: true,
   },
   seminario: {
     nome: 'Seminário', icone: '🎓', local: 'auditorio',
-    demanda: { audio: 8, video: 7 }, equipe: [2, 3], repMin: 10, premio: 2, cansaco: 25, peso: 3,
+    demanda: { audio: 8, video: 7 }, equipe: [2, 3], repMin: 10, premio: 2, cansaco: 25, peso: 3, turnos: [5, 4, 1], fds: false, doisTurnos: 0.5,
   },
   audiencia: {
     nome: 'Audiência Pública', icone: '🗣️', local: 'auditorio',
-    demanda: { audio: 9, video: 9 }, equipe: [2, 3], repMin: 15, premio: 3, cansaco: 30, peso: 4,
+    demanda: { audio: 9, video: 9 }, equipe: [2, 3], repMin: 15, premio: 3, cansaco: 30, peso: 4, turnos: [4, 4, 2], fds: true, doisTurnos: 0.3,
   },
   externo_m: {
     nome: 'Evento externo médio', icone: '🚐', local: 'externo',
-    demanda: { audio: 8, video: 9, projetos: 5 }, equipe: [2, 3], repMin: 20, premio: 3, cansaco: 40, peso: 2,
+    demanda: { audio: 8, video: 9, projetos: 5 }, equipe: [2, 3], repMin: 20, premio: 3, cansaco: 40, peso: 2, turnos: [4, 3, 3], fds: true, doisTurnos: 0.3,
   },
   plenario: {
     nome: 'Sessão Ordinária', icone: '🏛️', local: 'plenario',
-    demanda: { audio: 12, video: 12, projetos: 4 }, equipe: [3, 4], repMin: 25, premio: 4, cansaco: 35, peso: 4,
+    demanda: { audio: 12, video: 12, projetos: 4 }, equipe: [3, 4], repMin: 25, premio: 4, cansaco: 35, peso: 4, turnos: [2, 8, 0], fds: false, doisTurnos: 0.4,
   },
   solene: {
     nome: 'Sessão Solene', icone: '🎖️', local: 'plenario',
-    demanda: { audio: 11, video: 12, projetos: 8 }, equipe: [3, 5], repMin: 40, premio: 5, cansaco: 40, peso: 2,
+    demanda: { audio: 11, video: 12, projetos: 8 }, equipe: [3, 5], repMin: 40, premio: 5, cansaco: 40, peso: 2, turnos: [1, 2, 7], fds: true,
   },
   externo_g: {
     nome: 'Evento externo grande', icone: '🚐', local: 'externo',
-    demanda: { audio: 12, video: 12, projetos: 10 }, equipe: [4, 5], repMin: 45, premio: 6, cansaco: 50, peso: 1,
+    demanda: { audio: 12, video: 12, projetos: 10 }, equipe: [4, 5], repMin: 45, premio: 6, cansaco: 50, peso: 1, turnos: [2, 3, 5], fds: true, doisTurnos: 0.6,
   },
 };
 
@@ -182,6 +184,15 @@ export const CARGOS = [
   [80, 'Lenda do Audiovisual'],
 ];
 
-export const DIAS_SEMANA = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta'];
-export const DIAS_POR_MES = 20; // só dias úteis
-export const MESES = ['Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']; // sem os meses de recesso
+export const DIAS_SEMANA = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+// O ano começa na segunda, 1º de fevereiro, e termina no recesso de fim de ano.
+export const INICIO = Date.UTC(2027, 1, 1);
+export const FIM = Date.UTC(2027, 11, 18);
+
+// O dia tem 3 turnos de operação.
+export const TURNOS = [
+  { nome: 'Manhã', icone: '🌅' },
+  { nome: 'Tarde', icone: '☀️' },
+  { nome: 'Noite', icone: '🌙' },
+];

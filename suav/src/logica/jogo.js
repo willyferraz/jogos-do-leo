@@ -3,7 +3,7 @@
 import {
   ATRIBUTOS, LISTA_ATRIBUTOS, TECNICOS, TIPOS_EVENTO, LOCAIS, LUGARES_EXTERNOS, SOLICITANTES, TEMAS,
   EQUIPAMENTOS, NOME_EQUIPAMENTO, PRECO_NIVEL, BONUS_NIVEL, PRIMEIROS_NOMES, SOBRENOMES, INCIDENTES, ATRASOS,
-  ESQUECIMENTOS, CONSERTOS, ELOGIOS, CARGOS, DIAS_POR_MES,
+  ESQUECIMENTOS, CONSERTOS, ELOGIOS, CARGOS, INICIO, FIM, TURNOS,
 } from './dados.js';
 
 // ---------- Sorteio (com semente, para os testes repetirem o mesmo jogo) ----------
@@ -32,6 +32,13 @@ function novoId(estado, prefixo) {
   return `${prefixo}${estado.contador}`;
 }
 
+// Primeiro nome que ainda não está na equipe nem entre os disponíveis (para não ter dois "Nando").
+function nomeLivre(estado, sorteio) {
+  const usados = new Set([...(estado.equipe ?? []), ...(estado.candidatos ?? [])].map((t) => t.nome.split(' ')[0]));
+  const livres = PRIMEIROS_NOMES.filter((n) => !usados.has(n));
+  return sorteio.escolher(livres.length ? livres : PRIMEIROS_NOMES);
+}
+
 // Cria um servidor com os 8 atributos (1 a 10). Ele tem um ponto forte técnico (Áudio, Vídeo,
 // Reparo ou Projetos); os atributos de jeito (Foco, Relacionamento, Organização, Pontualidade)
 // são sorteados. nivel: 1 (júnior) a 3 (sênior).
@@ -49,7 +56,7 @@ export function criarTecnico(estado, sorteio, nivel = 1) {
   const jeito = LISTA_ATRIBUTOS.filter((a) => !TECNICOS.includes(a)).reduce((x, a) => x + atributos[a], 0);
   return {
     id: novoId(estado, 't'),
-    nome: `${sorteio.escolher(PRIMEIROS_NOMES)} ${sorteio.escolher(SOBRENOMES)}`,
+    nome: `${nomeLivre(estado, sorteio)} ${sorteio.escolher(SOBRENOMES)}`,
     atributos,
     xp: Object.fromEntries(LISTA_ATRIBUTOS.map((a) => [a, 0])),
     energia: 100,
@@ -67,7 +74,7 @@ export function melhorArea(tecnico) {
 // ---------- Estado inicial ----------
 export function novoJogo(sorteio, nomeGestor = 'Você') {
   const estado = {
-    versao: 3,
+    versao: 4,
     gestor: nomeGestor,
     dia: 1,
     reconhecimento: 60, // ⭐ a moeda do jogo: vem do trabalho bem feito
@@ -75,25 +82,29 @@ export function novoJogo(sorteio, nomeGestor = 'Você') {
     equipe: [],
     candidatos: [],
     equipamentos: Object.fromEntries(Object.keys(EQUIPAMENTOS).map((a) => [a, 1])),
-    pedidos: [], // eventos que pediram e ainda não foram aceitos
-    agenda: [], // eventos aceitos
+    fase: 'planejamento', // planejamento (escalar a equipe) ou operacao (o dia rodando)
+    turno: 0, // 0 manhã, 1 tarde, 2 noite
+    agenda: [], // eventos lançados para o dia (cada um com espaço e turno)
+    hojeResultados: [], // o que já aconteceu nos turnos de hoje
     historico: [], // eventos que já aconteceram
     noticias: [],
     fim: null,
     contador: 0,
   };
-  // Equipe inicial: dois técnicos, um de som e um de câmeras/transmissão.
-  for (let i = 0; i < 2; i++) estado.equipe.push(criarTecnico(estado, sorteio, 1));
+  // Equipe inicial: três servidores, um forte em áudio e um em vídeo.
+  for (let i = 0; i < 3; i++) estado.equipe.push(criarTecnico(estado, sorteio, 1));
   estado.equipe[0].atributos.audio = Math.max(estado.equipe[0].atributos.audio, 5);
   estado.equipe[1].atributos.video = Math.max(estado.equipe[1].atributos.video, 5);
   estado.candidatos = sortearCandidatos(estado, sorteio);
-  for (let i = 0; i < 2; i++) gerarPedido(estado, sorteio);
+  gerarAgenda(estado, sorteio, estado.dia);
   noticia(estado, `Bem-vindo ao SUAV! A Mesa Diretora espera um ano sem microfonia. Boa sorte.`);
   return estado;
 }
 
 export function sortearCandidatos(estado, sorteio) {
-  return [1, 1, 2].map((n) => criarTecnico(estado, sorteio, estado.reputacao >= 40 && sorteio.chance(0.5) ? n + 1 : n));
+  estado.candidatos = [];
+  for (const n of [1, 1, 2]) estado.candidatos.push(criarTecnico(estado, sorteio, estado.reputacao >= 40 && sorteio.chance(0.5) ? n + 1 : n));
+  return estado.candidatos;
 }
 
 function noticia(estado, texto) {
@@ -102,60 +113,79 @@ function noticia(estado, texto) {
 }
 
 // ---------- Calendário ----------
-export const mesDoDia = (dia) => Math.floor((dia - 1) / DIAS_POR_MES); // 0, 1, 2...
-export const diaDaSemana = (dia) => (dia - 1) % 5; // 0 = segunda
+export const dataDoDia = (dia) => new Date(INICIO + (dia - 1) * 86400000);
+export const diaDaSemana = (dia) => (dataDoDia(dia).getUTCDay() + 6) % 7; // 0 = segunda, 6 = domingo
+export const mesDoDia = (dia) => dataDoDia(dia).getUTCMonth();
+export const fimDeSemana = (dia) => diaDaSemana(dia) >= 5;
 
 export function cargoAtual(reputacao) {
   return CARGOS.filter(([min]) => reputacao >= min).at(-1)[1];
 }
 
-// ---------- Pedidos ----------
-export function tiposDisponiveis(reputacao) {
-  return Object.entries(TIPOS_EVENTO).filter(([, t]) => reputacao >= t.repMin).map(([id]) => id);
+// ---------- Agenda ----------
+export function tiposDisponiveis(reputacao, fds = false) {
+  return Object.entries(TIPOS_EVENTO).filter(([, t]) => reputacao >= t.repMin && (!fds || t.fds)).map(([id]) => id);
 }
 
-export function gerarPedido(estado, sorteio) {
-  const tipos = tiposDisponiveis(estado.reputacao);
-  const pesos = tipos.map((id) => TIPOS_EVENTO[id].peso);
+function sortearPeso(sorteio, itens, pesos) {
   let r = sorteio.numero() * pesos.reduce((a, b) => a + b, 0);
-  let tipo = tipos[0];
-  for (let i = 0; i < tipos.length; i++) {
+  for (let i = 0; i < itens.length; i++) {
     r -= pesos[i];
-    if (r < 0) { tipo = tipos[i]; break; }
+    if (r < 0) return itens[i];
   }
-  const t = TIPOS_EVENTO[tipo];
-  // Procura um dia em que o local ainda tenha vaga (contando a agenda e os outros pedidos).
-  let dia = null, sala = null;
-  for (const d of [2, 3, 4, 5, 6, 7].map((x) => estado.dia + x).sort(() => sorteio.numero() - 0.5)) {
-    sala = salaLivre(estado, t.local, d);
-    if (sala) { dia = d; break; }
-  }
-  if (!dia) return null;
-  const pedido = {
-    id: novoId(estado, 'e'),
-    tipo,
-    solicitante: sorteio.escolher(SOLICITANTES[tipo]),
-    tema: tipo === 'plenario' ? null : sorteio.escolher(TEMAS),
-    lugar: t.local === 'externo' ? sorteio.escolher(LUGARES_EXTERNOS) : null,
-    dia,
-    sala, // letra da sala no mapa ('p', 'a', '1' a '5') ou 'externo'
-    respondaAte: estado.dia + 1, // dá para pensar até o fim do dia seguinte
-    escala: [],
-  };
-  pedido.titulo = tituloEvento(pedido);
-  estado.pedidos.push(pedido);
-  return pedido;
+  return itens.at(-1);
 }
 
-// Qual sala do local está livre nesse dia? Devolve null se estiver tudo ocupado.
-export function salaLivre(estado, local, dia) {
-  const ocupadas = new Set([...estado.agenda, ...estado.pedidos].filter((e) => e.dia === dia).map((e) => e.sala));
-  const opcoes = { plenario: ['p'], auditorio: ['a'], multiuso: ['1', '2', '3', '4', '5'] }[local];
-  if (!opcoes) {
-    const externos = [...estado.agenda, ...estado.pedidos].filter((e) => e.dia === dia && e.sala === 'externo').length;
-    return externos < LOCAIS[local].vagas ? 'externo' : null;
+// Lança a agenda de um dia (acontece no fim do dia anterior). Dia útil: de 1 a 3 eventos, mais com
+// reputação alta. Fim de semana: às vezes nenhum, às vezes um ou dois (externos, solenes, audiências).
+export function gerarAgenda(estado, sorteio, dia) {
+  const fds = fimDeSemana(dia);
+  const qtd = fds
+    ? (sorteio.chance(0.45) ? sorteio.inteiro(1, 2) : 0)
+    : sorteio.inteiro(1, 3) + Math.floor(estado.reputacao / 40);
+  const tipos = tiposDisponiveis(estado.reputacao, fds);
+  for (let i = 0; i < qtd && tipos.length; i++) {
+    const tipo = sortearPeso(sorteio, tipos, tipos.map((id) => TIPOS_EVENTO[id].peso));
+    const t = TIPOS_EVENTO[tipo];
+    // Alguns eventos ocupam dois turnos seguidos: viram duas partes, cada uma com a sua equipe
+    // (cada servidor só trabalha um turno por dia).
+    const dois = sorteio.chance(t.doisTurnos ?? 0);
+    // Tenta o turno preferido do evento; se o espaço estiver ocupado, tenta os outros.
+    const primeiro = sortearPeso(sorteio, [0, 1, 2], t.turnos);
+    const ordem = [primeiro, ...[0, 1, 2].filter((x) => x !== primeiro && t.turnos[x] > 0)];
+    for (let turno of ordem) {
+      if (dois && turno === 2) turno = 1; // a noite não tem "depois": começa à tarde
+      const sala = salaLivre(estado, t.local, dia, turno, dois ? turno + 1 : null);
+      if (!sala) continue;
+      const base = {
+        tipo,
+        solicitante: sorteio.escolher(SOLICITANTES[tipo]),
+        tema: tipo === 'plenario' ? null : sorteio.escolher(TEMAS),
+        lugar: t.local === 'externo' ? sorteio.escolher(LUGARES_EXTERNOS) : null,
+        dia,
+        sala, // letra do espaço no mapa ('p', 'a', '1' a '5') ou 'externo'
+      };
+      const grupo = novoId(estado, 'g');
+      const partes = dois ? [1, 2] : [0];
+      partes.forEach((parte, i) => {
+        const ev = { ...base, id: novoId(estado, 'e'), turno: turno + i, parte, grupo, escala: [] };
+        ev.titulo = tituloEvento(ev);
+        estado.agenda.push(ev);
+      });
+      break;
+    }
   }
-  return opcoes.find((o) => !ocupadas.has(o)) ?? null;
+  estado.agenda.sort((a, b) => a.dia - b.dia || a.turno - b.turno);
+}
+
+// Qual espaço do local está livre nesse dia e turno? Devolve null se estiver tudo ocupado.
+// turno2: se o evento continua no turno seguinte, o espaço precisa estar livre nos dois.
+export function salaLivre(estado, local, dia, turno, turno2 = null) {
+  const turnos = turno2 == null ? [turno] : [turno, turno2];
+  const doTurno = (tn) => estado.agenda.filter((e) => e.dia === dia && e.turno === tn);
+  const opcoes = { plenario: ['p'], auditorio: ['a'], multiuso: ['1', '2', '3', '4', '5'] }[local];
+  if (!opcoes) return turnos.every((tn) => doTurno(tn).filter((e) => e.sala === 'externo').length < LOCAIS[local].vagas) ? 'externo' : null;
+  return opcoes.find((o) => turnos.every((tn) => !doTurno(tn).some((e) => e.sala === o))) ?? null;
 }
 
 export function nomeLocal(ev) {
@@ -167,39 +197,33 @@ export function nomeLocal(ev) {
 
 export function tituloEvento(ev) {
   const t = TIPOS_EVENTO[ev.tipo];
-  if (ev.tipo === 'plenario') return t.nome;
   if (ev.tipo === 'solene') return `${t.nome} em homenagem a ${ev.tema}`;
-  if (t.local === 'externo') return `${t.nome}: ${ev.tema} ${ev.lugar}`;
-  return `${t.nome}: ${ev.tema}`;
-}
-
-export function aceitarPedido(estado, id) {
-  const i = estado.pedidos.findIndex((p) => p.id === id);
-  if (i < 0) return false;
-  const [p] = estado.pedidos.splice(i, 1);
-  estado.agenda.push(p);
-  estado.agenda.sort((a, b) => a.dia - b.dia);
-  return true;
-}
-
-export function recusarPedido(estado, id) {
-  const i = estado.pedidos.findIndex((p) => p.id === id);
-  if (i < 0) return false;
-  const [p] = estado.pedidos.splice(i, 1);
-  estado.reputacao = limitar(estado.reputacao - 1, 0, 100);
-  noticia(estado, `Você recusou "${p.titulo}". Quem pediu (${p.solicitante}) torceu o nariz (-1 reputação).`);
-  return true;
+  const parte = ev.parte ? ` (${ev.parte}ª parte)` : '';
+  if (ev.tipo === 'plenario') return t.nome + parte;
+  if (t.local === 'externo') return `${t.nome}: ${ev.tema} ${ev.lugar}${parte}`;
+  return `${t.nome}: ${ev.tema}${parte}`;
 }
 
 // ---------- Escala ----------
-export function tecnicoLivreNoDia(estado, tecnicoId, dia, ignorarEvento = null) {
+export function emCurso(estado, t, dia = estado.dia) {
+  return Boolean(t.treinandoAte && dia < t.treinandoAte);
+}
+
+// O servidor pode pegar um evento nesse dia? Cada servidor trabalha só um turno por dia,
+// e quem está em curso não trabalha.
+export function tecnicoLivre(estado, tecnicoId, dia, ignorarEvento = null) {
   const t = estado.equipe.find((x) => x.id === tecnicoId);
-  if (!t) return false;
-  if (t.treinandoAte && dia < t.treinandoAte) return false;
+  if (!t || emCurso(estado, t, dia)) return false;
   return !estado.agenda.some((e) => e.dia === dia && e.id !== ignorarEvento && e.escala.includes(tecnicoId));
 }
 
+// Em que evento do dia o servidor está escalado (ou null).
+export function eventoDoServidor(estado, tecnicoId, dia) {
+  return estado.agenda.find((e) => e.dia === dia && e.escala.includes(tecnicoId)) ?? null;
+}
+
 export function alternarEscala(estado, eventoId, tecnicoId) {
+  if (estado.fase !== 'planejamento') return { ok: false, motivo: 'O dia já começou: a escala está fechada.' };
   const ev = estado.agenda.find((e) => e.id === eventoId);
   if (!ev) return { ok: false, motivo: 'Evento não encontrado.' };
   if (ev.escala.includes(tecnicoId)) {
@@ -208,7 +232,7 @@ export function alternarEscala(estado, eventoId, tecnicoId) {
   }
   const [, max] = TIPOS_EVENTO[ev.tipo].equipe;
   if (ev.escala.length >= max) return { ok: false, motivo: `Esse evento comporta no máximo ${max} servidores.` };
-  if (!tecnicoLivreNoDia(estado, tecnicoId, ev.dia, ev.id)) return { ok: false, motivo: 'Esse servidor já está ocupado nesse dia.' };
+  if (!tecnicoLivre(estado, tecnicoId, ev.dia, ev.id)) return { ok: false, motivo: 'Esse servidor já tem um turno hoje (cada um trabalha só um turno por dia).' };
   ev.escala.push(tecnicoId);
   return { ok: true };
 }
@@ -237,8 +261,8 @@ export function coberturaArea(estado, ev, area, atrasados = new Set()) {
   return daEquipe + bonusEquipamento(estado, area);
 }
 
-// Quanto mais famoso o setor, mais a Casa exige (até 50% a mais).
-export const exigencia = (estado) => 1 + estado.reputacao / 200;
+// Quanto mais famoso o setor, mais a Casa exige (até 90% a mais).
+export const exigencia = (estado) => 1 + estado.reputacao / 110;
 
 // Chance de cada servidor chegar atrasado (Pontualidade 10 = nunca; 1 = 32%).
 export const chanceAtraso = (t) => Math.max(0, (9 - t.atributos.pontualidade) * 0.04);
@@ -327,7 +351,7 @@ export function realizarEvento(estado, ev, sorteio) {
   const perda = incidentes.reduce((s, i) => s + i.peso, 0);
   const qualidade = Math.round(limitar(prev.qualidade - perda + sorteio.inteiro(-3, 3), 0, 100));
   const c = conceito(qualidade);
-  let deltaRep = { otimo: t.premio, bom: Math.ceil(t.premio / 2), medio: 0, ruim: -t.premio }[c.classe];
+  let deltaRep = { otimo: Math.ceil(t.premio / 2), bom: t.premio >= 4 ? 1 : 0, medio: 0, ruim: -t.premio }[c.classe];
   // 🤝 Relacionamento: quem conversa bem com o gabinete segura a bronca e valoriza o acerto.
   const diplomata = melhor(equipe, 'relacionamento');
   let conversa = null;
@@ -343,7 +367,7 @@ export function realizarEvento(estado, ev, sorteio) {
   }
   estado.reputacao = limitar(estado.reputacao + deltaRep, 0, 100);
   // ⭐ Reconhecimento: quanto melhor e maior o evento, mais a equipe e o gestor são reconhecidos.
-  const ganho = Math.round(t.premio * 10 * { otimo: 1, bom: 0.6, medio: 0.25, ruim: 0 }[c.classe] + (deltaRep > 0 && conversa ? 5 : 0));
+  const ganho = Math.round(t.premio * 5 * { otimo: 1, bom: 0.6, medio: 0.25, ruim: 0 }[c.classe] + (deltaRep > 0 && conversa ? 5 : 0));
   estado.reconhecimento += ganho;
 
   const evolucoes = [];
@@ -367,7 +391,7 @@ export function realizarEvento(estado, ev, sorteio) {
     }
   }
   const elogio = c.classe === 'otimo' ? sorteio.escolher(ELOGIOS) : null;
-  const resultado = { id: ev.id, titulo: ev.titulo, tipo: ev.tipo, sala: ev.sala, dia: ev.dia, qualidade, conceito: c, deltaRep, ganho, incidentes, evolucoes, elogio, conversa, escala: [...ev.escala] };
+  const resultado = { id: ev.id, titulo: ev.titulo, tipo: ev.tipo, sala: ev.sala, dia: ev.dia, turno: ev.turno, parte: ev.parte, qualidade, conceito: c, deltaRep, ganho, incidentes, evolucoes, elogio, conversa, escala: [...ev.escala] };
   estado.historico.unshift(resultado);
   estado.historico.length = Math.min(estado.historico.length, 60);
   return resultado;
@@ -375,9 +399,9 @@ export function realizarEvento(estado, ev, sorteio) {
 const consertaveis = (l) => l.filter((i) => i.area !== 'pontualidade'); // atraso não tem conserto
 
 // ---------- Gestão ----------
-// Quanto maior a equipe, mais difícil convencer a Casa a ceder mais alguém (+35% por servidor além de 2).
+// Quanto maior a equipe, mais difícil convencer a Casa a ceder mais alguém (+35% por servidor além de 3).
 export function custoRequisicao(estado, candidato) {
-  return Math.round((candidato.custo * (1 + 0.35 * Math.max(0, estado.equipe.length - 2))) / 5) * 5;
+  return Math.round((candidato.custo * (1 + 0.35 * Math.max(0, estado.equipe.length - 3))) / 5) * 5;
 }
 
 // Trazer um servidor novo para o setor custa Reconhecimento (é o gestor "gastando crédito" com a Casa).
@@ -412,7 +436,8 @@ export const DIAS_CURSO = 3;
 export function treinar(estado, tecnicoId, area) {
   const t = estado.equipe.find((x) => x.id === tecnicoId);
   if (!t) return { ok: false, motivo: 'Servidor não encontrado.' };
-  if (t.treinandoAte && estado.dia < t.treinandoAte) return { ok: false, motivo: 'Já está em um curso.' };
+  if (emCurso(estado, t)) return { ok: false, motivo: 'Já está em um curso.' };
+  if (estado.fase === 'operacao' && estado.agenda.some((e) => e.dia === estado.dia && e.escala.includes(tecnicoId))) return { ok: false, motivo: 'Está trabalhando hoje. Mande para o curso no planejamento.' };
   if (area === 'pontualidade') return { ok: false, motivo: 'Pontualidade não se aprende em curso. 😅' };
   if (t.atributos[area] >= 10) return { ok: false, motivo: 'Já está no máximo nesse atributo.' };
   if (estado.reconhecimento < CUSTO_CURSO) return { ok: false, motivo: 'Falta Reconhecimento para o curso.' };
@@ -420,6 +445,7 @@ export function treinar(estado, tecnicoId, area) {
   t.treinandoAte = estado.dia + DIAS_CURSO;
   t.cursoArea = area;
   for (const ev of estado.agenda) if (ev.dia < t.treinandoAte) ev.escala = ev.escala.filter((x) => x !== tecnicoId);
+  if (estado.fase === 'operacao') t.treinandoAte++; // o curso começa amanhã
   noticia(estado, `${t.nome} foi fazer um curso de ${ATRIBUTOS[area].nome} (volta em ${DIAS_CURSO} dias).`);
   return { ok: true };
 }
@@ -444,31 +470,48 @@ export function bonusMensal(reputacao) {
   return Math.round(reputacao / 2);
 }
 
-// ---------- Encerrar o dia ----------
-// Realiza os eventos de hoje, avança o calendário e devolve um relatório do que aconteceu.
-export function encerrarDia(estado, sorteio) {
-  if (estado.fim) return null;
+// ---------- O dia rodando ----------
+export function iniciarDia(estado) {
+  if (estado.fim || estado.fase !== 'planejamento') return false;
+  estado.fase = 'operacao';
+  estado.turno = 0;
+  estado.hojeResultados = [];
+  return true;
+}
+
+// Realiza os eventos do turno atual. Depois da noite, fecha o dia e lança a agenda do dia seguinte.
+export function realizarTurno(estado, sorteio) {
+  if (estado.fim || estado.fase !== 'operacao') return null;
+  const turno = estado.turno;
+  const doTurno = estado.agenda.filter((e) => e.dia === estado.dia && e.turno === turno);
+  estado.agenda = estado.agenda.filter((e) => !doTurno.includes(e));
+  const trabalharam = new Set(doTurno.flatMap((e) => e.escala));
+  const eventos = doTurno.map((ev) => realizarEvento(estado, ev, sorteio));
+  estado.hojeResultados.push(...eventos);
+  // Quem ficou na sala do setor nesse turno descansa um pouco.
+  for (const t of estado.equipe) if (!trabalharam.has(t.id)) t.energia = limitar(t.energia + 8, 0, 100);
+  estado.turno++;
+  const fimDoDia = estado.turno >= TURNOS.length ? fecharDia(estado, sorteio) : null;
+  return { turno, eventos, fimDoDia };
+}
+
+function fecharDia(estado, sorteio) {
   const hoje = estado.dia;
-  const relatorio = { dia: hoje, eventos: [], avisos: [] };
+  const relatorio = { dia: hoje, eventos: estado.hojeResultados, avisos: [] };
 
-  const deHoje = estado.agenda.filter((e) => e.dia === hoje);
-  estado.agenda = estado.agenda.filter((e) => e.dia !== hoje);
-  const ocupados = new Set(deHoje.flatMap((e) => e.escala));
-  for (const ev of deHoje) relatorio.eventos.push(realizarEvento(estado, ev, sorteio));
-
-  // Pedidos sem resposta expiram.
-  for (const p of estado.pedidos.filter((p) => p.respondaAte <= hoje)) {
-    estado.reputacao = limitar(estado.reputacao - 2, 0, 100);
-    relatorio.avisos.push(`O pedido "${p.titulo}" ficou sem resposta (-2 reputação).`);
-  }
-  estado.pedidos = estado.pedidos.filter((p) => p.respondaAte > hoje);
+  const turnos = {};
+  for (const r of estado.hojeResultados) for (const id of r.escala) turnos[id] = (turnos[id] ?? 0) + 1;
 
   estado.dia++;
+  estado.fase = 'planejamento';
+  estado.turno = 0;
+  estado.hojeResultados = [];
 
-  // Quem não trabalhou descansa; cursos terminam.
+  // A noite de sono (e o fim de semana) recupera energia; cursos terminam.
   for (const t of estado.equipe) {
-    if (!ocupados.has(t.id)) t.energia = limitar(t.energia + (diaDaSemana(hoje) === 4 ? 45 : 20), 0, 100);
+    t.energia = limitar(t.energia + (fimDeSemana(hoje) && !turnos[t.id] ? 45 : 25), 0, 100);
     if (t.energia < 25) t.moral = limitar(t.moral - 3, 0, 100);
+    else if (!turnos[t.id] && t.moral < 60) t.moral = limitar(t.moral + 2, 0, 100);
     if (t.treinandoAte && estado.dia >= t.treinandoAte) {
       t.atributos[t.cursoArea] = Math.min(10, t.atributos[t.cursoArea] + 2);
       relatorio.avisos.push(`${t.nome} voltou do curso: ${ATRIBUTOS[t.cursoArea].nome} agora é ${t.atributos[t.cursoArea]}.`);
@@ -477,26 +520,31 @@ export function encerrarDia(estado, sorteio) {
     }
   }
 
-  // Virada de mês: bônus de reconhecimento da Mesa Diretora e currículos novos.
+  // Virada de mês: bônus de reconhecimento da Mesa Diretora e servidores novos disponíveis.
   if (mesDoDia(estado.dia) !== mesDoDia(hoje)) {
     const bonus = bonusMensal(estado.reputacao);
     estado.reconhecimento += bonus;
     // A Mesa Diretora sempre quer mais: a reputação esfria um pouco todo mês.
-    estado.reputacao = limitar(estado.reputacao - 3, 0, 100);
+    estado.reputacao = limitar(estado.reputacao - 5, 0, 100);
     relatorio.mes = { bonus };
     estado.candidatos = sortearCandidatos(estado, sorteio);
   }
 
-  // Novos pedidos (mais reputação, mais gente pedindo).
-  const chance = 0.55 + estado.reputacao / 250;
-  if (sorteio.chance(chance)) gerarPedido(estado, sorteio);
-  if (sorteio.chance(chance / 3)) gerarPedido(estado, sorteio);
-
-  // Fim de jogo.
+  // Fim de jogo, ou a agenda de amanhã é lançada nos espaços.
   if (estado.reputacao <= 0) estado.fim = { tipo: 'derrota', texto: 'A reputação do SUAV chegou a zero. A Mesa Diretora nomeou outra pessoa para a chefia.' };
-  else if (mesDoDia(estado.dia) >= 10) estado.fim = { tipo: 'vitoria', texto: `Fim da sessão legislativa! Você terminou o ano como "${cargoAtual(estado.reputacao)}".` };
+  else if (dataDoDia(estado.dia).getTime() >= FIM) estado.fim = { tipo: 'vitoria', texto: `Chegou o recesso! Você terminou o ano como "${cargoAtual(estado.reputacao)}".` };
   if (estado.fim) relatorio.fim = estado.fim;
+  else gerarAgenda(estado, sorteio, estado.dia);
+  relatorio.amanha = estado.agenda.filter((e) => e.dia === estado.dia).length;
 
   for (const a of relatorio.avisos) noticia(estado, a);
   return relatorio;
+}
+
+// Atalho (testes e simulações): começa o dia e roda os 3 turnos.
+export function jogarDia(estado, sorteio) {
+  if (!iniciarDia(estado)) return null;
+  let r;
+  do r = realizarTurno(estado, sorteio); while (r && !r.fimDoDia);
+  return r?.fimDoDia ?? null;
 }

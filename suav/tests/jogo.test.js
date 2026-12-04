@@ -1,33 +1,38 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TIPOS_EVENTO } from '../src/logica/dados.js';
+import { TIPOS_EVENTO, LISTA_ATRIBUTOS } from '../src/logica/dados.js';
 import {
-  criarSorteio, novoJogo, aceitarPedido, alternarEscala, previsao, encerrarDia, treinar,
-  melhorarEquipamento, contratar, dispensar, tecnicoLivreNoDia,
+  criarSorteio, novoJogo, alternarEscala, previsao, treinar, melhorarEquipamento, contratar, dispensar,
+  tecnicoLivre, iniciarDia, realizarTurno, jogarDia, salaLivre, realizarEvento, fimDeSemana, diaDaSemana, dataDoDia,
 } from '../src/logica/jogo.js';
+import { carregarMapa, caminho, SALAS } from '../src/mapa/planta.js';
 
-// Um "jogador automático" simples: aceita tudo e escala os mais descansados.
+// Um "gestor automático" simples: escala os mais descansados no mínimo de cada evento do dia.
+function escalarTudo(e) {
+  for (const ev of e.agenda.filter((x) => x.dia === e.dia)) {
+    const [min] = TIPOS_EVENTO[ev.tipo].equipe;
+    const livres = e.equipe.filter((t) => tecnicoLivre(e, t.id, ev.dia, ev.id) && !ev.escala.includes(t.id))
+      .sort((a, b) => b.energia - a.energia);
+    while (ev.escala.length < min && livres.length) alternarEscala(e, ev.id, livres.shift().id);
+  }
+}
 function jogarSozinho(semente, dias) {
   const s = criarSorteio(semente);
   const e = novoJogo(s);
   for (let d = 0; d < dias && !e.fim; d++) {
-    for (const p of [...e.pedidos]) aceitarPedido(e, p.id);
-    for (const ev of e.agenda) {
-      const [min] = TIPOS_EVENTO[ev.tipo].equipe;
-      const livres = e.equipe.filter((t) => tecnicoLivreNoDia(e, t.id, ev.dia, ev.id) && !ev.escala.includes(t.id))
-        .sort((a, b) => b.energia - a.energia);
-      while (ev.escala.length < min && livres.length) alternarEscala(e, ev.id, livres.shift().id);
-    }
-    encerrarDia(e, s);
+    escalarTudo(e);
+    jogarDia(e, s);
   }
   return e;
 }
 
-test('o jogo começa com equipe, reconhecimento e pedidos', () => {
+test('o jogo começa numa segunda-feira, em planejamento, com equipe, reconhecimento e agenda', () => {
   const e = novoJogo(criarSorteio(1));
-  assert.equal(e.equipe.length, 2);
+  assert.equal(diaDaSemana(e.dia), 0);
+  assert.equal(e.fase, 'planejamento');
+  assert.equal(e.equipe.length, 3);
   assert.ok(e.reconhecimento > 0);
-  assert.ok(e.pedidos.length >= 2);
+  assert.ok(e.agenda.every((ev) => ev.dia === e.dia && ev.turno >= 0 && ev.turno <= 2));
   assert.equal(e.candidatos.length, 3);
 });
 
@@ -35,58 +40,98 @@ test('o mesmo número de sorteio gera o mesmo jogo', () => {
   assert.deepEqual(jogarSozinho(7, 30), jogarSozinho(7, 30));
 });
 
-test('um técnico não pode estar em dois eventos no mesmo dia nem passar do máximo', () => {
+test('o dia roda em 3 turnos e, depois da noite, a agenda de amanhã é lançada', () => {
+  const s = criarSorteio(2);
+  const e = novoJogo(s);
+  escalarTudo(e);
+  assert.ok(iniciarDia(e));
+  assert.equal(alternarEscala(e, e.agenda[0]?.id ?? 'x', e.equipe[0].id).ok, false); // escala fechada
+  assert.equal(realizarTurno(e, s).turno, 0);
+  assert.equal(realizarTurno(e, s).turno, 1);
+  const noite = realizarTurno(e, s);
+  assert.equal(noite.turno, 2);
+  assert.ok(noite.fimDoDia);
+  assert.equal(e.dia, 2);
+  assert.equal(e.fase, 'planejamento');
+  assert.ok(e.agenda.every((ev) => ev.dia === 2));
+});
+
+test('cada servidor trabalha só um turno por dia', () => {
   const s = criarSorteio(3);
   const e = novoJogo(s);
-  const [a, b] = e.pedidos;
-  aceitarPedido(e, a.id);
-  aceitarPedido(e, b.id);
-  b.dia = a.dia;
+  e.agenda = [];
+  const mk = (id, turno, sala) => ({ id, tipo: 'comissao', sala, dia: e.dia, turno, escala: [], titulo: id });
+  e.agenda.push(mk('a', 0, '1'), mk('b', 2, '2'));
   const tec = e.equipe[0].id;
-  assert.ok(alternarEscala(e, a.id, tec).ok);
-  assert.equal(alternarEscala(e, b.id, tec).ok, false);
-  assert.ok(alternarEscala(e, a.id, tec).ok); // tirar de novo
-  assert.deepEqual(a.escala, []);
+  assert.ok(alternarEscala(e, 'a', tec).ok);
+  assert.equal(alternarEscala(e, 'b', tec).ok, false);
+  assert.ok(alternarEscala(e, 'a', tec).ok); // tirar de novo
+  assert.ok(alternarEscala(e, 'b', tec).ok);
+});
+
+test('eventos de dois turnos viram duas partes seguidas no mesmo espaço', () => {
+  const partes = [];
+  for (let semente = 1; semente <= 40; semente++) {
+    const e = jogarSozinho(semente, 25);
+    partes.push(...e.historico.filter((h) => h.parte));
+  }
+  assert.ok(partes.length > 0, 'nenhum evento de dois turnos apareceu');
+  for (const p2 of partes.filter((h) => h.parte === 2)) {
+    assert.ok(p2.turno >= 1);
+  }
+});
+
+test('fim de semana tem bem menos eventos que dia útil', () => {
+  let util = 0, fds = 0, diasUteis = 0, diasFds = 0;
+  for (let semente = 1; semente <= 10; semente++) {
+    const s = criarSorteio(semente);
+    const e = novoJogo(s);
+    for (let d = 0; d < 28; d++) {
+      const n = new Set(e.agenda.filter((x) => x.dia === e.dia).map((x) => x.grupo)).size;
+      if (fimDeSemana(e.dia)) { fds += n; diasFds++; } else { util += n; diasUteis++; }
+      escalarTudo(e);
+      jogarDia(e, s);
+    }
+  }
+  assert.ok(fds / diasFds < (util / diasUteis) / 2, `${fds / diasFds} x ${util / diasUteis}`);
 });
 
 test('evento sem ninguém escalado é um desastre e tira reputação', () => {
   const s = criarSorteio(4);
   const e = novoJogo(s);
-  const p = e.pedidos[0];
-  aceitarPedido(e, p.id);
-  assert.ok(previsao(e, p).qualidade <= 10);
+  e.agenda = [{ id: 'z', tipo: 'comissao', sala: '1', dia: e.dia, turno: 0, escala: [], titulo: 'z', solicitante: 'Comissão' }];
+  assert.ok(previsao(e, e.agenda[0]).qualidade <= 10);
   const rep = e.reputacao;
-  while (e.dia <= p.dia) encerrarDia(e, s);
-  const r = e.historico.find((h) => h.id === p.id);
-  assert.equal(r.conceito.classe, 'ruim');
+  jogarDia(e, s);
+  assert.equal(e.historico.find((h) => h.id === 'z').conceito.classe, 'ruim');
   assert.ok(e.reputacao < rep);
 });
 
 test('curso e equipamento custam reconhecimento e melhoram a equipe', () => {
   const s = criarSorteio(5);
   const e = novoJogo(s);
+  e.reconhecimento = 500;
   const t = e.equipe[0];
   const antes = t.atributos.reparo;
-  e.reconhecimento = 500;
-  const antesR = e.reconhecimento;
   assert.ok(treinar(e, t.id, 'reparo').ok);
-  assert.ok(e.reconhecimento < antesR);
-  for (let i = 0; i < 3; i++) encerrarDia(e, s);
+  assert.ok(e.reconhecimento < 500);
+  assert.equal(treinar(e, t.id, 'pontualidade').ok, false);
+  for (let i = 0; i < 3; i++) jogarDia(e, s);
   assert.equal(t.atributos.reparo, Math.min(10, antes + 2));
   assert.ok(melhorarEquipamento(e, 'audio').ok);
   assert.equal(e.equipamentos.audio, 2);
 });
 
-test('contratar e dispensar mexem na equipe', () => {
+test('trazer e dispensar servidores mexem na equipe', () => {
   const e = novoJogo(criarSorteio(6));
   e.reconhecimento = 0;
   assert.equal(contratar(e, e.candidatos[0].id).ok, false); // sem Reconhecimento não vem ninguém
   e.reconhecimento = 500;
   assert.ok(contratar(e, e.candidatos[0].id).ok);
   assert.ok(e.reconhecimento < 500);
+  assert.equal(e.equipe.length, 4);
+  assert.ok(dispensar(e, e.equipe[3].id).ok);
   assert.equal(e.equipe.length, 3);
-  assert.ok(dispensar(e, e.equipe[2].id).ok);
-  assert.equal(e.equipe.length, 2);
 });
 
 test('eventos bem feitos dão Reconhecimento', () => {
@@ -95,28 +140,28 @@ test('eventos bem feitos dão Reconhecimento', () => {
   assert.ok(e.reconhecimento > 60);
 });
 
-test('um jogador cuidadoso consegue sobreviver aos primeiros dois meses na maioria das partidas', () => {
+test('um gestor cuidadoso sobrevive aos dois primeiros meses na maioria das partidas', () => {
   let vivos = 0;
-  for (let semente = 1; semente <= 20; semente++) if (!jogarSozinho(semente, 40).fim) vivos++;
+  for (let semente = 1; semente <= 20; semente++) if (!jogarSozinho(semente, 60).fim) vivos++;
   assert.ok(vivos >= 14, `só ${vivos} de 20 sobreviveram`);
 });
 
-test('plenário e auditório têm um evento por dia; as salas multiuso, até cinco', async () => {
-  const { salaLivre } = await import('../src/logica/jogo.js');
+test('plenário e auditório têm um evento por turno; as salas multiuso, até cinco', () => {
   const e = novoJogo(criarSorteio(8));
-  e.pedidos = [];
+  e.agenda = [];
   const dia = e.dia + 3;
-  e.agenda.push({ id: 'a', tipo: 'plenario', sala: 'p', dia, escala: [] });
-  assert.equal(salaLivre(e, 'plenario', dia), null);
-  assert.equal(salaLivre(e, 'plenario', dia + 1), 'p');
-  for (const s of ['1', '2', '3', '4']) e.agenda.push({ id: s, tipo: 'comissao', sala: s, dia, escala: [] });
-  assert.equal(salaLivre(e, 'multiuso', dia), '5');
-  e.agenda.push({ id: '5', tipo: 'comissao', sala: '5', dia, escala: [] });
-  assert.equal(salaLivre(e, 'multiuso', dia), null);
+  e.agenda.push({ id: 'a', tipo: 'plenario', sala: 'p', dia, turno: 1, escala: [] });
+  assert.equal(salaLivre(e, 'plenario', dia, 1), null);
+  assert.equal(salaLivre(e, 'plenario', dia, 0), 'p');
+  assert.equal(salaLivre(e, 'plenario', dia, 0, 1), null); // dois turnos esbarram na sessão da tarde
+  for (const s of ['1', '2', '3', '4']) e.agenda.push({ id: s, tipo: 'comissao', sala: s, dia, turno: 0, escala: [] });
+  assert.equal(salaLivre(e, 'multiuso', dia, 0), '5');
+  e.agenda.push({ id: '5', tipo: 'comissao', sala: '5', dia, turno: 0, escala: [] });
+  assert.equal(salaLivre(e, 'multiuso', dia, 0), null);
+  assert.equal(salaLivre(e, 'multiuso', dia, 1), '1');
 });
 
-test('o mapa tem todas as salas e dá para andar da sala do setor até cada uma', async () => {
-  const { carregarMapa, caminho, SALAS } = await import('../src/mapa/planta.js');
+test('o mapa tem todas as salas e dá para andar da sala do setor até cada uma', () => {
   const m = carregarMapa();
   const base = m.pisosDaSala.s[0];
   for (const sala of ['p', 'a', '1', '2', '3', '4', '5', 's', 'r', 'd']) {
@@ -127,8 +172,7 @@ test('o mapa tem todas as salas e dá para andar da sala do setor até cada uma'
   assert.ok(m.cadeiras.p.length >= 20 && m.cadeiras.a.length >= 20, 'plenário e auditório são grandes');
 });
 
-test('cada servidor tem os 8 atributos, de 1 a 10', async () => {
-  const { LISTA_ATRIBUTOS } = await import('../src/logica/dados.js');
+test('cada servidor tem os 8 atributos, de 1 a 10', () => {
   assert.deepEqual(LISTA_ATRIBUTOS, ['foco', 'relacionamento', 'audio', 'video', 'reparo', 'projetos', 'organizacao', 'pontualidade']);
   const e = novoJogo(criarSorteio(9));
   for (const t of [...e.equipe, ...e.candidatos]) {
@@ -136,16 +180,14 @@ test('cada servidor tem os 8 atributos, de 1 a 10', async () => {
   }
 });
 
-test('pontualidade, reparo e relacionamento fazem diferença no resultado', async () => {
-  const { realizarEvento } = await import('../src/logica/jogo.js');
-  // Mesmo evento 300 vezes com uma equipe "caprichada" e outra "enrolada" nos atributos de jeito.
+test('pontualidade, reparo e relacionamento fazem diferença no resultado', () => {
   function rodar(valor) {
     let soma = 0, atrasos = 0;
     for (let i = 0; i < 300; i++) {
       const s = criarSorteio(1000 + i);
       const e = novoJogo(s);
       for (const t of e.equipe) for (const a of ['foco', 'relacionamento', 'reparo', 'organizacao', 'pontualidade']) t.atributos[a] = valor;
-      const ev = { id: 'x', tipo: 'audiencia', sala: 'a', dia: e.dia, solicitante: 'Comissão', titulo: 't', escala: e.equipe.map((t) => t.id) };
+      const ev = { id: 'x', tipo: 'audiencia', sala: 'a', dia: e.dia, turno: 0, solicitante: 'Comissão', titulo: 't', escala: e.equipe.slice(0, 3).map((t) => t.id) };
       const r = realizarEvento(e, ev, s);
       soma += r.qualidade;
       atrasos += r.incidentes.filter((x) => x.area === 'pontualidade').length;
@@ -156,4 +198,9 @@ test('pontualidade, reparo e relacionamento fazem diferença no resultado', asyn
   assert.equal(bom.atrasos, 0);
   assert.ok(ruim.atrasos > 50, `atrasos: ${ruim.atrasos}`);
   assert.ok(bom.media > ruim.media + 5, `${bom.media} x ${ruim.media}`);
+});
+
+test('o calendário começa em 1º de fevereiro', () => {
+  assert.equal(dataDoDia(1).toISOString().slice(0, 10), '2027-02-01');
+  assert.equal(diaDaSemana(6), 5); // sábado
 });

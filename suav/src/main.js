@@ -5,24 +5,32 @@ import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import './estilo.css';
-import { AREAS, ATRIBUTOS, LISTA_ATRIBUTOS, TIPOS_EVENTO, EQUIPAMENTOS, NOME_EQUIPAMENTO, DIAS_SEMANA, MESES } from './logica/dados.js';
+import { AREAS, ATRIBUTOS, LISTA_ATRIBUTOS, TIPOS_EVENTO, EQUIPAMENTOS, NOME_EQUIPAMENTO, DIAS_SEMANA, MESES, TURNOS } from './logica/dados.js';
 import {
-  criarSorteio, novoJogo, aceitarPedido, recusarPedido, alternarEscala, previsao, conceito, encerrarDia,
+  criarSorteio, novoJogo, alternarEscala, previsao, conceito, iniciarDia, realizarTurno,
   contratar, dispensar, treinar, melhorarEquipamento, precoMelhoria, bonusMensal, custoRequisicao,
-  cargoAtual, mesDoDia, diaDaSemana, tecnicoLivreNoDia, melhorArea, CUSTO_CURSO, DIAS_CURSO, exigencia, nomeLocal,
+  cargoAtual, dataDoDia, diaDaSemana, fimDeSemana, tecnicoLivre, eventoDoServidor, emCurso, melhorArea,
+  CUSTO_CURSO, DIAS_CURSO, exigencia, nomeLocal,
 } from './logica/jogo.js';
 import { criarCena } from './mapa/iso.js';
 import { SALA_BASE, SALA_TREINO, SALA_DOCA } from './mapa/planta.js';
 
-const CHAVE = 'suav-jogo-v3';
+const CHAVE = 'suav-jogo-v4';
+const DURACAO_TURNO = 7000; // milissegundos de cada turno na tela (dá tempo da equipe andar)
 let estado = null;
 let sorteio = criarSorteio();
-let aba = 'pedidos';
+let aba = 'agenda';
+let relogio = null; // controla o dia rodando: { fim, timer }
 let cena = null;
 
 const $ = (sel) => document.querySelector(sel);
 const estrelas = (v) => `⭐ ${v.toLocaleString('pt-BR')}`;
-const nomeDia = (d) => `${DIAS_SEMANA[diaDaSemana(d)]}, dia ${d}`;
+const nomeDia = (d) => {
+  const data = dataDoDia(d);
+  return `${DIAS_SEMANA[diaDaSemana(d)]}, ${data.getUTCDate()} de ${MESES[data.getUTCMonth()]}`;
+};
+const turnoNome = (t) => `${TURNOS[t].icone} ${TURNOS[t].nome}`;
+const doDia = () => estado.agenda.filter((e) => e.dia === estado.dia);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const iniciais = (n) => n.split(' ').map((p) => p[0]).join('').slice(0, 2);
 function corDoNome(texto) {
@@ -53,32 +61,34 @@ function resultado(r) {
 
 // ---------- Topo ----------
 function desenharTopo() {
-  const mes = MESES[Math.min(mesDoDia(estado.dia), MESES.length - 1)];
+  const operando = estado.fase === 'operacao';
+  const fase = estado.fim ? 'Fim do ano' : operando ? `${turnoNome(Math.min(estado.turno, 2))} em andamento` : 'Planejamento do dia';
+  const botao = estado.fim ? '<button class="btn-dia" disabled>Fim do ano</button>'
+    : operando ? '<button class="btn-dia" data-acao="adiantar">⏩ Adiantar o turno</button>'
+    : '<button class="btn-dia" data-acao="comecar-dia">Começar o dia ▶</button>';
   $('#topo').innerHTML = `
     <div class="logo"><h1>SUAV</h1><span>Suporte Audiovisual</span></div>
-    <div class="indicador">${esc(mes)}<b>${nomeDia(estado.dia)}</b></div>
+    <div class="indicador">${fase}<b>${nomeDia(estado.dia)}</b>
+      ${operando ? '<div class="barra-turno"><div id="progresso-turno"></div></div>' : ''}</div>
     <div class="indicador" title="A moeda do jogo: vem do trabalho bem feito e compra servidores, cursos e equipamento">Reconhecimento<b>${estrelas(estado.reconhecimento)}</b></div>
     <div class="indicador">Reputação: ${cargoAtual(estado.reputacao)}
       <div class="barra-rep"><div style="width:${estado.reputacao}%"></div></div></div>
     <div class="espaco"></div>
     <button class="btn-menu" data-acao="menu">☰ Menu</button>
-    <button class="btn-dia" data-acao="encerrar" ${estado.fim ? 'disabled' : ''}>Encerrar o dia ▶</button>`;
+    ${botao}`;
 }
 
 // ---------- Abas ----------
 const ABAS = [
-  ['pedidos', '📨 Pedidos'],
   ['agenda', '📅 Agenda'],
   ['equipe', '👥 Equipe'],
-  ['compras', '🛒 Compras'],
+  ['compras', '🛒 Investir'],
   ['noticias', '📰 Notícias'],
 ];
 
 function pendencias() {
-  return {
-    pedidos: estado.pedidos.length,
-    agenda: estado.agenda.filter((e) => e.escala.length < TIPOS_EVENTO[e.tipo].equipe[0] && e.dia - estado.dia <= 1).length,
-  };
+  if (estado.fase !== 'planejamento') return {};
+  return { agenda: doDia().filter((e) => e.escala.length < TIPOS_EVENTO[e.tipo].equipe[0]).length };
 }
 
 function desenharAbas() {
@@ -93,55 +103,54 @@ function demandaHtml(tipo) {
     <span>👥 ${t.equipe[0]}–${t.equipe[1]}</span></div>`;
 }
 
-function quandoTexto(dia) {
-  const falta = dia - estado.dia;
-  if (falta === 0) return '<span class="etiqueta hoje">HOJE</span>';
-  if (falta === 1) return '<span class="etiqueta urgente">amanhã</span>';
-  return `<span class="etiqueta">${DIAS_SEMANA[diaDaSemana(dia)]} (em ${falta} dias)</span>`;
-}
-
 function medidor(q) {
   const c = conceito(q);
   return `<div class="medidor"><div class="q-${c.classe}" style="width:${q}%"></div></div><b class="t-${c.classe}">${q}%</b>`;
 }
 
-function conteudoPedidos() {
-  if (!estado.pedidos.length) return '<p class="vazio">Nenhum pedido novo. Aproveite o cafezinho. ☕</p>';
-  return `<p class="dica">Pedidos precisam de resposta até o fim do dia seguinte. Recusar custa um pouco de reputação; ignorar custa mais.</p>` +
-    estado.pedidos.map((p) => {
-      const t = TIPOS_EVENTO[p.tipo];
-      return `<div class="cartao">
-        <h3>${t.icone} ${esc(p.titulo)}</h3>
-        <div class="sub">${esc(p.solicitante)} · ${esc(nomeLocal(p))}</div>
-        <div class="linha">${quandoTexto(p.dia)} ${p.respondaAte === estado.dia ? '<span class="etiqueta urgente">responda hoje</span>' : ''}</div>
-        <div class="linha">${demandaHtml(p.tipo)}</div>
-        <div class="linha"><button class="btn sim" data-acao="aceitar" data-id="${p.id}">Aceitar</button>
-          <button class="btn nao" data-acao="recusar" data-id="${p.id}">Recusar</button></div>
-      </div>`;
-    }).join('');
-}
-
 function conteudoAgenda() {
-  if (!estado.agenda.length) return '<p class="vazio">Agenda vazia. Aceite pedidos na aba Pedidos.</p>';
-  return `<p class="dica">Escale a equipe de cada evento. A barra mostra a qualidade esperada; imprevistos ainda podem acontecer.</p>` +
-    estado.agenda.map((e) => {
+  const eventos = doDia();
+  const planejando = estado.fase === 'planejamento';
+  const livres = estado.equipe.filter((t) => !emCurso(estado, t) && !eventoDoServidor(estado, t.id, estado.dia)).length;
+  let h = planejando
+    ? `<p class="dica">A agenda de hoje já foi lançada nos espaços. Escale a equipe de cada evento e toque em <b>Começar o dia</b>.
+       Cada servidor trabalha <b>um turno por dia</b>. Livres agora: <b>${livres} de ${estado.equipe.length}</b>.</p>`
+    : `<p class="dica">O dia está rodando. A escala fica fechada até o planejamento de amanhã.</p>`;
+  const feitos = estado.hojeResultados ?? [];
+  if (!eventos.length && !feitos.length) {
+    h += `<p class="vazio">${fimDeSemana(estado.dia) ? 'Fim de semana sem eventos. A equipe agradece. 😴' : 'Nenhum evento hoje. Dia de organizar cabos.'}</p>`;
+    return h;
+  }
+  for (let turno = 0; turno < 3; turno++) {
+    const doTurno = eventos.filter((e) => e.turno === turno);
+    const prontos = feitos.filter((r) => r.turno === turno);
+    if (!doTurno.length && !prontos.length) continue;
+    const agora = !planejando && estado.turno === turno;
+    h += `<h3 class="turno ${agora ? 'agora' : ''}">${turnoNome(turno)}${agora ? ' · agora' : ''}</h3>`;
+    h += prontos.map((r) => `<div class="cartao feito">
+        <h3>${TIPOS_EVENTO[r.tipo].icone} ${esc(r.titulo)}</h3>
+        <div class="linha"><b class="t-${r.conceito.classe}">${r.conceito.nome} · ${r.qualidade}%</b>${r.ganho ? `<span class="sub">+${estrelas(r.ganho)}</span>` : ''}</div></div>`).join('');
+    h += doTurno.map((e) => {
       const t = TIPOS_EVENTO[e.tipo];
       const q = previsao(estado, e).qualidade;
       const nomes = e.escala.map((id) => estado.equipe.find((x) => x.id === id)?.nome.split(' ')[0]).filter(Boolean).join(', ');
-      return `<div class="cartao ${e.dia === estado.dia ? 'hoje' : ''}">
+      return `<div class="cartao ${agora ? 'hoje' : ''}">
         <h3>${t.icone} ${esc(e.titulo)}</h3>
-        <div class="sub">${esc(nomeLocal(e))} · ${esc(e.solicitante)}</div>
-        <div class="linha">${quandoTexto(e.dia)} <span class="sub">${nomes ? `Equipe: ${esc(nomes)}` : 'Ninguém escalado ainda'}</span></div>
+        <div class="sub">${esc(nomeLocal(e))} · ${esc(e.solicitante)}${e.parte ? ` · <b>evento de dois turnos</b>, cada parte com a sua equipe` : ''}</div>
+        <div class="linha">${demandaHtml(e.tipo)}</div>
+        <div class="linha"><span class="sub">${nomes ? `Equipe: ${esc(nomes)}` : 'Ninguém escalado ainda'}</span></div>
         <div class="linha">${medidor(q)}</div>
-        <div class="linha"><button class="btn azul" data-acao="escalar" data-id="${e.id}">Escalar equipe</button></div>
+        ${planejando ? `<div class="linha"><button class="btn azul" data-acao="escalar" data-id="${e.id}">Escalar equipe</button></div>` : ''}
       </div>`;
     }).join('');
+  }
+  return h;
 }
 
 function ondeEsta(t) {
-  if (t.treinandoAte && estado.dia < t.treinandoAte) return `📚 Em curso de ${ATRIBUTOS[t.cursoArea].nome} até o dia ${t.treinandoAte}`;
-  const ev = estado.agenda.find((e) => e.dia === estado.dia && e.escala.includes(t.id));
-  if (ev) return `🎬 Hoje: ${nomeLocal(ev)}`;
+  if (emCurso(estado, t)) return `📚 Em curso de ${ATRIBUTOS[t.cursoArea].nome} até ${nomeDia(t.treinandoAte - 1)}`;
+  const ev = eventoDoServidor(estado, t.id, estado.dia);
+  if (ev) return `🎬 Hoje: ${turnoNome(ev.turno)}, ${nomeLocal(ev)}`;
   return '🛠️ Na sala do SUAV';
 }
 
@@ -194,28 +203,33 @@ function conteudoNoticias() {
 }
 
 function desenharConteudo() {
-  const f = { pedidos: conteudoPedidos, agenda: conteudoAgenda, equipe: conteudoEquipe, compras: conteudoCompras, noticias: conteudoNoticias }[aba];
+  const f = { agenda: conteudoAgenda, equipe: conteudoEquipe, compras: conteudoCompras, noticias: conteudoNoticias }[aba];
   $('#conteudo').innerHTML = f();
 }
 
 // ---------- Mapa ----------
+// No planejamento a equipe fica na sala do setor e cada espaço mostra a sua agenda do dia.
+// Com o dia rodando, quem trabalha no turno atual vai até o espaço do evento (ou sai de van).
 function sincronizarMapa() {
   if (!cena) return;
-  const hoje = estado.agenda.filter((e) => e.dia === estado.dia);
+  const eventos = doDia();
+  const operando = estado.fase === 'operacao' && estado.turno < 3;
+  const agora = operando ? eventos.filter((e) => e.turno === estado.turno) : [];
   cena.sincronizarEquipe(estado.equipe.map((t) => {
-    if (t.treinandoAte && estado.dia < t.treinandoAte) return { id: t.id, nome: t.nome, sala: SALA_TREINO };
-    const ev = hoje.find((e) => e.escala.includes(t.id));
+    if (emCurso(estado, t)) return { id: t.id, nome: t.nome, sala: SALA_TREINO };
+    const ev = agora.find((e) => e.escala.includes(t.id));
     return { id: t.id, nome: t.nome, sala: ev ? ev.sala : SALA_BASE };
   }));
   const publico = {};
-  for (const s of ['p', 'a', '1', '2', '3', '4', '5', SALA_DOCA]) cena.definirRotulo(s, null);
-  const externos = hoje.filter((e) => e.sala === 'externo');
-  if (externos.length) cena.definirRotulo(SALA_DOCA, `Hoje: ${externos.length} evento${externos.length > 1 ? 's' : ''} externo${externos.length > 1 ? 's' : ''}`);
-  for (const e of hoje) {
-    if (e.sala === 'externo') continue;
-    publico[e.sala] = 4 + TIPOS_EVENTO[e.tipo].equipe[1] * 4;
-    cena.definirRotulo(e.sala, `Hoje: ${TIPOS_EVENTO[e.tipo].nome}`);
+  const linhas = {};
+  for (const e of eventos) {
+    const sala = e.sala === 'externo' ? SALA_DOCA : e.sala;
+    const marca = operando && e.turno === estado.turno ? '▶ ' : operando && e.turno < estado.turno ? '✓ ' : '';
+    const nome = e.sala === 'externo' ? 'Externo' : TIPOS_EVENTO[e.tipo].nome;
+    (linhas[sala] ??= []).push(`${marca}${TURNOS[e.turno].icone} ${nome}${e.parte ? ` (${e.parte}ª)` : ''}`);
   }
+  for (const s of ['p', 'a', '1', '2', '3', '4', '5', SALA_DOCA]) cena.definirRotulo(s, linhas[s]?.join('\n') ?? null);
+  for (const e of agora) if (e.sala !== 'externo') publico[e.sala] = 4 + TIPOS_EVENTO[e.tipo].equipe[1] * 4;
   cena.definirPublico(publico);
 }
 
@@ -251,8 +265,9 @@ function janelaEscala(id) {
   eventoEscaladoTipo = e.tipo;
   const linhas = estado.equipe.map((tec) => {
     const marcado = e.escala.includes(tec.id);
-    const livre = marcado || tecnicoLivreNoDia(estado, tec.id, e.dia, e.id);
-    const motivo = !livre ? (tec.treinandoAte && e.dia < tec.treinandoAte ? 'em curso' : 'ocupado nesse dia') : '';
+    const livre = marcado || tecnicoLivre(estado, tec.id, e.dia, e.id);
+    const outro = eventoDoServidor(estado, tec.id, e.dia);
+    const motivo = !livre ? (emCurso(estado, tec, e.dia) ? 'em curso' : `já trabalha: ${TURNOS[outro.turno].nome.toLowerCase()}, ${outro.sala === 'externo' ? 'externo' : nomeLocal(outro)}`) : '';
     return `<div class="escolha ${marcado ? 'marcado' : ''} ${!livre ? 'bloqueado' : ''}" data-acao="${livre ? 'alternar' : ''}" data-id="${tec.id}">
       <div class="avatar" style="background:${corDoNome(tec.nome)}">${iniciais(tec.nome)}</div>
       <div class="info"><b>${esc(tec.nome)}</b> ${motivo ? `<span class="etiqueta">${motivo}</span>` : ''}
@@ -262,7 +277,7 @@ function janelaEscala(id) {
   }).join('');
   abrirJanela(`
     <h2>${t.icone} ${esc(e.titulo)}</h2>
-    <div class="sub">${esc(nomeLocal(e))} · ${nomeDia(e.dia)} · precisa de ${t.equipe[0]} a ${t.equipe[1]} servidores · cada um gasta ${t.cansaco}% de energia</div>
+    <div class="sub">${esc(nomeLocal(e))} · ${turnoNome(e.turno)} · precisa de ${t.equipe[0]} a ${t.equipe[1]} servidores · cada um gasta ${t.cansaco}% de energia</div>
     <div class="previsao">
       <div class="area"><span><b>Qualidade esperada</b></span>${medidor(prev.qualidade)}</div>
       ${Object.entries(t.demanda).map(([a, d]) => `<div class="area"><span>${AREAS[a].icone} ${AREAS[a].nome} (${Math.round(d * ex)})</span>${medidor(Math.round(prev.porArea[a] * 100))}</div>`).join('')}
@@ -309,7 +324,7 @@ function janelaFicha(id) {
 function janelaRelatorio(rel) {
   const evs = rel.eventos.map((r) => `
     <div class="resultado" style="border-color:var(--${{ otimo: 'verde', bom: 'azul', medio: 'laranja', ruim: 'vermelho' }[r.conceito.classe]})">
-      <b>${TIPOS_EVENTO[r.tipo].icone} ${esc(r.titulo)}</b><br>
+      <b>${TURNOS[r.turno].icone} ${TIPOS_EVENTO[r.tipo].icone} ${esc(r.titulo)}</b><br>
       <span class="t-${r.conceito.classe}"><b>${r.conceito.nome}</b> · qualidade ${r.qualidade}%</span>
       · reputação ${r.deltaRep > 0 ? '+' : ''}${r.deltaRep}${r.ganho ? ` · <b style="color:var(--destaque)">+${estrelas(r.ganho)}</b>` : ''}
       <ul>${[...r.incidentes.map((i) => `${ATRIBUTOS[i.area].icone} ${esc(i.texto)}${i.consertado ? ` <b class="t-otimo">${esc(i.consertado)}</b>` : ''}`), r.conversa && esc(r.conversa), r.elogio, ...r.evolucoes.map((x) => `⭐ ${esc(x)}`)].filter(Boolean).map((x) => `<li>${x}</li>`).join('')}</ul>
@@ -318,12 +333,13 @@ function janelaRelatorio(rel) {
   const avisos = rel.avisos.length ? `<div class="resultado"><b>📌 Avisos</b><ul>${rel.avisos.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>` : '';
   const fim = rel.fim ? `<div class="resultado" style="border-color:var(--destaque)"><b>${rel.fim.tipo === 'vitoria' ? '🏆' : '📉'} ${esc(rel.fim.texto)}</b></div>` : '';
   abrirJanela(`
-    <h2>Fim do expediente</h2>
+    <h2>Fim do dia</h2>
     <div class="sub">${nomeDia(rel.dia)}</div>
     ${evs || '<p class="dica" style="margin-top:10px">Nenhum evento hoje. A equipe organizou os cabos (de novo).</p>'}
+    ${!rel.fim ? `<div class="resultado" style="border-color:var(--destaque)"><b>📅 A agenda de amanhã foi lançada</b><ul><li>${nomeDia(rel.dia + 1)}: ${rel.amanha ? `${rel.amanha} ${rel.amanha > 1 ? 'eventos' : 'evento'} nos espaços. Hora de planejar quem vai em cada turno.` : 'nenhum evento. Folga merecida!'}</li></ul></div>` : ''}
     ${mes}${avisos}${fim}
     <div class="rodape">${rel.fim ? '<button class="btn azul" data-acao="novo">Jogar de novo</button>' : ''}
-      <button class="btn sim" data-acao="fechar">${rel.fim ? 'Ver o setor' : 'Próximo dia ▶'}</button></div>`);
+      <button class="btn sim" data-acao="fechar">${rel.fim ? 'Ver o setor' : 'Planejar o dia seguinte ▶'}</button></div>`);
 }
 
 function janelaTitulo() {
@@ -339,9 +355,9 @@ function janelaTitulo() {
         <button class="btn ${salvo && !salvo.fim ? 'azul' : 'sim'}" data-acao="novo">Começar um ano novo</button>
       </div>
       <div class="regras">
-        Você assumiu a chefia do setor de audiovisual da Casa. Todo dia chegam pedidos de
-        comissões, gabinetes e da Mesa Diretora. <b>Aceite</b> os eventos, <b>escale</b> a equipe certa,
-        cuide do cansaço e do ânimo do pessoal. Trabalho bem feito rende <b>⭐ Reconhecimento</b>, que você troca por
+        Você é o gestor da equipe de audiovisual da Casa. No fim de cada dia, a agenda do dia seguinte
+        é lançada nos espaços. <b>Planeje</b> quem trabalha em cada evento: o dia tem 3 turnos (manhã, tarde
+        e noite) e cada servidor trabalha só um. Depois é só acompanhar o dia rodando. Trabalho bem feito rende <b>⭐ Reconhecimento</b>, que você troca por
         <b>novos servidores</b>, <b>cursos</b> e <b>investimento em equipamento</b>. Eventos bons também dão reputação,
         que abre eventos maiores. Chegue ao fim do ano com a reputação de pé.
       </div>
@@ -349,28 +365,56 @@ function janelaTitulo() {
     </div>`);
 }
 
-// ---------- Ações ----------
-function encerrar() {
-  if (estado.fim) return;
-  const semEquipe = estado.agenda.filter((e) => e.dia === estado.dia && e.escala.length === 0);
-  if (semEquipe.length && !encerrar.confirmado) {
-    encerrar.confirmado = true;
-    avisar(`Tem evento hoje sem ninguém escalado! Toque de novo em "Encerrar o dia" para seguir assim mesmo.`);
-    setTimeout(() => { encerrar.confirmado = false; }, 4000);
+// ---------- O dia rodando ----------
+function comecarDia() {
+  if (estado.fim || estado.fase !== 'planejamento') return;
+  const semEquipe = doDia().filter((e) => e.escala.length === 0);
+  if (semEquipe.length && !comecarDia.confirmado) {
+    comecarDia.confirmado = true;
+    avisar(`${semEquipe.length} evento${semEquipe.length > 1 ? 's' : ''} sem ninguém escalado! Toque de novo em "Começar o dia" para seguir assim mesmo.`);
+    setTimeout(() => { comecarDia.confirmado = false; }, 4000);
     return;
   }
-  encerrar.confirmado = false;
-  const rel = encerrarDia(estado, sorteio);
-  for (const r of rel.eventos) {
-    cena?.balao(r.sala === 'externo' ? SALA_DOCA : r.sala, `${r.conceito.nome} ${r.qualidade}%`, r.conceito.classe);
-  }
-  desenharTopo();
-  desenharAbas();
-  desenharConteudo();
-  salvar();
-  janelaRelatorio(rel);
+  comecarDia.confirmado = false;
+  iniciarDia(estado);
+  aba = 'agenda';
+  atualizarTudo();
+  agendarTurno();
 }
 
+function pararRelogio() {
+  if (relogio) clearTimeout(relogio.timer);
+  relogio = null;
+}
+
+// Cada turno dura alguns segundos na tela (menos quando não tem evento), com a barrinha andando.
+function agendarTurno() {
+  pararRelogio();
+  const temEvento = doDia().some((e) => e.turno === estado.turno);
+  const duracao = temEvento ? DURACAO_TURNO : 1500;
+  relogio = { inicio: performance.now(), duracao, timer: setTimeout(passarTurno, duracao) };
+  const anima = () => {
+    const barra = document.getElementById('progresso-turno');
+    if (!relogio) return;
+    if (barra) barra.style.width = `${Math.min(100, ((performance.now() - relogio.inicio) / relogio.duracao) * 100)}%`;
+    requestAnimationFrame(anima);
+  };
+  anima();
+}
+
+function passarTurno() {
+  pararRelogio();
+  const r = realizarTurno(estado, sorteio);
+  if (!r) return;
+  for (const ev of r.eventos) {
+    cena?.balao(ev.sala === 'externo' ? SALA_DOCA : ev.sala, `${ev.conceito.nome} ${ev.qualidade}%`, ev.conceito.classe);
+  }
+  atualizarTudo();
+  if (r.fimDoDia) janelaRelatorio(r.fimDoDia);
+  else agendarTurno();
+}
+
+// ---------- Ações ----------
 function comecar(novo) {
   const nome = $('#nome')?.value.trim() || 'Gestor(a)';
   if (novo || !carregar()) {
@@ -380,9 +424,10 @@ function comecar(novo) {
     estado = carregar();
     sorteio = criarSorteio(Date.now());
   }
-  aba = 'pedidos';
+  aba = 'agenda';
   fecharJanela();
   atualizarTudo();
+  if (estado.fase === 'operacao' && !estado.fim) agendarTurno(); // retoma o turno de onde parou
 }
 
 document.addEventListener('click', (ev) => {
@@ -391,8 +436,6 @@ document.addEventListener('click', (ev) => {
   const { acao, id } = el.dataset;
   switch (acao) {
     case 'aba': aba = id; desenharAbas(); desenharConteudo(); break;
-    case 'aceitar': aceitarPedido(estado, id); atualizarTudo(); break;
-    case 'recusar': recusarPedido(estado, id); atualizarTudo(); break;
     case 'escalar': janelaEscala(id); break;
     case 'alternar': resultado(alternarEscala(estado, eventoEscalando, id)); janelaEscala(eventoEscalando); atualizarTudo(); break;
     case 'ficha': janelaFicha(id); break;
@@ -400,9 +443,10 @@ document.addEventListener('click', (ev) => {
     case 'dispensar': if (resultado(dispensar(estado, id))) { fecharJanela(); atualizarTudo(); } break;
     case 'contratar': if (resultado(contratar(estado, id))) atualizarTudo(); break;
     case 'comprar': if (resultado(melhorarEquipamento(estado, id))) atualizarTudo(); break;
-    case 'encerrar': encerrar(); break;
+    case 'comecar-dia': comecarDia(); break;
+    case 'adiantar': if (relogio) passarTurno(); break;
     case 'fechar': fecharJanela(); atualizarTudo(); break;
-    case 'menu': janelaTitulo(); break;
+    case 'menu': pararRelogio(); janelaTitulo(); break;
     case 'novo': comecar(true); break;
     case 'continuar': comecar(false); break;
     case 'zoom-mais': cena?.zoom(1.2); break;
@@ -411,7 +455,7 @@ document.addEventListener('click', (ev) => {
   }
 });
 $('#janela').addEventListener('click', (ev) => {
-  if (ev.target.id === 'janela' && estado) { fecharJanela(); atualizarTudo(); }
+  if (ev.target.id === 'janela' && estado && !$('#janela .titulo')) { fecharJanela(); atualizarTudo(); }
 });
 
 // ---------- Começo ----------
