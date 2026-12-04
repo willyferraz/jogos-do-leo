@@ -8,20 +8,20 @@ import './estilo.css';
 import { AREAS, ATRIBUTOS, LISTA_ATRIBUTOS, TIPOS_EVENTO, EQUIPAMENTOS, NOME_EQUIPAMENTO, DIAS_SEMANA, MESES } from './logica/dados.js';
 import {
   criarSorteio, novoJogo, aceitarPedido, recusarPedido, alternarEscala, previsao, conceito, encerrarDia,
-  contratar, dispensar, treinar, melhorarEquipamento, precoMelhoria, folhaMensal, repasseMensal,
+  contratar, dispensar, treinar, melhorarEquipamento, precoMelhoria, bonusMensal, custoRequisicao,
   cargoAtual, mesDoDia, diaDaSemana, tecnicoLivreNoDia, melhorArea, CUSTO_CURSO, DIAS_CURSO, exigencia, nomeLocal,
 } from './logica/jogo.js';
 import { criarCena } from './mapa/iso.js';
 import { SALA_BASE, SALA_TREINO, SALA_DOCA } from './mapa/planta.js';
 
-const CHAVE = 'suav-jogo-v2';
+const CHAVE = 'suav-jogo-v3';
 let estado = null;
 let sorteio = criarSorteio();
 let aba = 'pedidos';
 let cena = null;
 
 const $ = (sel) => document.querySelector(sel);
-const reais = (v) => (v < 0 ? '-' : '') + 'R$ ' + Math.abs(v).toLocaleString('pt-BR');
+const estrelas = (v) => `⭐ ${v.toLocaleString('pt-BR')}`;
 const nomeDia = (d) => `${DIAS_SEMANA[diaDaSemana(d)]}, dia ${d}`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const iniciais = (n) => n.split(' ').map((p) => p[0]).join('').slice(0, 2);
@@ -57,7 +57,7 @@ function desenharTopo() {
   $('#topo').innerHTML = `
     <div class="logo"><h1>SUAV</h1><span>Suporte Audiovisual</span></div>
     <div class="indicador">${esc(mes)}<b>${nomeDia(estado.dia)}</b></div>
-    <div class="indicador">Verba do setor<b class="${estado.verba < 0 ? 'negativo' : ''}">${reais(estado.verba)}</b></div>
+    <div class="indicador" title="A moeda do jogo: vem do trabalho bem feito e compra servidores, cursos e equipamento">Reconhecimento<b>${estrelas(estado.reconhecimento)}</b></div>
     <div class="indicador">Reputação: ${cargoAtual(estado.reputacao)}
       <div class="barra-rep"><div style="width:${estado.reputacao}%"></div></div></div>
     <div class="espaco"></div>
@@ -148,7 +148,7 @@ function ondeEsta(t) {
 function cartaoTecnico(t, { botoes = '' } = {}) {
   return `<div class="tecnico">
       <div class="avatar" style="background:${corDoNome(t.nome)}">${iniciais(t.nome)}</div>
-      <div><h3>${esc(t.nome)}</h3><div class="sub">Forte em ${ATRIBUTOS[melhorArea(t)].nome} · ${reais(t.salario)}/mês</div></div>
+      <div><h3>${esc(t.nome)}</h3><div class="sub">Forte em ${ATRIBUTOS[melhorArea(t)].nome}</div></div>
     </div>
     <div class="habs">${LISTA_ATRIBUTOS.map((a) => `<span title="${ATRIBUTOS[a].nome}: ${ATRIBUTOS[a].efeito}" class="${t.atributos[a] >= 8 ? 'alto' : t.atributos[a] <= 3 ? 'baixo' : ''}">${ATRIBUTOS[a].icone} <small>${ATRIBUTOS[a].nome.slice(0, 5)}</small> ${t.atributos[a]}</span>`).join('')}</div>
     ${t.energia != null && t.eventos != null ? `<div class="estado-tec"><span>⚡ Energia ${t.energia}%</span><span>🙂 Ânimo ${t.moral}%</span><span>🎬 ${t.eventos} eventos</span></div>` : ''}
@@ -156,21 +156,20 @@ function cartaoTecnico(t, { botoes = '' } = {}) {
 }
 
 function conteudoEquipe() {
-  const folha = folhaMensal(estado);
-  let h = `<p class="dica">Folha mensal: <b>${reais(folha)}</b>. Repasse esperado no fim do mês: <b>${reais(repasseMensal(estado.reputacao))}</b>. Toque num servidor no mapa para ver a ficha.</p>`;
+  let h = `<p class="dica">Você tem <b>${estrelas(estado.reconhecimento)}</b> de Reconhecimento. No fim do mês a Mesa Diretora reconhece o setor com mais <b>${estrelas(bonusMensal(estado.reputacao))}</b>. Toque num servidor no mapa para ver a ficha.</p>`;
   h += estado.equipe.map((t) => `<div class="cartao">${cartaoTecnico(t)}
       <div class="sub" style="margin-top:6px">${ondeEsta(t)}</div>
       <div class="linha"><button class="btn" data-acao="ficha" data-id="${t.id}">Ficha e cursos</button></div></div>`).join('');
-  h += `<h3 style="margin:16px 0 8px">Candidatos do mês</h3>`;
+  h += `<h3 style="margin:16px 0 8px">Servidores disponíveis este mês</h3><p class="dica">Cada servidor a mais custa mais caro (a Casa cede gente com cada vez mais dor no coração). Máximo de 10.</p>`;
   h += estado.candidatos.length
     ? estado.candidatos.map((c) => `<div class="cartao">${cartaoTecnico({ ...c, energia: null })}
-      <div class="linha"><button class="btn sim" data-acao="contratar" data-id="${c.id}">Contratar</button></div></div>`).join('')
+      <div class="linha"><button class="btn sim" data-acao="contratar" data-id="${c.id}" ${estado.reconhecimento < custoRequisicao(estado, c) || estado.equipe.length >= 10 ? 'disabled' : ''}>Trazer para o setor por ${estrelas(custoRequisicao(estado, c))}</button></div></div>`).join('')
     : '<p class="vazio">Novos currículos chegam no começo do mês.</p>';
   return h;
 }
 
 function conteudoCompras() {
-  return `<p class="dica">Equipamento melhor ajuda em todos os eventos e diminui as chances de pane. Verba atual: <b>${reais(estado.verba)}</b>.</p>` +
+  return `<p class="dica">Equipamento melhor ajuda em todos os eventos e diminui as chances de pane. Você tem <b>${estrelas(estado.reconhecimento)}</b>.</p>` +
     Object.keys(EQUIPAMENTOS).map((a) => {
       const n = estado.equipamentos[a];
       const preco = precoMelhoria(estado, a);
@@ -178,7 +177,7 @@ function conteudoCompras() {
         <h3>${NOME_EQUIPAMENTO[a].icone} ${NOME_EQUIPAMENTO[a].nome} · nível ${n}</h3>
         <div class="sub">Hoje: ${EQUIPAMENTOS[a][n - 1]}</div>
         ${preco != null ? `<div class="linha"><span class="sub">Próximo: <b>${EQUIPAMENTOS[a][n]}</b></span></div>
-        <div class="linha"><button class="btn sim" data-acao="comprar" data-id="${a}" ${estado.verba < preco ? 'disabled' : ''}>Comprar por ${reais(preco)}</button></div>`
+        <div class="linha"><button class="btn sim" data-acao="comprar" data-id="${a}" ${estado.reconhecimento < preco ? 'disabled' : ''}>Investir ${estrelas(preco)}</button></div>`
         : '<div class="linha"><span class="etiqueta">Melhor equipamento possível</span></div>'}
       </div>`;
     }).join('');
@@ -297,9 +296,9 @@ function janelaFicha(id) {
       <div class="medidor"><div class="${t.atributos[a] >= 8 ? 'q-otimo' : t.atributos[a] >= 5 ? 'q-bom' : t.atributos[a] >= 3 ? 'q-medio' : 'q-ruim'}" style="width:${t.atributos[a] * 10}%"></div></div><b>${t.atributos[a]}</b>
       <small>${ATRIBUTOS[a].efeito}</small></div>`).join('')}</div>
     <h3 style="margin:14px 0 4px">Mandar para um curso</h3>
-    <p class="dica">${reais(CUSTO_CURSO)}, ${DIAS_CURSO} dias na sala de Treinamento, +2 no atributo escolhido. Pontualidade não tem curso.</p>
+    <p class="dica">${estrelas(CUSTO_CURSO)}, ${DIAS_CURSO} dias na sala de Treinamento, +2 no atributo escolhido. Pontualidade não tem curso.</p>
     <div class="linha" style="display:flex;gap:6px;flex-wrap:wrap">
-      ${LISTA_ATRIBUTOS.filter((a) => a !== 'pontualidade').map((a) => `<button class="btn azul" title="${ATRIBUTOS[a].efeito}" data-acao="treinar" data-id="${t.id}" data-area="${a}" ${emCurso || estado.verba < CUSTO_CURSO || t.atributos[a] >= 10 ? 'disabled' : ''}>${ATRIBUTOS[a].icone} ${ATRIBUTOS[a].nome}</button>`).join('')}
+      ${LISTA_ATRIBUTOS.filter((a) => a !== 'pontualidade').map((a) => `<button class="btn azul" title="${ATRIBUTOS[a].efeito}" data-acao="treinar" data-id="${t.id}" data-area="${a}" ${emCurso || estado.reconhecimento < CUSTO_CURSO || t.atributos[a] >= 10 ? 'disabled' : ''}>${ATRIBUTOS[a].icone} ${ATRIBUTOS[a].nome}</button>`).join('')}
     </div>
     <div class="rodape">
       <button class="btn nao" data-acao="dispensar" data-id="${t.id}">Dispensar</button>
@@ -312,10 +311,10 @@ function janelaRelatorio(rel) {
     <div class="resultado" style="border-color:var(--${{ otimo: 'verde', bom: 'azul', medio: 'laranja', ruim: 'vermelho' }[r.conceito.classe]})">
       <b>${TIPOS_EVENTO[r.tipo].icone} ${esc(r.titulo)}</b><br>
       <span class="t-${r.conceito.classe}"><b>${r.conceito.nome}</b> · qualidade ${r.qualidade}%</span>
-      · reputação ${r.deltaRep > 0 ? '+' : ''}${r.deltaRep}
+      · reputação ${r.deltaRep > 0 ? '+' : ''}${r.deltaRep}${r.ganho ? ` · <b style="color:var(--destaque)">+${estrelas(r.ganho)}</b>` : ''}
       <ul>${[...r.incidentes.map((i) => `${ATRIBUTOS[i.area].icone} ${esc(i.texto)}${i.consertado ? ` <b class="t-otimo">${esc(i.consertado)}</b>` : ''}`), r.conversa && esc(r.conversa), r.elogio, ...r.evolucoes.map((x) => `⭐ ${esc(x)}`)].filter(Boolean).map((x) => `<li>${x}</li>`).join('')}</ul>
     </div>`).join('');
-  const mes = rel.mes ? `<div class="resultado"><b>💰 Virada do mês</b><ul><li>Repasse da Casa: ${reais(rel.mes.repasse)}</li><li>Salários pagos: ${reais(rel.mes.folha)}</li><li>Chegaram currículos novos na aba Equipe.</li></ul></div>` : '';
+  const mes = rel.mes ? `<div class="resultado"><b>📅 Virada do mês</b><ul><li>A Mesa Diretora reconheceu o setor: +${estrelas(rel.mes.bonus)}</li><li>Tem servidores novos disponíveis na aba Equipe.</li></ul></div>` : '';
   const avisos = rel.avisos.length ? `<div class="resultado"><b>📌 Avisos</b><ul>${rel.avisos.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>` : '';
   const fim = rel.fim ? `<div class="resultado" style="border-color:var(--destaque)"><b>${rel.fim.tipo === 'vitoria' ? '🏆' : '📉'} ${esc(rel.fim.texto)}</b></div>` : '';
   abrirJanela(`
@@ -342,9 +341,9 @@ function janelaTitulo() {
       <div class="regras">
         Você assumiu a chefia do setor de audiovisual da Casa. Todo dia chegam pedidos de
         comissões, gabinetes e da Mesa Diretora. <b>Aceite</b> os eventos, <b>escale</b> a equipe certa,
-        cuide do cansaço e do ânimo do pessoal, <b>contrate</b>, mande para <b>cursos</b> e <b>compre equipamento</b>.
-        Eventos bem feitos dão reputação; reputação traz mais verba e eventos maiores. Chegue ao fim do ano sem
-        deixar o setor no vermelho.
+        cuide do cansaço e do ânimo do pessoal. Trabalho bem feito rende <b>⭐ Reconhecimento</b>, que você troca por
+        <b>novos servidores</b>, <b>cursos</b> e <b>investimento em equipamento</b>. Eventos bons também dão reputação,
+        que abre eventos maiores. Chegue ao fim do ano com a reputação de pé.
       </div>
       <div class="versao">versão ${__VERSAO__}</div>
     </div>`);

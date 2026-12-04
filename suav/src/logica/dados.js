@@ -34,7 +34,7 @@ export const LOCAIS = {
 
 // demanda: quanto de cada área o evento precisa (habilidade da equipe + equipamento).
 // equipe: [mínimo, máximo] de técnicos. repMin: reputação para o pedido começar a aparecer.
-// premio: reputação ganha num evento excelente. cansaco: energia que cada técnico gasta.
+// premio: reputação ganha num evento excelente (e o Reconhecimento ganho é premio × 10). cansaco: energia que cada técnico gasta.
 export const TIPOS_EVENTO = {
   comissao: {
     nome: 'Reunião de Comissão', icone: '🗂️', local: 'multiuso',
@@ -107,7 +107,7 @@ export const EQUIPAMENTOS = {
   transmissao: ['Notebook e uma live improvisada', 'Encoder dedicado', 'Link de internet reserva', 'Central de transmissão com legendas'],
 };
 export const NOME_EQUIPAMENTO = { audio: { nome: 'Som', icone: '🎙️' }, video: { nome: 'Câmeras', icone: '🎥' }, transmissao: { nome: 'Transmissão', icone: '📡' } };
-export const PRECO_NIVEL = [0, 4000, 9000, 18000]; // preço para chegar ao nível 1, 2, 3, 4
+export const PRECO_NIVEL = [0, 90, 200, 380]; // em ⭐ Reconhecimento, para chegar ao nível 1, 2, 3, 4
 export const BONUS_NIVEL = [0, 2, 4, 7, 10]; // quanto cada nível soma na área
 
 export const PRIMEIROS_NOMES = [

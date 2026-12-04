@@ -54,7 +54,7 @@ export function criarTecnico(estado, sorteio, nivel = 1) {
     xp: Object.fromEntries(LISTA_ATRIBUTOS.map((a) => [a, 0])),
     energia: 100,
     moral: 70,
-    salario: Math.round((1200 + tecnico * 160 + jeito * 60) / 50) * 50,
+    custo: Math.round((tecnico * 2.2 + jeito * 1.2) / 5) * 5, // em ⭐ Reconhecimento, para trazer ao setor
     treinandoAte: null, // dia em que volta do curso
     eventos: 0,
   };
@@ -67,10 +67,10 @@ export function melhorArea(tecnico) {
 // ---------- Estado inicial ----------
 export function novoJogo(sorteio, nomeGestor = 'Você') {
   const estado = {
-    versao: 2,
+    versao: 3,
     gestor: nomeGestor,
     dia: 1,
-    verba: 12000,
+    reconhecimento: 60, // ⭐ a moeda do jogo: vem do trabalho bem feito
     reputacao: 10,
     equipe: [],
     candidatos: [],
@@ -342,6 +342,9 @@ export function realizarEvento(estado, ev, sorteio) {
     }
   }
   estado.reputacao = limitar(estado.reputacao + deltaRep, 0, 100);
+  // ⭐ Reconhecimento: quanto melhor e maior o evento, mais a equipe e o gestor são reconhecidos.
+  const ganho = Math.round(t.premio * 10 * { otimo: 1, bom: 0.6, medio: 0.25, ruim: 0 }[c.classe] + (deltaRep > 0 && conversa ? 5 : 0));
+  estado.reconhecimento += ganho;
 
   const evolucoes = [];
   for (const tec of equipe) {
@@ -364,7 +367,7 @@ export function realizarEvento(estado, ev, sorteio) {
     }
   }
   const elogio = c.classe === 'otimo' ? sorteio.escolher(ELOGIOS) : null;
-  const resultado = { id: ev.id, titulo: ev.titulo, tipo: ev.tipo, sala: ev.sala, dia: ev.dia, qualidade, conceito: c, deltaRep, incidentes, evolucoes, elogio, conversa, escala: [...ev.escala] };
+  const resultado = { id: ev.id, titulo: ev.titulo, tipo: ev.tipo, sala: ev.sala, dia: ev.dia, qualidade, conceito: c, deltaRep, ganho, incidentes, evolucoes, elogio, conversa, escala: [...ev.escala] };
   estado.historico.unshift(resultado);
   estado.historico.length = Math.min(estado.historico.length, 60);
   return resultado;
@@ -372,13 +375,23 @@ export function realizarEvento(estado, ev, sorteio) {
 const consertaveis = (l) => l.filter((i) => i.area !== 'pontualidade'); // atraso não tem conserto
 
 // ---------- Gestão ----------
+// Quanto maior a equipe, mais difícil convencer a Casa a ceder mais alguém (+35% por servidor além de 2).
+export function custoRequisicao(estado, candidato) {
+  return Math.round((candidato.custo * (1 + 0.35 * Math.max(0, estado.equipe.length - 2))) / 5) * 5;
+}
+
+// Trazer um servidor novo para o setor custa Reconhecimento (é o gestor "gastando crédito" com a Casa).
 export function contratar(estado, candidatoId) {
   const i = estado.candidatos.findIndex((c) => c.id === candidatoId);
   if (i < 0) return { ok: false, motivo: 'Candidato não encontrado.' };
-  if (estado.equipe.length >= 10) return { ok: false, motivo: 'A sala técnica não cabe mais ninguém.' };
-  const [c] = estado.candidatos.splice(i, 1);
+  if (estado.equipe.length >= 10) return { ok: false, motivo: 'A sala do setor não cabe mais ninguém.' };
+  const c = estado.candidatos[i];
+  const custo = custoRequisicao(estado, c);
+  if (estado.reconhecimento < custo) return { ok: false, motivo: `Precisa de ⭐ ${custo} de Reconhecimento.` };
+  estado.candidatos.splice(i, 1);
+  estado.reconhecimento -= custo;
   estado.equipe.push(c);
-  noticia(estado, `${c.nome} entrou para a equipe. Já ganhou um crachá e uma caneca.`);
+  noticia(estado, `${c.nome} chegou ao setor. Já ganhou um crachá e uma caneca.`);
   return { ok: true };
 }
 
@@ -393,7 +406,7 @@ export function dispensar(estado, tecnicoId) {
   return { ok: true };
 }
 
-export const CUSTO_CURSO = 1200;
+export const CUSTO_CURSO = 30; // em ⭐ Reconhecimento
 export const DIAS_CURSO = 3;
 
 export function treinar(estado, tecnicoId, area) {
@@ -402,8 +415,8 @@ export function treinar(estado, tecnicoId, area) {
   if (t.treinandoAte && estado.dia < t.treinandoAte) return { ok: false, motivo: 'Já está em um curso.' };
   if (area === 'pontualidade') return { ok: false, motivo: 'Pontualidade não se aprende em curso. 😅' };
   if (t.atributos[area] >= 10) return { ok: false, motivo: 'Já está no máximo nesse atributo.' };
-  if (estado.verba < CUSTO_CURSO) return { ok: false, motivo: 'Falta verba para o curso.' };
-  estado.verba -= CUSTO_CURSO;
+  if (estado.reconhecimento < CUSTO_CURSO) return { ok: false, motivo: 'Falta Reconhecimento para o curso.' };
+  estado.reconhecimento -= CUSTO_CURSO;
   t.treinandoAte = estado.dia + DIAS_CURSO;
   t.cursoArea = area;
   for (const ev of estado.agenda) if (ev.dia < t.treinandoAte) ev.escala = ev.escala.filter((x) => x !== tecnicoId);
@@ -419,19 +432,16 @@ export function precoMelhoria(estado, area) {
 export function melhorarEquipamento(estado, area) {
   const preco = precoMelhoria(estado, area);
   if (preco == null) return { ok: false, motivo: 'Já é o melhor equipamento.' };
-  if (estado.verba < preco) return { ok: false, motivo: 'Falta verba.' };
-  estado.verba -= preco;
+  if (estado.reconhecimento < preco) return { ok: false, motivo: 'Falta Reconhecimento.' };
+  estado.reconhecimento -= preco;
   estado.equipamentos[area]++;
   noticia(estado, `Chegou equipamento novo de ${NOME_EQUIPAMENTO[area].nome}! Depois de só três meses de licitação.`);
   return { ok: true };
 }
 
-export function folhaMensal(estado) {
-  return estado.equipe.reduce((s, t) => s + t.salario, 0);
-}
-
-export function repasseMensal(reputacao) {
-  return 8000 + reputacao * 110;
+// Bônus do mês: a Mesa Diretora reconhece o setor conforme a reputação.
+export function bonusMensal(reputacao) {
+  return Math.round(reputacao / 2);
 }
 
 // ---------- Encerrar o dia ----------
@@ -467,19 +477,14 @@ export function encerrarDia(estado, sorteio) {
     }
   }
 
-  // Virada de mês: repasse da Casa e pagamento da equipe.
+  // Virada de mês: bônus de reconhecimento da Mesa Diretora e currículos novos.
   if (mesDoDia(estado.dia) !== mesDoDia(hoje)) {
-    const repasse = repasseMensal(estado.reputacao);
-    const folha = folhaMensal(estado);
-    estado.verba += repasse - folha;
+    const bonus = bonusMensal(estado.reputacao);
+    estado.reconhecimento += bonus;
     // A Mesa Diretora sempre quer mais: a reputação esfria um pouco todo mês.
     estado.reputacao = limitar(estado.reputacao - 3, 0, 100);
-    relatorio.mes = { repasse, folha };
+    relatorio.mes = { bonus };
     estado.candidatos = sortearCandidatos(estado, sorteio);
-    if (estado.verba < 0) {
-      estado.mesesNoVermelho = (estado.mesesNoVermelho ?? 0) + 1;
-      relatorio.avisos.push('O setor fechou o mês no vermelho! Mais um mês assim e a Mesa Diretora troca a chefia.');
-    } else estado.mesesNoVermelho = 0;
   }
 
   // Novos pedidos (mais reputação, mais gente pedindo).
@@ -489,7 +494,6 @@ export function encerrarDia(estado, sorteio) {
 
   // Fim de jogo.
   if (estado.reputacao <= 0) estado.fim = { tipo: 'derrota', texto: 'A reputação do SUAV chegou a zero. A Mesa Diretora nomeou outra pessoa para a chefia.' };
-  else if ((estado.mesesNoVermelho ?? 0) >= 2) estado.fim = { tipo: 'derrota', texto: 'Dois meses seguidos no vermelho. A Diretoria-Geral assumiu o setor.' };
   else if (mesDoDia(estado.dia) >= 10) estado.fim = { tipo: 'vitoria', texto: `Fim da sessão legislativa! Você terminou o ano como "${cargoAtual(estado.reputacao)}".` };
   if (estado.fim) relatorio.fim = estado.fim;
 

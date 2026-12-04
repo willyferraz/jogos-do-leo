@@ -23,10 +23,10 @@ function jogarSozinho(semente, dias) {
   return e;
 }
 
-test('o jogo começa com equipe, verba e pedidos', () => {
+test('o jogo começa com equipe, reconhecimento e pedidos', () => {
   const e = novoJogo(criarSorteio(1));
   assert.equal(e.equipe.length, 2);
-  assert.ok(e.verba > 0);
+  assert.ok(e.reconhecimento > 0);
   assert.ok(e.pedidos.length >= 2);
   assert.equal(e.candidatos.length, 3);
 });
@@ -62,14 +62,15 @@ test('evento sem ninguém escalado é um desastre e tira reputação', () => {
   assert.ok(e.reputacao < rep);
 });
 
-test('curso e equipamento custam verba e melhoram a equipe', () => {
+test('curso e equipamento custam reconhecimento e melhoram a equipe', () => {
   const s = criarSorteio(5);
   const e = novoJogo(s);
   const t = e.equipe[0];
   const antes = t.atributos.reparo;
-  const verba = e.verba;
+  e.reconhecimento = 500;
+  const antesR = e.reconhecimento;
   assert.ok(treinar(e, t.id, 'reparo').ok);
-  assert.ok(e.verba < verba);
+  assert.ok(e.reconhecimento < antesR);
   for (let i = 0; i < 3; i++) encerrarDia(e, s);
   assert.equal(t.atributos.reparo, Math.min(10, antes + 2));
   assert.ok(melhorarEquipamento(e, 'audio').ok);
@@ -78,10 +79,20 @@ test('curso e equipamento custam verba e melhoram a equipe', () => {
 
 test('contratar e dispensar mexem na equipe', () => {
   const e = novoJogo(criarSorteio(6));
+  e.reconhecimento = 0;
+  assert.equal(contratar(e, e.candidatos[0].id).ok, false); // sem Reconhecimento não vem ninguém
+  e.reconhecimento = 500;
   assert.ok(contratar(e, e.candidatos[0].id).ok);
+  assert.ok(e.reconhecimento < 500);
   assert.equal(e.equipe.length, 3);
   assert.ok(dispensar(e, e.equipe[2].id).ok);
   assert.equal(e.equipe.length, 2);
+});
+
+test('eventos bem feitos dão Reconhecimento', () => {
+  const e = jogarSozinho(11, 20);
+  assert.ok(e.historico.some((h) => h.ganho > 0));
+  assert.ok(e.reconhecimento > 60);
 });
 
 test('um jogador cuidadoso consegue sobreviver aos primeiros dois meses na maioria das partidas', () => {

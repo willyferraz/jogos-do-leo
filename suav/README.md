@@ -1,9 +1,10 @@
 # SUAV - Suporte Audiovisual 🎙️
 
-Um jogo de gestão (no estilo "tycoon") em que você chefia o setor de audiovisual de uma
+Um jogo de gestão (no estilo "tycoon") em que você é o gestor da equipe de audiovisual de uma
 Assembleia Legislativa. Todo dia chegam pedidos de comissões, gabinetes e da Mesa Diretora;
-você aceita os eventos, escala a equipe, cuida do cansaço e do ânimo do pessoal, contrata,
-manda para cursos e compra equipamento. O prédio aparece em visão isométrica, com a equipe
+você aceita os eventos, escala a equipe e cuida do cansaço e do ânimo do pessoal. O trabalho bem
+feito rende **⭐ Reconhecimento**, a moeda do jogo, que você troca por novos servidores, cursos
+e investimento em equipamento. O prédio aparece em visão isométrica, com a equipe
 andando de verdade pelos corredores até o evento.
 
 Feito com [Vite](https://vite.dev/) e JavaScript puro (o mapa é desenhado num `<canvas>`, sem imagens).
@@ -41,15 +42,16 @@ Para rodar os testes: `npm test`.
 - **Encerrar o dia**: os eventos de hoje acontecem. Pode dar microfonia, live caindo, câmera
   filmando o teto... Quanto mais preparada a equipe, menos imprevistos.
   Eventos bons dão reputação e experiência (os servidores melhoram sozinhos com o tempo).
-- **Equipe**: contrate candidatos (chegam currículos novos todo mês), mande para cursos
-  (3 dias na sala de Treinamento, +2 no atributo) ou dispense.
-- **Compras**: Som, Câmeras e Transmissão têm 4 níveis cada; Som ajuda o Áudio, Câmeras e
+- **⭐ Reconhecimento**: cada evento rende Reconhecimento conforme o tamanho e a qualidade
+  (Impecável vale tudo, Bom 60%, Deu pro gasto 25%, Desastre nada). No fim do mês a Mesa Diretora
+  ainda dá um bônus conforme a reputação. Não tem salário nem verba: é tudo Reconhecimento.
+- **Equipe**: traga servidores novos para o setor (novos nomes todo mês; cada um a mais custa 35% mais,
+  até 10), mande para cursos (⭐ 30, 3 dias na sala de Treinamento, +2 no atributo) ou dispense.
+- **Compras** (investimentos): Som, Câmeras e Transmissão têm 4 níveis cada (⭐ 90, 200 e 380); Som ajuda o Áudio, Câmeras e
   Transmissão ajudam o Vídeo, e equipamento velho quebra mais.
-- **Virada do mês** (a cada 20 dias úteis): a Casa faz o repasse (maior quanto mais reputação)
-  e os salários são pagos. A reputação esfria um pouco todo mês, e quanto mais famoso o setor,
-  mais a Casa exige.
-- **Fim**: o ano tem 10 meses de sessão legislativa. Perde quem zerar a reputação ou fechar
-  dois meses seguidos no vermelho.
+- **Reputação**: sobe com eventos bons e abre eventos maiores (e o cargo do gestor). Esfria um
+  pouco todo mês, e quanto mais famoso o setor, mais a Casa exige.
+- **Fim**: o ano tem 10 meses de sessão legislativa (um mês = 20 dias úteis). Perde quem zerar a reputação.
 
 ## O prédio
 
