@@ -380,7 +380,7 @@ test('evento externo: sem imprevistos, com a van para carregar já no planejamen
 test('evoluções: por espaço, uma de cada vez, com recurso e projeto elaborado no posto de projeto', async () => {
   const { EVOLUCOES, ESPACOS_EVOLUCAO } = await import('../src/logica/dados.js');
   const { bonusEquipamento, iniciarProjeto, alternarProjeto, precoProjeto, alternarSuporte, nivelNoEspaco } = await import('../src/logica/jogo.js');
-  assert.deepEqual(Object.keys(EVOLUCOES), ['mesa', 'micSemFio', 'micComFio', 'exibicao', 'sinal']);
+  assert.deepEqual(Object.keys(EVOLUCOES), ['mesa', 'micSemFio', 'micComFio', 'exibicao', 'computador', 'sinal']);
   assert.equal(EVOLUCOES.exibicao.niveis.length, 4);
   const s = criarSorteio(2);
   const e = novoJogo(s);
@@ -441,4 +441,18 @@ test('equipamento evoluído reduz problemas técnicos e operacionais', async () 
   const velho = contar(false), novo = contar(true);
   assert.ok(novo.tecnicos < velho.tecnicos, `técnicos ${velho.tecnicos} -> ${novo.tecnicos}`);
   assert.ok(novo.operacionais < velho.operacionais, `operacionais ${velho.operacionais} -> ${novo.operacionais}`);
+});
+
+test('computador: em todas as cabines, e o da sala do setor acelera os projetos', async () => {
+  const { iniciarProjeto, rendimentoProjeto, nivelNoEspaco } = await import('../src/logica/jogo.js');
+  const e = novoJogo(criarSorteio(3));
+  for (const esp of ['p', 'a', '1', '5', 'externo', 's']) assert.equal(e.equipamentos[esp].computador, 1);
+  assert.equal(e.equipamentos.s.mesa, undefined); // a sala do setor só tem o computador do posto de projeto
+  e.reconhecimento = 1000;
+  assert.equal(iniciarProjeto(e, 's', 'mesa').ok, false);
+  const t = e.equipe[0];
+  const antes = rendimentoProjeto(t, e);
+  e.equipamentos.s.computador = 3;
+  assert.ok(rendimentoProjeto(t, e) > antes * 1.5);
+  assert.equal(nivelNoEspaco(e, 'p', 'computador'), 1);
 });

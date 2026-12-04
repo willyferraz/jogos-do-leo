@@ -2,7 +2,7 @@
 // o que aconteceu. Nada de tela aqui, assim dá para testar com `npm test`.
 import {
   ATRIBUTOS, LISTA_ATRIBUTOS, TECNICOS, TIPOS_EVENTO, LOCAIS, LUGARES_EXTERNOS, SOLICITANTES, TEMAS,
-  EVOLUCOES, LINHAS_POR_AREA, ESPACOS_EVOLUCAO, MAX_PROJETO, TRABALHO_NIVEL, PRIMEIROS_NOMES, SOBRENOMES, INCIDENTES, ATRASOS,
+  EVOLUCOES, LINHAS_POR_AREA, ESPACOS_EVOLUCAO, linhasDoEspaco, VELOCIDADE_PC_PROJETO, MAX_PROJETO, TRABALHO_NIVEL, PRIMEIROS_NOMES, SOBRENOMES, INCIDENTES, ATRASOS,
   ESQUECIMENTOS, ELOGIOS, CARGOS, INICIO, FIM, TURNOS, DIFICULDADES, RECURSOS, RECURSOS_POR_TIPO, IMPREVISTOS,
   POSTOS,
 } from './dados.js';
@@ -83,7 +83,7 @@ export function novoJogo(sorteio, nomeGestor = 'Você') {
     equipe: [],
     candidatos: [],
     // Nível de cada linha de evolução em cada espaço: { p: { mesa: 1, ... }, a: {...}, '1': {...}, externo: {...} }
-    equipamentos: Object.fromEntries(Object.keys(ESPACOS_EVOLUCAO).map((esp) => [esp, Object.fromEntries(Object.keys(EVOLUCOES).map((l) => [l, 1]))])),
+    equipamentos: Object.fromEntries(Object.keys(ESPACOS_EVOLUCAO).map((esp) => [esp, Object.fromEntries(linhasDoEspaco(esp).map((l) => [l, 1]))])),
     projeto: null, // projeto de evolução em elaboração: { espaco, linha, nivel, total, feito }
     projetoEquipe: [[], [], []], // quem está no posto de projeto em cada turno de hoje
     fase: 'planejamento', // planejamento (escalar a equipe) ou operacao (o dia rodando)
@@ -269,11 +269,11 @@ export function precoProjeto(estado, espaco, linha) {
   return Math.round((EVOLUCOES[linha].preco[n] * ESPACOS_EVOLUCAO[espaco].fator) / 5) * 5;
 }
 export const trabalhoProjeto = (espaco, nivel) => Math.round(TRABALHO_NIVEL * nivel * (0.5 + ESPACOS_EVOLUCAO[espaco].fator / 2));
-// Quanto um servidor rende num turno no posto de projeto.
-export const rendimentoProjeto = (t) => t.atributos.projetos * (0.5 + t.energia / 200);
+// Quanto um servidor rende num turno no posto de projeto (o computador da sala do setor acelera).
+export const rendimentoProjeto = (t, estado) => t.atributos.projetos * (0.5 + t.energia / 200) * (estado ? VELOCIDADE_PC_PROJETO[nivelNoEspaco(estado, 's', 'computador') - 1] : 1);
 
 export function iniciarProjeto(estado, espaco, linha) {
-  if (!ESPACOS_EVOLUCAO[espaco] || !EVOLUCOES[linha]) return { ok: false, motivo: 'Projeto não encontrado.' };
+  if (!ESPACOS_EVOLUCAO[espaco] || !EVOLUCOES[linha] || !linhasDoEspaco(espaco).includes(linha)) return { ok: false, motivo: 'Projeto não encontrado.' };
   if (estado.projeto) return { ok: false, motivo: 'Já tem um projeto em elaboração. O posto de projeto faz um de cada vez.' };
   const preco = precoProjeto(estado, espaco, linha);
   if (preco == null) return { ok: false, motivo: 'Esse equipamento já está no último nível.' };
@@ -312,7 +312,7 @@ function trabalharNoProjeto(estado, turno) {
   const pj = estado.projeto;
   if (!pj || !ids.length) return null;
   const equipe = ids.map((id) => estado.equipe.find((t) => t.id === id)).filter(Boolean);
-  const ganho = equipe.reduce((s, t) => s + rendimentoProjeto(t), 0);
+  const ganho = equipe.reduce((s, t) => s + rendimentoProjeto(t, estado), 0);
   pj.feito = Math.min(pj.total, pj.feito + ganho);
   for (const t of equipe) {
     t.energia = limitar(t.energia - 12, 0, 100);

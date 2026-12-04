@@ -100,12 +100,15 @@ Para rodar os testes: `npm test`.
 
   | Área | Linha | Níveis |
   | --- | --- | --- |
-  | 🎙️ Áudio | 🎛️ Mesa de som | analógica → digital (⭐ 120) → processadores digitais integrados (⭐ 300) |
-  | 🎙️ Áudio | 🎤 Microfones sem fio | entrada → profissionais (⭐ 120) → nível Super Bowl (⭐ 300) |
-  | 🎙️ Áudio | 🎙️ Microfones com fio | entrada → profissionais (⭐ 100) → padrão ONU (⭐ 260) |
-  | 🎥 Vídeo | 🖥️ Exibição | projetor antigo → projetor a laser (⭐ 100) → painel LED SMD (⭐ 220) → painel LED COB fine pitch (⭐ 420) |
+  | 🎙️ Áudio | 🎛️ Mesa de som | mesa analógica com fader chiando → mesa digital de 32 canais (⭐ 120) → console digital com processamento integrado (⭐ 300) |
+  | 🎙️ Áudio | 🎤 Microfones sem fio | sem fio que come pilha AA → sem fio digital profissional (⭐ 120) → nível Super Bowl (⭐ 300) |
+  | 🎙️ Áudio | 🎙️ Microfones com fio | microfone de karaokê com mau contato → dinâmico profissional (⭐ 100) → microfones de mesa padrão ONU (⭐ 260) |
+  | 🎥 Vídeo | 🖥️ Exibição | projetor com lâmpada gasta → projetor a laser (⭐ 100) → painel LED SMD (⭐ 220) → painel LED COB fine pitch (⭐ 420) |
+  | 🎥 Vídeo | 💻 Computador | PC 486 com Windows 95 → desktop i5 que veio na licitação (⭐ 100) → workstation com placa de vídeo de ponta (⭐ 260) |
   | 🎥 Vídeo | 🔀 Distribuição de sinal | splitter HDMI do AliExpress → switch de vídeo (⭐ 120) → processadora de vídeo (⭐ 300) |
 
+  Todas as cabines têm computador (no posto de vídeo, e no posto unificado do multiuso, junto com a mesa de som).
+  A **sala do SUAV** também tem o seu: o computador do posto de projeto, que acelera todos os projetos (×1; ×1,3; ×1,6).
   Cada linha soma na sua área naquele espaço e ajuda nos recursos e imprevistos que usam aquele equipamento
   (headset usa os microfones sem fio; música usa a mesa e os microfones; mídias usam a exibição e o sinal; gravação e
   participação remota usam o sinal). Quanto mais evoluído o equipamento do espaço, menos problemas: as falhas técnicas ficam mais raras e mais simples, e os problemas operacionais (mídia e música de última hora) aparecem menos, porque o equipamento novo dá conta sem virar imprevisto.

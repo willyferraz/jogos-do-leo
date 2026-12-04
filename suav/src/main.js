@@ -5,7 +5,7 @@ import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import './estilo.css';
-import { AREAS, ATRIBUTOS, LISTA_ATRIBUTOS, TIPOS_EVENTO, EVOLUCOES, ESPACOS_EVOLUCAO, MAX_PROJETO, DIAS_SEMANA, MESES, TURNOS, RECURSOS, IMPREVISTOS, DIFICULDADES, POSTOS } from './logica/dados.js';
+import { AREAS, ATRIBUTOS, LISTA_ATRIBUTOS, TIPOS_EVENTO, EVOLUCOES, ESPACOS_EVOLUCAO, MAX_PROJETO, linhasDoEspaco, VELOCIDADE_PC_PROJETO, DIAS_SEMANA, MESES, TURNOS, RECURSOS, IMPREVISTOS, DIFICULDADES, POSTOS } from './logica/dados.js';
 import {
   criarSorteio, novoJogo, alternarEscala, previsao, conceito, iniciarDia, 
   contratar, dispensar, treinar, bonusMensal, custoRequisicao,
@@ -18,7 +18,7 @@ import {
 import { criarCena } from './mapa/iso.js';
 import { SALA_BASE, SALA_TREINO, SALA_DOCA } from './mapa/planta.js';
 
-const CHAVE = 'suav-jogo-v8';
+const CHAVE = 'suav-jogo-v9';
 const DURACAO_TURNO = 7000; // milissegundos de cada turno na tela (dá tempo da equipe andar)
 let estado = null;
 let sorteio = criarSorteio();
@@ -253,7 +253,10 @@ function conteudoCompras() {
       <div class="linha">${botao}</div>
     </div>`;
   };
-  const grupo = (area, titulo) => `<h3 class="turno">${titulo}</h3>` + Object.keys(EVOLUCOES).filter((l) => EVOLUCOES[l].area === area).map(linha).join('');
+  const grupo = (area, titulo) => {
+    const ls = linhasDoEspaco(esp).filter((l) => EVOLUCOES[l].area === area);
+    return ls.length ? `<h3 class="turno">${titulo}</h3>` + ls.map(linha).join('') : '';
+  };
   const abas = Object.entries(ESPACOS_EVOLUCAO).map(([k, v]) => `<button class="chip ${k === esp ? 'ativo' : ''}" data-acao="espaco-projeto" data-id="${k}">${esc(v.nome)}</button>`).join('');
   return `<p class="dica">Cada espaço tem o seu equipamento, e todos começam no nível 1. Uma evolução precisa de duas coisas:
     o <b>recurso</b> (⭐ Reconhecimento trocado por dinheiro) e o <b>projeto</b>, elaborado por até ${MAX_PROJETO} servidores no
@@ -261,7 +264,8 @@ function conteudoCompras() {
     Não dá para pular nível, e o posto faz um projeto de cada vez. Você tem <b>${estrelas(estado.reconhecimento)}</b>.</p>
     ${projetoAtualHtml()}
     <div class="postos-escolha" style="margin:10px 0">${abas}</div>`
-    + grupo('audio', `🎙️ Áudio · ${esc(ESPACOS_EVOLUCAO[esp].nome)}`) + grupo('video', `🎥 Vídeo · ${esc(ESPACOS_EVOLUCAO[esp].nome)}`);
+    + (esp === 's' ? `<p class="dica">O computador do posto de projeto acelera todos os projetos: ${VELOCIDADE_PC_PROJETO.map((v, i) => `nível ${i + 1} ×${String(v).replace('.', ',')}`).join(', ')}.</p>` : '')
+    + grupo('audio', `🎙️ Áudio · ${esc(ESPACOS_EVOLUCAO[esp].nome)}`) + grupo('video', `${esp === 's' ? '💻 Posto de projeto' : '🎥 Vídeo'} · ${esc(ESPACOS_EVOLUCAO[esp].nome)}`);
 }
 
 function conteudoNoticias() {
@@ -434,7 +438,7 @@ function janelaProjeto(turno) {
   const linhas = estado.equipe.map((tec) => {
     const marcado = lista.includes(tec.id);
     const livre = marcado || tecnicoLivre(estado, tec.id, estado.dia, null, null, turno);
-    const turnos = Math.ceil(falta / Math.max(0.5, rendimentoProjeto(tec)));
+    const turnos = Math.ceil(falta / Math.max(0.5, rendimentoProjeto(tec, estado)));
     return `<div class="escolha ${marcado ? 'marcado' : ''} ${!livre ? 'bloqueado' : ''}" data-acao="${livre ? 'alternar-projeto' : ''}" data-id="${tec.id}">
       <div class="avatar" style="background:${corDoNome(tec.nome)}">${iniciais(tec.nome)}</div>
       <div class="info"><b>${esc(tec.nome)}</b> ${!livre ? `<span class="etiqueta">${motivoOcupado(tec, estado.dia)}</span>` : ''}
