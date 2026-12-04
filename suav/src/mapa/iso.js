@@ -347,7 +347,9 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
   function balao(sala, texto, classe = '') {
     const c = centros[sala];
     if (!c) return;
-    baloes.push({ x: c.x, y: c.y, texto, classe, nasceu: performance.now() });
+    const agora = performance.now();
+    const pilha = baloes.filter((b) => b.sala === sala && agora - b.nasceu < 4500).length; // empilha na mesma sala
+    baloes.push({ x: c.x, y: c.y, sala, pilha, texto, classe, nasceu: agora });
   }
 
   function definirRotulo(sala, texto) {
@@ -449,7 +451,8 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
     const agora = performance.now();
     for (const b of baloes) {
       const idade = (agora - b.nasceu) / 1000;
-      const [sx, sy] = naTela(proj(b.x, b.y, 70 + idade * 10));
+      const [sx, sy0] = naTela(proj(b.x, b.y, 70 + idade * 10));
+      const sy = sy0 - b.pilha * 32;
       ctx.globalAlpha = Math.min(1, 4.5 - idade);
       ctx.font = '800 16px "Baloo 2", sans-serif';
       const w = ctx.measureText(b.texto).width + 20;
@@ -522,8 +525,16 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
   centralizar();
   requestAnimationFrame(quadro);
 
+  // Manda alguém da equipe correr até uma sala (ex.: o suporte indo resolver um imprevisto).
+  function enviarPara(id, sala) {
+    const p = pessoas.get(id);
+    if (!p || p.naVan) return;
+    p.sala = sala;
+    irPara(p, pisoLivre(sala));
+  }
+
   return {
-    sincronizarEquipe, definirPublico, balao, definirRotulo, zoom, centralizar,
+    sincronizarEquipe, enviarPara, definirPublico, balao, definirRotulo, zoom, centralizar,
     destacar: (id) => { destaque = id; },
     destacarSala: (s) => { destaqueSala = s; },
   };

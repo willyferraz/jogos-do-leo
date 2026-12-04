@@ -37,13 +37,36 @@ Para rodar os testes: `npm test`.
 - **O dia**: tem 3 turnos de operação, 🌅 manhã, ☀️ tarde e 🌙 noite, e o jogo segue o calendário
   de verdade (de segunda a domingo; no fim de semana os eventos são mais raros e só de alguns tipos).
   1. **Planejamento**: a agenda de hoje já está lançada nos espaços (aparece no mapa e na aba Agenda).
-     Escale a equipe de cada evento. A janela mostra a qualidade esperada, área por área, e os riscos
-     (chance de atraso, ninguém bom de reparo...). **Cada servidor trabalha só um turno por dia.**
+     Escale a equipe de cada evento e o suporte de cada turno. A janela mostra a satisfação esperada,
+     os recursos e os riscos (chance de atraso...). **Cada servidor trabalha só um turno por dia**, num evento ou no suporte.
   2. **Começar o dia**: os turnos rodam um depois do outro. Quem trabalha naquele turno vai até o
      espaço (ou sai de van pela doca), o evento acontece e o resultado aparece em cima da sala.
      Dá para adiantar o turno. Pode dar microfonia, live caindo, câmera filmando o teto...
      Eventos bons dão reputação, Reconhecimento e experiência (os servidores melhoram com o tempo).
   3. **Fim do dia**: resumo do dia e a agenda de amanhã é lançada. Volta para o planejamento.
+- **Satisfação do organizador**: cada evento termina com o organizador 😍 Encantado, 🙂 Satisfeito,
+  😐 Insatisfeito ou 😠 Furioso, conforme o desempenho da equipe. É ela que dá reputação e Reconhecimento.
+- **Recursos** (já se sabe no planejamento, aparecem como ícones no evento; as bolinhas são a dificuldade):
+
+  | Recurso | Dificuldade | Quem dá conta |
+  | --- | --- | --- |
+  | 💻 Participação remota | média | Vídeo + Foco |
+  | 🎸 Apresentação musical simples | média | Áudio |
+  | 🎻 Apresentação musical complexa | difícil | Áudio + Projetos |
+  | 🎧 Palestrante com headset | média | Áudio |
+  | 🖼️ Poucas mídias | fácil | Vídeo |
+  | 🎞️ Mídias | média | Vídeo + Organização |
+  | 📚 Muitas mídias | difícil | Vídeo + Organização |
+  | 📹 Gravação | fácil | Vídeo |
+
+  O melhor servidor da equipe para cada recurso tenta dar conta (com cansaço e equipamento pesando).
+  Ao escalar, o ícone fica verde (dá conta), laranja (no sufoco) ou vermelho (não dá conta).
+- **Imprevistos** (durante o evento): 📎 mídia de última hora (média), 🎤 apresentação musical de última
+  hora (difícil, ou muito difícil se for complexa), 🔊 falha de áudio e 📺 falha de vídeo (simples ou complexa).
+  Quem resolve é o **🛟 suporte do turno**: servidores escalados de plantão, que esperam na sala do SUAV
+  e correm até o evento. Os imprevistos de um turno acontecem ao mesmo tempo, então cada um do suporte
+  atende só um. Se faltar suporte, alguém da equipe do evento resolve, e a operação de áudio e/ou vídeo
+  dele fica sem ninguém enquanto isso (a satisfação cai mais).
 - **Eventos de dois turnos**: alguns eventos (seminários, sessões, externos grandes) ocupam dois
   turnos seguidos no mesmo espaço. Eles aparecem como 1ª e 2ª parte, cada uma com a sua equipe.
 - **⭐ Reconhecimento**: cada evento rende Reconhecimento conforme o tamanho e a qualidade

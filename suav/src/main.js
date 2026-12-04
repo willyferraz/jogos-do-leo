@@ -5,17 +5,17 @@ import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import './estilo.css';
-import { AREAS, ATRIBUTOS, LISTA_ATRIBUTOS, TIPOS_EVENTO, EQUIPAMENTOS, NOME_EQUIPAMENTO, DIAS_SEMANA, MESES, TURNOS } from './logica/dados.js';
+import { AREAS, ATRIBUTOS, LISTA_ATRIBUTOS, TIPOS_EVENTO, EQUIPAMENTOS, NOME_EQUIPAMENTO, DIAS_SEMANA, MESES, TURNOS, RECURSOS, IMPREVISTOS, DIFICULDADES } from './logica/dados.js';
 import {
   criarSorteio, novoJogo, alternarEscala, previsao, conceito, iniciarDia, realizarTurno,
   contratar, dispensar, treinar, melhorarEquipamento, precoMelhoria, bonusMensal, custoRequisicao,
   cargoAtual, dataDoDia, diaDaSemana, fimDeSemana, tecnicoLivre, eventoDoServidor, emCurso, melhorArea,
-  CUSTO_CURSO, DIAS_CURSO, exigencia, nomeLocal,
+  CUSTO_CURSO, DIAS_CURSO, exigencia, nomeLocal, alternarSuporte, suporteDoServidor,
 } from './logica/jogo.js';
 import { criarCena } from './mapa/iso.js';
 import { SALA_BASE, SALA_TREINO, SALA_DOCA } from './mapa/planta.js';
 
-const CHAVE = 'suav-jogo-v4';
+const CHAVE = 'suav-jogo-v5';
 const DURACAO_TURNO = 7000; // milissegundos de cada turno na tela (dá tempo da equipe andar)
 let estado = null;
 let sorteio = criarSorteio();
@@ -103,6 +103,17 @@ function demandaHtml(tipo) {
     <span>👥 ${t.equipe[0]}–${t.equipe[1]}</span></div>`;
 }
 
+const ROTULO_RES = { ok: 'a equipe dá conta', parcial: 'vai ser no sufoco', falhou: 'a equipe não dá conta' };
+function recursosHtml(e, prev) {
+  if (!e.recursos?.length) return '';
+  const status = Object.fromEntries((prev?.recursos ?? []).map((r) => [r.id, r]));
+  return `<div class="recursos">${e.recursos.map((id) => {
+    const r = RECURSOS[id];
+    const st = e.escala.length ? status[id]?.res : null;
+    return `<span class="recurso ${st ? `r-${st}` : ''}" title="${r.nome} (${DIFICULDADES[r.dif].nome})${st ? `: ${ROTULO_RES[st]}` : ''}">${r.icone}<i>${'●'.repeat(r.dif)}</i></span>`;
+  }).join('')}</div>`;
+}
+
 function medidor(q) {
   const c = conceito(q);
   return `<div class="medidor"><div class="q-${c.classe}" style="width:${q}%"></div></div><b class="t-${c.classe}">${q}%</b>`;
@@ -111,10 +122,10 @@ function medidor(q) {
 function conteudoAgenda() {
   const eventos = doDia();
   const planejando = estado.fase === 'planejamento';
-  const livres = estado.equipe.filter((t) => !emCurso(estado, t) && !eventoDoServidor(estado, t.id, estado.dia)).length;
+  const livres = estado.equipe.filter((t) => !emCurso(estado, t) && !eventoDoServidor(estado, t.id, estado.dia) && suporteDoServidor(estado, t.id) == null).length;
   let h = planejando
     ? `<p class="dica">A agenda de hoje já foi lançada nos espaços. Escale a equipe de cada evento e toque em <b>Começar o dia</b>.
-       Cada servidor trabalha <b>um turno por dia</b>. Livres agora: <b>${livres} de ${estado.equipe.length}</b>.</p>`
+       Cada servidor trabalha <b>um turno por dia</b>, num evento ou de 🛟 suporte (corre para onde der problema). Livres agora: <b>${livres} de ${estado.equipe.length}</b>.</p>`
     : `<p class="dica">O dia está rodando. A escala fica fechada até o planejamento de amanhã.</p>`;
   const feitos = estado.hojeResultados ?? [];
   if (!eventos.length && !feitos.length) {
@@ -126,20 +137,24 @@ function conteudoAgenda() {
     const prontos = feitos.filter((r) => r.turno === turno);
     if (!doTurno.length && !prontos.length) continue;
     const agora = !planejando && estado.turno === turno;
+    const sup = (estado.suporte?.[turno] ?? []).map((id) => estado.equipe.find((x) => x.id === id)?.nome.split(' ')[0]).filter(Boolean);
     h += `<h3 class="turno ${agora ? 'agora' : ''}">${turnoNome(turno)}${agora ? ' · agora' : ''}</h3>`;
+    h += `<div class="suporte-linha"><span>🛟 Suporte: ${sup.length ? `<b>${esc(sup.join(', '))}</b>` : '<span class="sub">ninguém de plantão</span>'}</span>
+      ${planejando ? `<button class="btn" data-acao="suporte" data-id="${turno}">Escalar suporte</button>` : ''}</div>`;
     h += prontos.map((r) => `<div class="cartao feito">
         <h3>${TIPOS_EVENTO[r.tipo].icone} ${esc(r.titulo)}</h3>
-        <div class="linha"><b class="t-${r.conceito.classe}">${r.conceito.nome} · ${r.qualidade}%</b>${r.ganho ? `<span class="sub">+${estrelas(r.ganho)}</span>` : ''}</div></div>`).join('');
+        <div class="linha"><b class="t-${r.conceito.classe}">${r.conceito.icone} ${r.conceito.nome} · ${r.qualidade}%</b>${r.ganho ? `<span class="sub">+${estrelas(r.ganho)}</span>` : ''}</div></div>`).join('');
     h += doTurno.map((e) => {
       const t = TIPOS_EVENTO[e.tipo];
-      const q = previsao(estado, e).qualidade;
+      const prev = previsao(estado, e);
+      const q = prev.qualidade;
       const nomes = e.escala.map((id) => estado.equipe.find((x) => x.id === id)?.nome.split(' ')[0]).filter(Boolean).join(', ');
       return `<div class="cartao ${agora ? 'hoje' : ''}">
         <h3>${t.icone} ${esc(e.titulo)}</h3>
         <div class="sub">${esc(nomeLocal(e))} · ${esc(e.solicitante)}${e.parte ? ` · <b>evento de dois turnos</b>, cada parte com a sua equipe` : ''}</div>
-        <div class="linha">${demandaHtml(e.tipo)}</div>
+        <div class="linha">${demandaHtml(e.tipo)}${recursosHtml(e, prev)}</div>
         <div class="linha"><span class="sub">${nomes ? `Equipe: ${esc(nomes)}` : 'Ninguém escalado ainda'}</span></div>
-        <div class="linha">${medidor(q)}</div>
+        <div class="linha"><span class="sub">Satisfação esperada</span>${medidor(q)}</div>
         ${planejando ? `<div class="linha"><button class="btn azul" data-acao="escalar" data-id="${e.id}">Escalar equipe</button></div>` : ''}
       </div>`;
     }).join('');
@@ -151,6 +166,8 @@ function ondeEsta(t) {
   if (emCurso(estado, t)) return `📚 Em curso de ${ATRIBUTOS[t.cursoArea].nome} até ${nomeDia(t.treinandoAte - 1)}`;
   const ev = eventoDoServidor(estado, t.id, estado.dia);
   if (ev) return `🎬 Hoje: ${turnoNome(ev.turno)}, ${nomeLocal(ev)}`;
+  const sup = suporteDoServidor(estado, t.id);
+  if (sup != null) return `🛟 Hoje: suporte da ${TURNOS[sup].nome.toLowerCase()}`;
   return '🛠️ Na sala do SUAV';
 }
 
@@ -266,8 +283,7 @@ function janelaEscala(id) {
   const linhas = estado.equipe.map((tec) => {
     const marcado = e.escala.includes(tec.id);
     const livre = marcado || tecnicoLivre(estado, tec.id, e.dia, e.id);
-    const outro = eventoDoServidor(estado, tec.id, e.dia);
-    const motivo = !livre ? (emCurso(estado, tec, e.dia) ? 'em curso' : `já trabalha: ${TURNOS[outro.turno].nome.toLowerCase()}, ${outro.sala === 'externo' ? 'externo' : nomeLocal(outro)}`) : '';
+    const motivo = !livre ? motivoOcupado(tec, e.dia) : '';
     return `<div class="escolha ${marcado ? 'marcado' : ''} ${!livre ? 'bloqueado' : ''}" data-acao="${livre ? 'alternar' : ''}" data-id="${tec.id}">
       <div class="avatar" style="background:${corDoNome(tec.nome)}">${iniciais(tec.nome)}</div>
       <div class="info"><b>${esc(tec.nome)}</b> ${motivo ? `<span class="etiqueta">${motivo}</span>` : ''}
@@ -279,9 +295,17 @@ function janelaEscala(id) {
     <h2>${t.icone} ${esc(e.titulo)}</h2>
     <div class="sub">${esc(nomeLocal(e))} · ${turnoNome(e.turno)} · precisa de ${t.equipe[0]} a ${t.equipe[1]} servidores · cada um gasta ${t.cansaco}% de energia</div>
     <div class="previsao">
-      <div class="area"><span><b>Qualidade esperada</b></span>${medidor(prev.qualidade)}</div>
+      <div class="area"><span><b>Satisfação esperada do organizador</b></span>${medidor(prev.qualidade)}</div>
       ${Object.entries(t.demanda).map(([a, d]) => `<div class="area"><span>${AREAS[a].icone} ${AREAS[a].nome} (${Math.round(d * ex)})</span>${medidor(Math.round(prev.porArea[a] * 100))}</div>`).join('')}
       ${prev.faltam ? `<div class="sub" style="margin-top:6px;color:#ffb4b4">Falta${prev.faltam > 1 ? 'm' : ''} ${prev.faltam} servidor${prev.faltam > 1 ? 'es' : ''} para o mínimo.</div>` : ''}
+      ${e.recursos?.length ? `<div class="sub" style="margin-top:8px"><b>Recursos do evento</b></div>${e.recursos.map((id) => {
+        const r = RECURSOS[id];
+        const st = prev.recursos.find((x) => x.id === id);
+        const quem = st?.quem ? estado.equipe.find((x) => x.id === st.quem)?.nome.split(' ')[0] : null;
+        return `<div class="area"><span>${r.icone} ${r.nome} <i class="dif">${'●'.repeat(r.dif)}</i></span>
+          <span class="r-${st?.res ?? 'falhou'}">${e.escala.length ? `${ROTULO_RES[st.res]}${quem ? ` (${esc(quem)})` : ''}` : 'escale alguém'}</span>
+          <span class="sub">${r.testa.map((a) => ATRIBUTOS[a].icone).join(' ')}</span></div>`;
+      }).join('')}` : ''}
       ${riscosHtml(prev.riscos, t)}
     </div>
     ${linhas}
@@ -297,6 +321,39 @@ function riscosHtml(r, t) {
   if (TIPOS_EVENTO[eventoEscaladoTipo]?.local === 'externo' && r.organizacao && r.organizacao < 5) itens.push('🗂️ Organização baixa: risco de esquecer equipamento na Casa');
   if (r.relacionamento >= 8) itens.push('🤝 Tem gente boa de conversa: o gabinete vai sair feliz');
   return itens.length ? `<div class="sub" style="margin-top:8px">${itens.map((i) => `<div>${i}</div>`).join('')}</div>` : '';
+}
+
+function motivoOcupado(tec, dia) {
+  if (emCurso(estado, tec, dia)) return 'em curso';
+  const outro = eventoDoServidor(estado, tec.id, dia);
+  if (outro) return `já trabalha: ${TURNOS[outro.turno].nome.toLowerCase()}, ${outro.sala === 'externo' ? 'externo' : nomeLocal(outro)}`;
+  const sup = suporteDoServidor(estado, tec.id);
+  return sup != null ? `suporte da ${TURNOS[sup].nome.toLowerCase()}` : 'ocupado';
+}
+
+// Plantão de suporte: quem fica na sala do setor pronto para correr para onde der problema.
+let turnoSuporte = null;
+function janelaSuporte(turno) {
+  turnoSuporte = turno;
+  const lista = estado.suporte?.[turno] ?? [];
+  const linhas = estado.equipe.map((tec) => {
+    const marcado = lista.includes(tec.id);
+    const livre = marcado || tecnicoLivre(estado, tec.id, estado.dia, null, turno);
+    return `<div class="escolha ${marcado ? 'marcado' : ''} ${!livre ? 'bloqueado' : ''}" data-acao="${livre ? 'alternar-suporte' : ''}" data-id="${tec.id}">
+      <div class="avatar" style="background:${corDoNome(tec.nome)}">${iniciais(tec.nome)}</div>
+      <div class="info"><b>${esc(tec.nome)}</b> ${!livre ? `<span class="etiqueta">${motivoOcupado(tec, estado.dia)}</span>` : ''}
+        <div class="demandas">${['audio', 'video', 'reparo', 'organizacao', 'projetos'].map((a) => `<span title="${ATRIBUTOS[a].nome}">${ATRIBUTOS[a].icone} ${tec.atributos[a]}</span>`).join('')}
+        <span>⚡ ${tec.energia}%</span></div></div>
+      <div>${marcado ? '✅' : '⬜'}</div></div>`;
+  }).join('');
+  abrirJanela(`
+    <h2>🛟 Suporte da ${TURNOS[turno].nome.toLowerCase()}</h2>
+    <p class="dica">Quem fica de suporte espera na sala do SUAV e corre para qualquer evento do turno quando acontece um imprevisto
+      (mídia ou música de última hora, falha de áudio ou de vídeo).
+      Os imprevistos de um turno acontecem ao mesmo tempo, então cada um atende só um. Se faltar suporte,
+      quem resolve é alguém da equipe do evento, e a operação de áudio ou vídeo dele fica sem ninguém enquanto isso. Bons de suporte: ${ATRIBUTOS.reparo.icone} Reparo, ${ATRIBUTOS.audio.icone} Áudio e ${ATRIBUTOS.video.icone} Vídeo.</p>
+    ${linhas}
+    <div class="rodape"><button class="btn sim" data-acao="fechar">Pronto</button></div>`);
 }
 
 function janelaFicha(id) {
@@ -321,13 +378,23 @@ function janelaFicha(id) {
     </div>`);
 }
 
+function imprevistoHtml(i) {
+  const im = IMPREVISTOS[i.id];
+  const quem = i.nome ? `${esc(i.nome)}${i.suporte ? ' (suporte)' : ''}` : 'ninguém';
+  const fim = { ok: `✅ ${quem} resolveu`, parcial: `⚠️ ${quem} resolveu pela metade`, falhou: i.nome ? `❌ ${quem} não deu conta` : '❌ ninguém pôde ajudar' }[i.res];
+  const larga = i.descoberto?.length ? ` <span class="r-parcial">Enquanto isso, ${i.descoberto.map((a) => (a === 'audio' ? 'o áudio' : 'o vídeo')).join(' e ')} ${i.descoberto.length > 1 ? 'ficaram' : 'ficou'} sem operação.</span>` : '';
+  return `${im.icone} <b>${im.nome}</b>: ${esc(i.texto)} <b class="r-${i.res}">${fim}</b>${larga}`;
+}
+
 function janelaRelatorio(rel) {
   const evs = rel.eventos.map((r) => `
     <div class="resultado" style="border-color:var(--${{ otimo: 'verde', bom: 'azul', medio: 'laranja', ruim: 'vermelho' }[r.conceito.classe]})">
       <b>${TURNOS[r.turno].icone} ${TIPOS_EVENTO[r.tipo].icone} ${esc(r.titulo)}</b><br>
-      <span class="t-${r.conceito.classe}"><b>${r.conceito.nome}</b> · qualidade ${r.qualidade}%</span>
+      <span class="t-${r.conceito.classe}">Organizador ${r.conceito.icone} <b>${r.conceito.nome}</b> · satisfação ${r.qualidade}%</span>
       · reputação ${r.deltaRep > 0 ? '+' : ''}${r.deltaRep}${r.ganho ? ` · <b style="color:var(--destaque)">+${estrelas(r.ganho)}</b>` : ''}
-      <ul>${[...r.incidentes.map((i) => `${ATRIBUTOS[i.area].icone} ${esc(i.texto)}${i.consertado ? ` <b class="t-otimo">${esc(i.consertado)}</b>` : ''}`), r.conversa && esc(r.conversa), r.elogio, ...r.evolucoes.map((x) => `⭐ ${esc(x)}`)].filter(Boolean).map((x) => `<li>${x}</li>`).join('')}</ul>
+      <ul>${[...(r.recursos ?? []).filter((x) => x.res !== 'ok').map((x) => `${RECURSOS[x.id].icone} ${RECURSOS[x.id].nome}: <b class="r-${x.res}">${ROTULO_RES[x.res].replace('vai ser', 'foi').replace('dá conta', 'deu conta')}</b>`),
+        ...(r.imprevistos ?? []).map(imprevistoHtml),
+        ...r.incidentes.map((i) => `${ATRIBUTOS[i.area]?.icone ?? '⚠️'} ${esc(i.texto)}`), r.conversa && esc(r.conversa), r.elogio, ...r.evolucoes.map((x) => `⭐ ${esc(x)}`)].filter(Boolean).map((x) => `<li>${x}</li>`).join('')}</ul>
     </div>`).join('');
   const mes = rel.mes ? `<div class="resultado"><b>📅 Virada do mês</b><ul><li>A Mesa Diretora reconheceu o setor: +${estrelas(rel.mes.bonus)}</li><li>Tem servidores novos disponíveis na aba Equipe.</li></ul></div>` : '';
   const avisos = rel.avisos.length ? `<div class="resultado"><b>📌 Avisos</b><ul>${rel.avisos.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>` : '';
@@ -406,12 +473,23 @@ function passarTurno() {
   pararRelogio();
   const r = realizarTurno(estado, sorteio);
   if (!r) return;
+  // O suporte corre até o evento onde deu problema, e os balões mostram o imprevisto e a satisfação.
+  let correu = false;
   for (const ev of r.eventos) {
-    cena?.balao(ev.sala === 'externo' ? SALA_DOCA : ev.sala, `${ev.conceito.nome} ${ev.qualidade}%`, ev.conceito.classe);
+    const sala = ev.sala === 'externo' ? SALA_DOCA : ev.sala;
+    for (const i of ev.imprevistos ?? []) {
+      cena?.balao(sala, `${IMPREVISTOS[i.id].icone} ${IMPREVISTOS[i.id].nome}`, 'ruim');
+      if (i.suporte && i.quem && ev.sala !== 'externo') { cena?.enviarPara(i.quem, sala); correu = true; }
+    }
+    setTimeout(() => cena?.balao(sala, `${ev.conceito.icone} ${ev.conceito.nome} ${ev.qualidade}%`, ev.conceito.classe), 900);
   }
-  atualizarTudo();
-  if (r.fimDoDia) janelaRelatorio(r.fimDoDia);
-  else agendarTurno();
+  salvar(); // a tela só muda para o próximo turno depois da pausa
+  const seguir = () => {
+    atualizarTudo();
+    if (r.fimDoDia) janelaRelatorio(r.fimDoDia);
+    else agendarTurno();
+  };
+  relogio = { inicio: performance.now(), duracao: 1, timer: setTimeout(seguir, correu ? 3500 : 1800), seguir };
 }
 
 // ---------- Ações ----------
@@ -439,12 +517,14 @@ document.addEventListener('click', (ev) => {
     case 'escalar': janelaEscala(id); break;
     case 'alternar': resultado(alternarEscala(estado, eventoEscalando, id)); janelaEscala(eventoEscalando); atualizarTudo(); break;
     case 'ficha': janelaFicha(id); break;
+    case 'suporte': janelaSuporte(Number(id)); break;
+    case 'alternar-suporte': resultado(alternarSuporte(estado, turnoSuporte, id)); janelaSuporte(turnoSuporte); atualizarTudo(); break;
     case 'treinar': if (resultado(treinar(estado, id, el.dataset.area))) { atualizarTudo(); janelaFicha(id); } break;
     case 'dispensar': if (resultado(dispensar(estado, id))) { fecharJanela(); atualizarTudo(); } break;
     case 'contratar': if (resultado(contratar(estado, id))) atualizarTudo(); break;
     case 'comprar': if (resultado(melhorarEquipamento(estado, id))) atualizarTudo(); break;
     case 'comecar-dia': comecarDia(); break;
-    case 'adiantar': if (relogio) passarTurno(); break;
+    case 'adiantar': if (relogio?.seguir) { clearTimeout(relogio.timer); relogio.seguir(); } else if (relogio) passarTurno(); break;
     case 'fechar': fecharJanela(); atualizarTudo(); break;
     case 'menu': pararRelogio(); janelaTitulo(); break;
     case 'novo': comecar(true); break;

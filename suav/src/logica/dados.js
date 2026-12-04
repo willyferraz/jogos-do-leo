@@ -76,6 +76,56 @@ export const TIPOS_EVENTO = {
   },
 };
 
+// ---------- Recursos e imprevistos ----------
+// Dificuldades: o "alvo" é quanto o melhor servidor precisa somar (atributo + equipamento) para dar conta.
+// perda: quanto a satisfação do organizador cai se der errado [parcial, falhou].
+export const DIFICULDADES = {
+  1: { nome: 'fácil', alvo: 4, perda: [3, 8] },
+  2: { nome: 'média', alvo: 6, perda: [5, 12] },
+  3: { nome: 'difícil', alvo: 8, perda: [8, 18] },
+  4: { nome: 'muito difícil', alvo: 10, perda: [10, 24] },
+};
+
+// Recursos que o evento vai precisar (já se sabe no planejamento). testa: atributos usados.
+// grupo: só um recurso de cada grupo por evento.
+export const RECURSOS = {
+  remota: { nome: 'Participação remota', icone: '💻', dif: 2, testa: ['video', 'foco'], equip: 'video' },
+  musica_simples: { nome: 'Apresentação musical simples', icone: '🎸', dif: 2, testa: ['audio'], equip: 'audio', grupo: 'musica' },
+  musica_complexa: { nome: 'Apresentação musical complexa', icone: '🎻', dif: 3, testa: ['audio', 'projetos'], equip: 'audio', grupo: 'musica' },
+  headset: { nome: 'Palestrante com headset', icone: '🎧', dif: 2, testa: ['audio'], equip: 'audio' },
+  midias_poucas: { nome: 'Poucas mídias', icone: '🖼️', dif: 1, testa: ['video'], equip: 'video', grupo: 'midias' },
+  midias: { nome: 'Mídias', icone: '🎞️', dif: 2, testa: ['video', 'organizacao'], equip: 'video', grupo: 'midias' },
+  midias_muitas: { nome: 'Muitas mídias', icone: '📚', dif: 3, testa: ['video', 'organizacao'], equip: 'video', grupo: 'midias' },
+  gravacao: { nome: 'Gravação', icone: '📹', dif: 1, testa: ['video'], equip: 'video' },
+};
+
+// Chance de cada recurso aparecer em cada tipo de evento.
+export const RECURSOS_POR_TIPO = {
+  comissao: { remota: 0.35, gravacao: 0.5, midias_poucas: 0.4 },
+  coletiva: { gravacao: 0.6, midias_poucas: 0.3, remota: 0.2 },
+  externo_p: { gravacao: 0.6, headset: 0.3, midias_poucas: 0.3 },
+  seminario: { midias: 0.5, midias_muitas: 0.25, headset: 0.5, remota: 0.4, gravacao: 0.4 },
+  audiencia: { remota: 0.5, midias: 0.4, gravacao: 0.5, headset: 0.2 },
+  externo_m: { headset: 0.4, midias: 0.4, musica_simples: 0.3, gravacao: 0.4 },
+  plenario: { remota: 0.5, midias_poucas: 0.4, gravacao: 0.7 },
+  solene: { musica_simples: 0.5, musica_complexa: 0.3, midias: 0.5, midias_muitas: 0.2, gravacao: 0.5 },
+  externo_g: { musica_simples: 0.4, musica_complexa: 0.3, midias: 0.5, headset: 0.4, remota: 0.3 },
+};
+
+// Imprevistos: acontecem durante o evento. Quem resolve é a equipe do evento ou o suporte do turno.
+export const IMPREVISTOS = {
+  midia_ultima: { nome: 'Mídia de última hora', icone: '📎', dif: 2, testa: ['video', 'organizacao'], equip: 'video',
+    textos: ['Chegou um vídeo no WhatsApp para passar "agora".', 'O palestrante trocou a apresentação cinco minutos antes.', 'A assessoria pediu para exibir uma foto que ninguém tinha.'] },
+  musica_ultima_simples: { nome: 'Apresentação musical de última hora', icone: '🎤', dif: 3, testa: ['audio'], equip: 'audio',
+    textos: ['Apareceu um violonista "rapidinho, só uma música".', 'O coral da escola chegou sem avisar.'] },
+  musica_ultima_complexa: { nome: 'Apresentação musical complexa de última hora', icone: '🎺', dif: 4, testa: ['audio', 'projetos'], equip: 'audio',
+    textos: ['Uma banda de dez integrantes subiu no palco sem passagem de som.', 'Chegou a orquestra da cidade, de surpresa.'] },
+  falha_audio_simples: { nome: 'Falha técnica de áudio', icone: '🔊', dif: 2, testa: ['audio', 'reparo'], equip: 'audio', textos: 'audio' },
+  falha_audio_complexa: { nome: 'Falha técnica de áudio (complexa)', icone: '🔊', dif: 3, testa: ['audio', 'reparo'], equip: 'audio', textos: 'audio' },
+  falha_video_simples: { nome: 'Falha técnica de vídeo', icone: '📺', dif: 2, testa: ['video', 'reparo'], equip: 'video', textos: 'video' },
+  falha_video_complexa: { nome: 'Falha técnica de vídeo (complexa)', icone: '📺', dif: 3, testa: ['video', 'reparo'], equip: 'video', textos: 'video' },
+};
+
 // Quem pede o evento (só para dar sabor aos textos).
 export const SOLICITANTES = {
   comissao: ['Comissão de Educação', 'Comissão de Saúde', 'Comissão de Transporte', 'Comissão de Meio Ambiente', 'Comissão de Cultura', 'Comissão de Orçamento'],

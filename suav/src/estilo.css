@@ -110,7 +110,7 @@ h3.turno.agora { color: var(--destaque); }
 .escolha .info { flex: 1; }
 .previsao { background: var(--fundo); border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
 .previsao .area { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 5px; }
-.previsao .area span:first-child { width: 120px; }
+.previsao .area span:first-child { width: 200px; }
 .resultado { border-left: 4px solid var(--linha); padding: 6px 10px; margin-top: 10px; background: var(--fundo); border-radius: 0 10px 10px 0; }
 .resultado ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--fraco); }
 
@@ -131,3 +131,12 @@ h3.turno.agora { color: var(--destaque); }
   #painel { width: 100%; height: 45%; border-left: 0; border-top: 2px solid #0a1a2e; }
   #topo { flex-wrap: wrap; gap: 10px; }
 }
+
+/* ---------- Recursos, suporte e imprevistos ---------- */
+.recursos { display: flex; gap: 4px; flex-wrap: wrap; }
+.recurso { display: inline-flex; align-items: center; gap: 2px; background: var(--painel2); border-radius: 8px; padding: 2px 6px; font-size: 14px; border: 1px solid transparent; }
+.recurso i { font-style: normal; font-size: 7px; letter-spacing: 1px; color: var(--fraco); }
+.recurso.r-ok { border-color: var(--verde); } .recurso.r-parcial { border-color: var(--laranja); } .recurso.r-falhou { border-color: var(--vermelho); }
+.r-ok { color: var(--verde); } .r-parcial { color: var(--laranja); } .r-falhou { color: var(--vermelho); }
+i.dif { font-style: normal; font-size: 8px; color: var(--fraco); }
+.suporte-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; background: #16202b; border: 1px dashed var(--linha); border-radius: 10px; padding: 6px 10px; margin-bottom: 8px; }

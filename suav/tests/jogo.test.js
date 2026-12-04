@@ -116,7 +116,7 @@ test('curso e equipamento custam reconhecimento e melhoram a equipe', () => {
   assert.ok(treinar(e, t.id, 'reparo').ok);
   assert.ok(e.reconhecimento < 500);
   assert.equal(treinar(e, t.id, 'pontualidade').ok, false);
-  for (let i = 0; i < 3; i++) jogarDia(e, s);
+  for (let i = 0; i < 3; i++) { escalarTudo(e); jogarDia(e, s); }
   assert.equal(t.atributos.reparo, Math.min(10, antes + 2));
   assert.ok(melhorarEquipamento(e, 'audio').ok);
   assert.equal(e.equipamentos.audio, 2);
@@ -203,4 +203,46 @@ test('pontualidade, reparo e relacionamento fazem diferença no resultado', () =
 test('o calendário começa em 1º de fevereiro', () => {
   assert.equal(dataDoDia(1).toISOString().slice(0, 10), '2027-02-01');
   assert.equal(diaDaSemana(6), 5); // sábado
+});
+
+test('eventos chegam com recursos conhecidos (no máximo um de mídias e um de música)', async () => {
+  const { RECURSOS } = await import('../src/logica/dados.js');
+  let com = 0, total = 0;
+  for (let semente = 1; semente <= 20; semente++) {
+    const e = jogarSozinho(semente, 10);
+    for (const ev of e.agenda) {
+      total++;
+      if (ev.recursos.length) com++;
+      for (const g of ['midias', 'musica']) assert.ok(ev.recursos.filter((id) => RECURSOS[id].grupo === g).length <= 1);
+    }
+  }
+  assert.ok(com > total / 3, `${com} de ${total}`);
+});
+
+test('o suporte do turno ocupa o turno do servidor e resolve imprevistos', async () => {
+  const { alternarSuporte } = await import('../src/logica/jogo.js');
+  const s = criarSorteio(21);
+  const e = novoJogo(s);
+  const [a, b] = e.equipe;
+  assert.ok(alternarSuporte(e, 1, a.id).ok);
+  assert.equal(alternarSuporte(e, 0, a.id).ok, false); // já tem turno
+  e.agenda = [{ id: 'z', tipo: 'comissao', sala: '1', dia: e.dia, turno: 1, escala: [], titulo: 'z', solicitante: 'Comissão', recursos: [] }];
+  assert.equal(alternarEscala(e, 'z', a.id).ok, false);
+  assert.ok(alternarEscala(e, 'z', b.id).ok);
+  // Muitos sorteios: com um "faz-tudo" no suporte, ele acaba atendendo algum imprevisto.
+  for (const k of Object.keys(a.atributos)) a.atributos[k] = 10;
+  for (const k of Object.keys(b.atributos)) b.atributos[k] = 1;
+  let atendeu = 0;
+  for (let i = 0; i < 200; i++) {
+    const r = realizarEvento(e, { ...e.agenda[0], id: 'z' + i }, criarSorteio(i), { suporte: [a], usos: new Map() });
+    atendeu += r.imprevistos.filter((x) => x.suporte && x.quem === a.id).length;
+  }
+  assert.ok(atendeu > 10, `suporte atendeu ${atendeu}`);
+  // Sem suporte, quem resolve é da equipe e deixa a operação descoberta.
+  let descobertos = 0;
+  for (let i = 0; i < 200; i++) {
+    const r = realizarEvento(e, { ...e.agenda[0], id: 'w' + i }, criarSorteio(i), { suporte: [], usos: new Map() });
+    descobertos += r.imprevistos.filter((x) => x.descoberto.length).length;
+  }
+  assert.ok(descobertos > 10, `descobertos: ${descobertos}`);
 });

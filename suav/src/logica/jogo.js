@@ -3,7 +3,7 @@
 import {
   ATRIBUTOS, LISTA_ATRIBUTOS, TECNICOS, TIPOS_EVENTO, LOCAIS, LUGARES_EXTERNOS, SOLICITANTES, TEMAS,
   EQUIPAMENTOS, NOME_EQUIPAMENTO, PRECO_NIVEL, BONUS_NIVEL, PRIMEIROS_NOMES, SOBRENOMES, INCIDENTES, ATRASOS,
-  ESQUECIMENTOS, CONSERTOS, ELOGIOS, CARGOS, INICIO, FIM, TURNOS,
+  ESQUECIMENTOS, ELOGIOS, CARGOS, INICIO, FIM, TURNOS, DIFICULDADES, RECURSOS, RECURSOS_POR_TIPO, IMPREVISTOS,
 } from './dados.js';
 
 // ---------- Sorteio (com semente, para os testes repetirem o mesmo jogo) ----------
@@ -74,7 +74,7 @@ export function melhorArea(tecnico) {
 // ---------- Estado inicial ----------
 export function novoJogo(sorteio, nomeGestor = 'Você') {
   const estado = {
-    versao: 4,
+    versao: 5,
     gestor: nomeGestor,
     dia: 1,
     reconhecimento: 60, // ⭐ a moeda do jogo: vem do trabalho bem feito
@@ -86,6 +86,7 @@ export function novoJogo(sorteio, nomeGestor = 'Você') {
     turno: 0, // 0 manhã, 1 tarde, 2 noite
     agenda: [], // eventos lançados para o dia (cada um com espaço e turno)
     hojeResultados: [], // o que já aconteceu nos turnos de hoje
+    suporte: [[], [], []], // servidores de plantão de suporte em cada turno de hoje
     historico: [], // eventos que já aconteceram
     noticias: [],
     fim: null,
@@ -164,6 +165,7 @@ export function gerarAgenda(estado, sorteio, dia) {
         lugar: t.local === 'externo' ? sorteio.escolher(LUGARES_EXTERNOS) : null,
         dia,
         sala, // letra do espaço no mapa ('p', 'a', '1' a '5') ou 'externo'
+        recursos: sortearRecursos(sorteio, tipo), // o que o evento vai precisar (já se sabe no planejamento)
       };
       const grupo = novoId(estado, 'g');
       const partes = dois ? [1, 2] : [0];
@@ -176,6 +178,19 @@ export function gerarAgenda(estado, sorteio, dia) {
     }
   }
   estado.agenda.sort((a, b) => a.dia - b.dia || a.turno - b.turno);
+}
+
+// Sorteia os recursos do evento (no máximo um de cada grupo: mídias, música).
+export function sortearRecursos(sorteio, tipo) {
+  const lista = Object.entries(RECURSOS_POR_TIPO[tipo] ?? {}).filter(([, chance]) => sorteio.chance(chance)).map(([id]) => id);
+  const porGrupo = {};
+  const final = [];
+  for (const id of lista) {
+    const g = RECURSOS[id].grupo;
+    if (!g) { final.push(id); continue; }
+    if (!porGrupo[g] || RECURSOS[id].dif > RECURSOS[porGrupo[g]].dif) porGrupo[g] = id;
+  }
+  return [...final, ...Object.values(porGrupo)];
 }
 
 // Qual espaço do local está livre nesse dia e turno? Devolve null se estiver tudo ocupado.
@@ -209,12 +224,33 @@ export function emCurso(estado, t, dia = estado.dia) {
   return Boolean(t.treinandoAte && dia < t.treinandoAte);
 }
 
-// O servidor pode pegar um evento nesse dia? Cada servidor trabalha só um turno por dia,
-// e quem está em curso não trabalha.
-export function tecnicoLivre(estado, tecnicoId, dia, ignorarEvento = null) {
+// O servidor pode pegar um evento (ou um plantão de suporte) nesse dia? Cada servidor trabalha só
+// um turno por dia, e quem está em curso não trabalha.
+export function tecnicoLivre(estado, tecnicoId, dia, ignorarEvento = null, ignorarSuporte = null) {
   const t = estado.equipe.find((x) => x.id === tecnicoId);
   if (!t || emCurso(estado, t, dia)) return false;
+  if (dia === estado.dia && (estado.suporte ?? []).some((lista, turno) => turno !== ignorarSuporte && lista.includes(tecnicoId))) return false;
   return !estado.agenda.some((e) => e.dia === dia && e.id !== ignorarEvento && e.escala.includes(tecnicoId));
+}
+
+// Em que turno do suporte o servidor está hoje (ou null).
+export function suporteDoServidor(estado, tecnicoId) {
+  const i = (estado.suporte ?? []).findIndex((lista) => lista.includes(tecnicoId));
+  return i < 0 ? null : i;
+}
+
+// Coloca ou tira um servidor do plantão de suporte de um turno de hoje.
+export function alternarSuporte(estado, turno, tecnicoId) {
+  if (estado.fase !== 'planejamento') return { ok: false, motivo: 'O dia já começou: a escala está fechada.' };
+  estado.suporte ??= [[], [], []];
+  const lista = estado.suporte[turno];
+  if (lista.includes(tecnicoId)) {
+    estado.suporte[turno] = lista.filter((x) => x !== tecnicoId);
+    return { ok: true };
+  }
+  if (!tecnicoLivre(estado, tecnicoId, estado.dia, null, turno)) return { ok: false, motivo: 'Esse servidor já tem um turno hoje (cada um trabalha só um turno por dia).' };
+  lista.push(tecnicoId);
+  return { ok: true };
 }
 
 // Em que evento do dia o servidor está escalado (ou null).
@@ -267,6 +303,30 @@ export const exigencia = (estado) => 1 + estado.reputacao / 110;
 // Chance de cada servidor chegar atrasado (Pontualidade 10 = nunca; 1 = 32%).
 export const chanceAtraso = (t) => Math.max(0, (9 - t.atributos.pontualidade) * 0.04);
 
+// Quanto um servidor rende num desafio (recurso ou imprevisto): média dos atributos testados,
+// com cansaço e atraso pesando, mais metade do bônus do equipamento.
+export function forcaNoDesafio(estado, t, desafio, atrasado = false) {
+  const base = desafio.testa.reduce((s, a) => s + t.atributos[a], 0) / desafio.testa.length;
+  return base * (0.6 + t.energia / 250) * (atrasado ? 0.5 : 1) + bonusEquipamento(estado, desafio.equip) / 2;
+}
+
+// O melhor de uma lista de servidores para um desafio. Devolve { quem, valor }.
+export function melhorPara(estado, lista, desafio, atrasados = new Set()) {
+  let quem = null, valor = 0;
+  for (const t of lista) {
+    const v = forcaNoDesafio(estado, t, desafio, atrasados.has(t.id));
+    if (v > valor) { valor = v; quem = t; }
+  }
+  return { quem, valor };
+}
+
+// Resultado de um desafio: 'ok', 'parcial' ou 'falhou'. A Casa exige mais conforme a fama do setor.
+export function resultadoDesafio(estado, valor, dif) {
+  const alvo = DIFICULDADES[dif].alvo * (1 + estado.reputacao / 300);
+  return valor >= alvo ? 'ok' : valor >= alvo - 2 ? 'parcial' : 'falhou';
+}
+const perdaDesafio = (dif, r) => (r === 'ok' ? 0 : DIFICULDADES[dif].perda[r === 'parcial' ? 0 : 1]);
+
 // Previsão de 0 a 100 (sem os imprevistos). A tela usa para mostrar a barrinha antes do evento.
 export function previsao(estado, ev, atrasados) {
   const t = TIPOS_EVENTO[ev.tipo];
@@ -281,6 +341,15 @@ export function previsao(estado, ev, atrasados) {
   let qualidade = (soma / pesoTotal) * 100;
   const faltam = Math.max(0, t.equipe[0] - ev.escala.length);
   qualidade -= faltam * 15;
+  // Recursos já conhecidos: dá para ver na hora se a equipe escalada dá conta.
+  const equipeEv = escalados(estado, ev);
+  const recursos = (ev.recursos ?? []).map((id) => {
+    const r = RECURSOS[id];
+    const { quem, valor } = melhorPara(estado, equipeEv, r, atrasados);
+    const res = quem ? resultadoDesafio(estado, valor, r.dif) : 'falhou';
+    qualidade -= perdaDesafio(r.dif, res);
+    return { id, res, quem: quem?.id ?? null };
+  });
   if (ev.escala.length === 0) qualidade = Math.min(qualidade, 10);
   // Riscos que a tela mostra como aviso (não entram na barra).
   const equipe = escalados(estado, ev);
@@ -291,18 +360,19 @@ export function previsao(estado, ev, atrasados) {
     relacionamento: melhor(equipe, 'relacionamento')?.atributos.relacionamento ?? 0,
     organizacao: media(equipe, 'organizacao'),
   };
-  return { qualidade: Math.round(limitar(qualidade, 0, 100)), porArea, faltam, riscos };
+  return { qualidade: Math.round(limitar(qualidade, 0, 100)), porArea, faltam, riscos, recursos };
 }
 
+// Satisfação do organizador do evento.
 export function conceito(q) {
-  if (q >= 85) return { nome: 'Impecável', classe: 'otimo' };
-  if (q >= 70) return { nome: 'Bom', classe: 'bom' };
-  if (q >= 50) return { nome: 'Deu pro gasto', classe: 'medio' };
-  return { nome: 'Desastre', classe: 'ruim' };
+  if (q >= 85) return { nome: 'Encantado', icone: '😍', classe: 'otimo' };
+  if (q >= 70) return { nome: 'Satisfeito', icone: '🙂', classe: 'bom' };
+  if (q >= 50) return { nome: 'Insatisfeito', icone: '😐', classe: 'medio' };
+  return { nome: 'Furioso', icone: '😠', classe: 'ruim' };
 }
 
 // ---------- Realizar evento ----------
-export function realizarEvento(estado, ev, sorteio) {
+export function realizarEvento(estado, ev, sorteio, ctx = {}) {
   const t = TIPOS_EVENTO[ev.tipo];
   const equipe = escalados(estado, ev);
   const incidentes = [];
@@ -318,20 +388,12 @@ export function realizarEvento(estado, ev, sorteio) {
   }
   const prev = previsao(estado, ev, atrasados);
 
-  // 🎯 Foco: quanto mais focada a equipe, menos coisa dá errado.
-  const fatorFoco = equipe.length ? 1.25 - media(equipe, 'foco') * 0.07 : 1.3;
-  for (const [area, nota] of Object.entries(prev.porArea)) {
-    if (area === 'projetos') {
-      if (sorteio.chance((1 - nota) * 0.8)) incidentes.push({ area, texto: 'O roteiro do evento mudou três vezes e ninguém tinha planejado isso.', peso: 8 });
-      continue;
-    }
-    let lista = area, nivel = estado.equipamentos[area];
-    if (area === 'video') { // vídeo inclui câmeras, transmissão e telão
-      lista = sorteio.escolher(['video', 'transmissao', 'projecao']);
-      nivel = lista === 'transmissao' ? estado.equipamentos.transmissao : estado.equipamentos.video;
-    }
-    const chance = ((1 - nota) * 0.9 + (nivel === 1 ? 0.07 : 0.02)) * fatorFoco;
-    if (sorteio.chance(chance)) incidentes.push({ area, texto: sorteio.escolher(INCIDENTES[lista]), peso: 8 });
+  // Recursos planejados: o melhor da equipe para cada um tenta dar conta (já descontado em prev.qualidade).
+  const recursos = prev.recursos.map((r) => ({ ...r, perda: perdaDesafio(RECURSOS[r.id].dif, r.res) }));
+
+  // 📐 Projetos: evento grande sem planejamento vira bagunça.
+  if (prev.porArea.projetos != null && sorteio.chance((1 - prev.porArea.projetos) * 0.8)) {
+    incidentes.push({ area: 'projetos', texto: 'O roteiro do evento mudou três vezes e ninguém tinha planejado isso.', peso: 8 });
   }
 
   // 🗂️ Organização: em evento externo, alguém pode esquecer equipamento.
@@ -339,16 +401,52 @@ export function realizarEvento(estado, ev, sorteio) {
     incidentes.push({ area: 'organizacao', texto: sorteio.escolher(ESQUECIMENTOS), peso: 6 });
   }
 
-  // 🔧 Reparo: o melhor de reparo da equipe pode resolver o problema na hora.
-  const mecanico = melhor(equipe.filter((x) => !atrasados.has(x.id)), 'reparo');
-  for (const inc of consertaveis(incidentes)) {
-    if (mecanico && sorteio.chance(mecanico.atributos.reparo * 0.08)) {
-      inc.consertado = sorteio.escolher(CONSERTOS).replace('{nome}', primeiro(mecanico.nome));
-      inc.peso = 3;
+  // ⚠️ Imprevistos durante o evento. 🎯 Foco e equipamento bom diminuem as falhas técnicas.
+  const fatorFoco = equipe.length ? 1.25 - media(equipe, 'foco') * 0.07 : 1.3;
+  const tem = (g) => (ev.recursos ?? []).some((id) => RECURSOS[id].grupo === g);
+  const sorteados = [];
+  if (sorteio.chance(0.1 + (tem('midias') ? 0.1 : 0))) sorteados.push('midia_ultima');
+  if (sorteio.chance(0.04 + (ev.tipo === 'solene' || t.local === 'externo' ? 0.08 : 0))) sorteados.push(sorteio.chance(0.35) ? 'musica_ultima_complexa' : 'musica_ultima_simples');
+  for (const area of ['audio', 'video']) {
+    const nivel = area === 'audio' ? estado.equipamentos.audio : Math.min(estado.equipamentos.video, estado.equipamentos.transmissao);
+    const chance = ((1 - (prev.porArea[area] ?? 1)) * 0.6 + (nivel === 1 ? 0.1 : 0.04)) * fatorFoco;
+    if (sorteio.chance(chance)) sorteados.push(`falha_${area}_${sorteio.chance(nivel === 1 ? 0.45 : 0.25) ? 'complexa' : 'simples'}`);
+  }
+  // Quem resolve: de preferência o suporte do turno. Os imprevistos de um turno acontecem ao mesmo
+  // tempo, então cada servidor de suporte só atende um. Sem suporte livre, quem resolve é alguém da
+  // equipe do evento, e enquanto isso a operação dele (áudio e/ou vídeo) fica sem ninguém.
+  const imprevistos = [];
+  const emDescoberto = new Set();
+  for (const id of sorteados) {
+    const im = IMPREVISTOS[id];
+    const lista = Array.isArray(im.textos) ? im.textos : INCIDENTES[im.textos === 'video' ? sorteio.escolher(['video', 'transmissao', 'projecao']) : im.textos];
+    const texto = sorteio.escolher(lista);
+    const daEquipe = melhorPara(estado, equipe.filter((x) => !atrasados.has(x.id)), im);
+    const doSuporte = melhorPara(estado, (ctx.suporte ?? []).filter((x) => !ctx.usos?.get(x.id)), im);
+    const vem = doSuporte.quem && doSuporte.valor >= daEquipe.valor - 2 ? { ...doSuporte, suporte: true } : { ...daEquipe, suporte: false };
+    // Operação descoberta: se quem saiu era o operador de áudio ou de vídeo do evento.
+    const descoberto = [];
+    if (!vem.suporte && vem.quem) {
+      const operando = equipe.filter((x) => !atrasados.has(x.id));
+      for (const area of ['audio', 'video']) {
+        if (t.demanda[area] && melhor(operando, area) === vem.quem && !emDescoberto.has(`${vem.quem.id}-${area}`)) {
+          descoberto.push(area);
+          emDescoberto.add(`${vem.quem.id}-${area}`);
+        }
+      }
     }
+    const valor = vem.quem ? vem.valor + sorteio.inteiro(-1, 1) : 0;
+    const res = vem.quem ? resultadoDesafio(estado, valor, im.dif) : 'falhou';
+    if (vem.suporte && vem.quem) ctx.usos?.set(vem.quem.id, (ctx.usos.get(vem.quem.id) ?? 0) + 1);
+    imprevistos.push({
+      id, texto, res, quem: vem.quem?.id ?? null, nome: vem.quem ? primeiro(vem.quem.nome) : null,
+      suporte: vem.suporte, descoberto,
+      perda: (res === 'ok' ? 2 : perdaDesafio(im.dif, res)) + descoberto.length * (equipe.length > 1 ? 4 : 8),
+    });
   }
 
-  const perda = incidentes.reduce((s, i) => s + i.peso, 0);
+  // prev.qualidade já desconta os recursos; aqui entram os imprevistos e os incidentes.
+  const perda = incidentes.reduce((s, i) => s + i.peso, 0) + imprevistos.reduce((s, i) => s + i.perda, 0);
   const qualidade = Math.round(limitar(prev.qualidade - perda + sorteio.inteiro(-3, 3), 0, 100));
   const c = conceito(qualidade);
   let deltaRep = { otimo: Math.ceil(t.premio / 2), bom: t.premio >= 4 ? 1 : 0, medio: 0, ruim: -t.premio }[c.classe];
@@ -379,7 +477,7 @@ export function realizarEvento(estado, ev, sorteio) {
     tec.eventos++;
     // Experiência: as áreas do evento, mais um pouquinho de Foco e de Reparo quando teve conserto.
     const ganhos = { ...t.demanda, foco: 3 };
-    if (mecanico === tec && incidentes.some((i) => i.consertado)) ganhos.reparo = 8;
+    if (imprevistos.some((i) => i.quem === tec.id && i.res !== 'falhou')) ganhos.reparo = 6;
     for (const [attr, xp] of Object.entries(ganhos)) {
       tec.xp[attr] = (tec.xp[attr] ?? 0) + xp;
       const precisa = 20 + tec.atributos[attr] * 10;
@@ -391,12 +489,11 @@ export function realizarEvento(estado, ev, sorteio) {
     }
   }
   const elogio = c.classe === 'otimo' ? sorteio.escolher(ELOGIOS) : null;
-  const resultado = { id: ev.id, titulo: ev.titulo, tipo: ev.tipo, sala: ev.sala, dia: ev.dia, turno: ev.turno, parte: ev.parte, qualidade, conceito: c, deltaRep, ganho, incidentes, evolucoes, elogio, conversa, escala: [...ev.escala] };
+  const resultado = { id: ev.id, titulo: ev.titulo, tipo: ev.tipo, sala: ev.sala, dia: ev.dia, turno: ev.turno, parte: ev.parte, qualidade, conceito: c, deltaRep, ganho, incidentes, recursos, imprevistos, evolucoes, elogio, conversa, escala: [...ev.escala] };
   estado.historico.unshift(resultado);
   estado.historico.length = Math.min(estado.historico.length, 60);
   return resultado;
 }
-const consertaveis = (l) => l.filter((i) => i.area !== 'pontualidade'); // atraso não tem conserto
 
 // ---------- Gestão ----------
 // Quanto maior a equipe, mais difícil convencer a Casa a ceder mais alguém (+35% por servidor além de 3).
@@ -425,6 +522,7 @@ export function dispensar(estado, tecnicoId) {
   if (estado.equipe.length <= 1) return { ok: false, motivo: 'Sem ninguém não dá, né?' };
   const [t] = estado.equipe.splice(i, 1);
   for (const ev of estado.agenda) ev.escala = ev.escala.filter((x) => x !== tecnicoId);
+  estado.suporte = (estado.suporte ?? [[], [], []]).map((l) => l.filter((x) => x !== tecnicoId));
   for (const o of estado.equipe) o.moral = limitar(o.moral - 5, 0, 100);
   noticia(estado, `${t.nome} foi dispensado. O clima na sala técnica pesou um pouco.`);
   return { ok: true };
@@ -445,6 +543,7 @@ export function treinar(estado, tecnicoId, area) {
   t.treinandoAte = estado.dia + DIAS_CURSO;
   t.cursoArea = area;
   for (const ev of estado.agenda) if (ev.dia < t.treinandoAte) ev.escala = ev.escala.filter((x) => x !== tecnicoId);
+  if (estado.fase === 'planejamento') estado.suporte = (estado.suporte ?? [[], [], []]).map((l) => l.filter((x) => x !== tecnicoId));
   if (estado.fase === 'operacao') t.treinandoAte++; // o curso começa amanhã
   noticia(estado, `${t.nome} foi fazer um curso de ${ATRIBUTOS[area].nome} (volta em ${DIAS_CURSO} dias).`);
   return { ok: true };
@@ -485,8 +584,16 @@ export function realizarTurno(estado, sorteio) {
   const turno = estado.turno;
   const doTurno = estado.agenda.filter((e) => e.dia === estado.dia && e.turno === turno);
   estado.agenda = estado.agenda.filter((e) => !doTurno.includes(e));
-  const trabalharam = new Set(doTurno.flatMap((e) => e.escala));
-  const eventos = doTurno.map((ev) => realizarEvento(estado, ev, sorteio));
+  const idsSuporte = (estado.suporte ?? [])[turno] ?? [];
+  const suporte = idsSuporte.map((id) => estado.equipe.find((t) => t.id === id)).filter(Boolean);
+  const usos = new Map();
+  const trabalharam = new Set([...doTurno.flatMap((e) => e.escala), ...idsSuporte]);
+  const eventos = doTurno.map((ev) => realizarEvento(estado, ev, sorteio, { suporte, usos }));
+  // O plantão de suporte cansa pouco, a não ser quando precisa correr para algum evento.
+  for (const t of suporte) {
+    t.energia = limitar(t.energia - 6 - (usos.get(t.id) ?? 0) * 10, 0, 100);
+    if (usos.get(t.id)) t.eventos++;
+  }
   estado.hojeResultados.push(...eventos);
   // Quem ficou na sala do setor nesse turno descansa um pouco.
   for (const t of estado.equipe) if (!trabalharam.has(t.id)) t.energia = limitar(t.energia + 8, 0, 100);
@@ -501,6 +608,8 @@ function fecharDia(estado, sorteio) {
 
   const turnos = {};
   for (const r of estado.hojeResultados) for (const id of r.escala) turnos[id] = (turnos[id] ?? 0) + 1;
+  for (const lista of estado.suporte ?? []) for (const id of lista) turnos[id] = (turnos[id] ?? 0) + 1;
+  estado.suporte = [[], [], []];
 
   estado.dia++;
   estado.fase = 'planejamento';
