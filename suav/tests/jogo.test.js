@@ -66,14 +66,14 @@ test('curso e equipamento custam verba e melhoram a equipe', () => {
   const s = criarSorteio(5);
   const e = novoJogo(s);
   const t = e.equipe[0];
-  const antes = t.habilidades.projecao;
+  const antes = t.atributos.reparo;
   const verba = e.verba;
-  assert.ok(treinar(e, t.id, 'projecao').ok);
+  assert.ok(treinar(e, t.id, 'reparo').ok);
   assert.ok(e.verba < verba);
   for (let i = 0; i < 3; i++) encerrarDia(e, s);
-  assert.equal(t.habilidades.projecao, Math.min(10, antes + 2));
-  assert.ok(melhorarEquipamento(e, 'som').ok);
-  assert.equal(e.equipamentos.som, 2);
+  assert.equal(t.atributos.reparo, Math.min(10, antes + 2));
+  assert.ok(melhorarEquipamento(e, 'audio').ok);
+  assert.equal(e.equipamentos.audio, 2);
 });
 
 test('contratar e dispensar mexem na equipe', () => {
@@ -114,4 +114,35 @@ test('o mapa tem todas as salas e dá para andar da sala do setor até cada uma'
     assert.ok(caminho(m, base, m.pisosDaSala[sala].at(-1)), `sem caminho até ${sala}`);
   }
   assert.ok(m.cadeiras.p.length >= 20 && m.cadeiras.a.length >= 20, 'plenário e auditório são grandes');
+});
+
+test('cada servidor tem os 8 atributos, de 1 a 10', async () => {
+  const { LISTA_ATRIBUTOS } = await import('../src/logica/dados.js');
+  assert.deepEqual(LISTA_ATRIBUTOS, ['foco', 'relacionamento', 'audio', 'video', 'reparo', 'projetos', 'organizacao', 'pontualidade']);
+  const e = novoJogo(criarSorteio(9));
+  for (const t of [...e.equipe, ...e.candidatos]) {
+    for (const a of LISTA_ATRIBUTOS) assert.ok(t.atributos[a] >= 1 && t.atributos[a] <= 10, `${a} = ${t.atributos[a]}`);
+  }
+});
+
+test('pontualidade, reparo e relacionamento fazem diferença no resultado', async () => {
+  const { realizarEvento } = await import('../src/logica/jogo.js');
+  // Mesmo evento 300 vezes com uma equipe "caprichada" e outra "enrolada" nos atributos de jeito.
+  function rodar(valor) {
+    let soma = 0, atrasos = 0;
+    for (let i = 0; i < 300; i++) {
+      const s = criarSorteio(1000 + i);
+      const e = novoJogo(s);
+      for (const t of e.equipe) for (const a of ['foco', 'relacionamento', 'reparo', 'organizacao', 'pontualidade']) t.atributos[a] = valor;
+      const ev = { id: 'x', tipo: 'audiencia', sala: 'a', dia: e.dia, solicitante: 'Comissão', titulo: 't', escala: e.equipe.map((t) => t.id) };
+      const r = realizarEvento(e, ev, s);
+      soma += r.qualidade;
+      atrasos += r.incidentes.filter((x) => x.area === 'pontualidade').length;
+    }
+    return { media: soma / 300, atrasos };
+  }
+  const bom = rodar(10), ruim = rodar(1);
+  assert.equal(bom.atrasos, 0);
+  assert.ok(ruim.atrasos > 50, `atrasos: ${ruim.atrasos}`);
+  assert.ok(bom.media > ruim.media + 5, `${bom.media} x ${ruim.media}`);
 });

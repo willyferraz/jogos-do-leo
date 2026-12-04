@@ -1,8 +1,9 @@
 // Regras do SUAV. Tudo aqui é "puro": recebe o estado e um sorteador, muda o estado e devolve
 // o que aconteceu. Nada de tela aqui, assim dá para testar com `npm test`.
 import {
-  AREAS, LISTA_AREAS, TIPOS_EVENTO, LOCAIS, LUGARES_EXTERNOS, SOLICITANTES, TEMAS, PRECO_NIVEL, BONUS_NIVEL,
-  PRIMEIROS_NOMES, SOBRENOMES, INCIDENTES, ELOGIOS, CARGOS, DIAS_POR_MES,
+  ATRIBUTOS, LISTA_ATRIBUTOS, TECNICOS, TIPOS_EVENTO, LOCAIS, LUGARES_EXTERNOS, SOLICITANTES, TEMAS,
+  EQUIPAMENTOS, NOME_EQUIPAMENTO, PRECO_NIVEL, BONUS_NIVEL, PRIMEIROS_NOMES, SOBRENOMES, INCIDENTES, ATRASOS,
+  ESQUECIMENTOS, CONSERTOS, ELOGIOS, CARGOS, DIAS_POR_MES,
 } from './dados.js';
 
 // ---------- Sorteio (com semente, para os testes repetirem o mesmo jogo) ----------
@@ -31,42 +32,49 @@ function novoId(estado, prefixo) {
   return `${prefixo}${estado.contador}`;
 }
 
-// Cria um técnico com uma área forte e as outras mais fracas. nivel: 1 (júnior) a 3 (sênior).
+// Cria um servidor com os 8 atributos (1 a 10). Ele tem um ponto forte técnico (Áudio, Vídeo,
+// Reparo ou Projetos); os atributos de jeito (Foco, Relacionamento, Organização, Pontualidade)
+// são sorteados. nivel: 1 (júnior) a 3 (sênior).
 export function criarTecnico(estado, sorteio, nivel = 1) {
-  const forte = sorteio.escolher(LISTA_AREAS);
-  const habilidades = {};
-  for (const a of LISTA_AREAS) {
-    habilidades[a] = a === forte ? sorteio.inteiro(3 + nivel, 4 + nivel * 2) : sorteio.inteiro(1, 1 + nivel);
+  const forte = sorteio.escolher(TECNICOS);
+  const atributos = {};
+  for (const a of LISTA_ATRIBUTOS) {
+    if (TECNICOS.includes(a)) atributos[a] = a === forte ? sorteio.inteiro(3 + nivel, 4 + nivel * 2) : sorteio.inteiro(1, 2 + nivel);
+    else atributos[a] = sorteio.inteiro(2 + nivel, 6 + nivel);
   }
-  const total = Object.values(habilidades).reduce((x, y) => x + y, 0);
+  // Áudio e Vídeo são o pão com manteiga do setor: ninguém chega sem saber um pouquinho.
+  atributos.audio = Math.max(atributos.audio, 2);
+  atributos.video = Math.max(atributos.video, 2);
+  const tecnico = TECNICOS.reduce((x, a) => x + atributos[a], 0);
+  const jeito = LISTA_ATRIBUTOS.filter((a) => !TECNICOS.includes(a)).reduce((x, a) => x + atributos[a], 0);
   return {
     id: novoId(estado, 't'),
     nome: `${sorteio.escolher(PRIMEIROS_NOMES)} ${sorteio.escolher(SOBRENOMES)}`,
-    habilidades,
-    xp: Object.fromEntries(LISTA_AREAS.map((a) => [a, 0])),
+    atributos,
+    xp: Object.fromEntries(LISTA_ATRIBUTOS.map((a) => [a, 0])),
     energia: 100,
     moral: 70,
-    salario: 1600 + total * 150,
+    salario: Math.round((1200 + tecnico * 160 + jeito * 60) / 50) * 50,
     treinandoAte: null, // dia em que volta do curso
     eventos: 0,
   };
 }
 
 export function melhorArea(tecnico) {
-  return LISTA_AREAS.reduce((m, a) => (tecnico.habilidades[a] > tecnico.habilidades[m] ? a : m), LISTA_AREAS[0]);
+  return TECNICOS.reduce((m, a) => (tecnico.atributos[a] > tecnico.atributos[m] ? a : m), TECNICOS[0]);
 }
 
 // ---------- Estado inicial ----------
 export function novoJogo(sorteio, nomeGestor = 'Você') {
   const estado = {
-    versao: 1,
+    versao: 2,
     gestor: nomeGestor,
     dia: 1,
     verba: 12000,
     reputacao: 10,
     equipe: [],
     candidatos: [],
-    equipamentos: Object.fromEntries(LISTA_AREAS.map((a) => [a, 1])),
+    equipamentos: Object.fromEntries(Object.keys(EQUIPAMENTOS).map((a) => [a, 1])),
     pedidos: [], // eventos que pediram e ainda não foram aceitos
     agenda: [], // eventos aceitos
     historico: [], // eventos que já aconteceram
@@ -76,8 +84,8 @@ export function novoJogo(sorteio, nomeGestor = 'Você') {
   };
   // Equipe inicial: dois técnicos, um de som e um de câmeras/transmissão.
   for (let i = 0; i < 2; i++) estado.equipe.push(criarTecnico(estado, sorteio, 1));
-  estado.equipe[0].habilidades.som = Math.max(estado.equipe[0].habilidades.som, 5);
-  estado.equipe[1].habilidades.transmissao = Math.max(estado.equipe[1].habilidades.transmissao, 4);
+  estado.equipe[0].atributos.audio = Math.max(estado.equipe[0].atributos.audio, 5);
+  estado.equipe[1].atributos.video = Math.max(estado.equipe[1].atributos.video, 5);
   estado.candidatos = sortearCandidatos(estado, sorteio);
   for (let i = 0; i < 2; i++) gerarPedido(estado, sorteio);
   noticia(estado, `Bem-vindo ao SUAV! A Mesa Diretora espera um ano sem microfonia. Boa sorte.`);
@@ -179,7 +187,7 @@ export function recusarPedido(estado, id) {
   if (i < 0) return false;
   const [p] = estado.pedidos.splice(i, 1);
   estado.reputacao = limitar(estado.reputacao - 1, 0, 100);
-  noticia(estado, `Você recusou "${p.titulo}". O ${p.solicitante} torceu o nariz (-1 reputação).`);
+  noticia(estado, `Você recusou "${p.titulo}". Quem pediu (${p.solicitante}) torceu o nariz (-1 reputação).`);
   return true;
 }
 
@@ -199,8 +207,8 @@ export function alternarEscala(estado, eventoId, tecnicoId) {
     return { ok: true };
   }
   const [, max] = TIPOS_EVENTO[ev.tipo].equipe;
-  if (ev.escala.length >= max) return { ok: false, motivo: `Esse evento comporta no máximo ${max} técnicos.` };
-  if (!tecnicoLivreNoDia(estado, tecnicoId, ev.dia, ev.id)) return { ok: false, motivo: 'Esse técnico já está ocupado nesse dia.' };
+  if (ev.escala.length >= max) return { ok: false, motivo: `Esse evento comporta no máximo ${max} servidores.` };
+  if (!tecnicoLivreNoDia(estado, tecnicoId, ev.dia, ev.id)) return { ok: false, motivo: 'Esse servidor já está ocupado nesse dia.' };
   ev.escala.push(tecnicoId);
   return { ok: true };
 }
@@ -208,25 +216,40 @@ export function alternarEscala(estado, eventoId, tecnicoId) {
 // ---------- Qualidade ----------
 const PESOS_EQUIPE = [1, 0.6, 0.35, 0.2, 0.1];
 
-export function coberturaArea(estado, ev, area) {
-  const tecnicos = ev.escala.map((id) => estado.equipe.find((t) => t.id === id)).filter(Boolean);
-  const valores = tecnicos
-    .map((t) => t.habilidades[area] * (0.5 + t.energia / 200) * (0.85 + t.moral / 670))
+const escalados = (estado, ev) => ev.escala.map((id) => estado.equipe.find((t) => t.id === id)).filter(Boolean);
+const media = (lista, attr) => (lista.length ? lista.reduce((s, t) => s + t.atributos[attr], 0) / lista.length : 0);
+const melhor = (lista, attr) => lista.reduce((m, t) => (!m || t.atributos[attr] > m.atributos[attr] ? t : m), null);
+
+// Quanto o equipamento soma em cada área.
+export function bonusEquipamento(estado, area) {
+  const n = estado.equipamentos;
+  if (area === 'audio') return BONUS_NIVEL[n.audio];
+  if (area === 'video') return (BONUS_NIVEL[n.video] + BONUS_NIVEL[n.transmissao]) * 0.6;
+  return 0; // Projetos é só cabeça
+}
+
+// atrasados: ids de quem chegou atrasado (rende metade).
+export function coberturaArea(estado, ev, area, atrasados = new Set()) {
+  const valores = escalados(estado, ev)
+    .map((t) => t.atributos[area] * (0.5 + t.energia / 200) * (0.85 + t.moral / 670) * (atrasados.has(t.id) ? 0.5 : 1))
     .sort((a, b) => b - a);
   const daEquipe = valores.reduce((soma, v, i) => soma + v * (PESOS_EQUIPE[i] ?? 0.1), 0);
-  return daEquipe + BONUS_NIVEL[estado.equipamentos[area]];
+  return daEquipe + bonusEquipamento(estado, area);
 }
 
 // Quanto mais famoso o setor, mais a Casa exige (até 50% a mais).
 export const exigencia = (estado) => 1 + estado.reputacao / 200;
 
+// Chance de cada servidor chegar atrasado (Pontualidade 10 = nunca; 1 = 32%).
+export const chanceAtraso = (t) => Math.max(0, (9 - t.atributos.pontualidade) * 0.04);
+
 // Previsão de 0 a 100 (sem os imprevistos). A tela usa para mostrar a barrinha antes do evento.
-export function previsao(estado, ev) {
+export function previsao(estado, ev, atrasados) {
   const t = TIPOS_EVENTO[ev.tipo];
   let soma = 0, pesoTotal = 0;
   const porArea = {};
   for (const [area, demanda] of Object.entries(t.demanda)) {
-    const nota = Math.min(1, coberturaArea(estado, ev, area) / (demanda * exigencia(estado)));
+    const nota = Math.min(1, coberturaArea(estado, ev, area, atrasados) / (demanda * exigencia(estado)));
     porArea[area] = nota;
     soma += nota * demanda;
     pesoTotal += demanda;
@@ -235,7 +258,16 @@ export function previsao(estado, ev) {
   const faltam = Math.max(0, t.equipe[0] - ev.escala.length);
   qualidade -= faltam * 15;
   if (ev.escala.length === 0) qualidade = Math.min(qualidade, 10);
-  return { qualidade: Math.round(limitar(qualidade, 0, 100)), porArea, faltam };
+  // Riscos que a tela mostra como aviso (não entram na barra).
+  const equipe = escalados(estado, ev);
+  const riscos = {
+    atraso: equipe.length ? 1 - equipe.reduce((p, x) => p * (1 - chanceAtraso(x)), 1) : 0,
+    foco: media(equipe, 'foco'),
+    reparo: melhor(equipe, 'reparo')?.atributos.reparo ?? 0,
+    relacionamento: melhor(equipe, 'relacionamento')?.atributos.relacionamento ?? 0,
+    organizacao: media(equipe, 'organizacao'),
+  };
+  return { qualidade: Math.round(limitar(qualidade, 0, 100)), porArea, faltam, riscos };
 }
 
 export function conceito(q) {
@@ -248,40 +280,96 @@ export function conceito(q) {
 // ---------- Realizar evento ----------
 export function realizarEvento(estado, ev, sorteio) {
   const t = TIPOS_EVENTO[ev.tipo];
-  const prev = previsao(estado, ev);
+  const equipe = escalados(estado, ev);
   const incidentes = [];
-  for (const [area, nota] of Object.entries(prev.porArea)) {
-    const chance = (1 - nota) * 0.9 + (estado.equipamentos[area] === 1 ? 0.06 : 0.02);
-    if (sorteio.chance(chance)) incidentes.push({ area, texto: sorteio.escolher(INCIDENTES[area]) });
+  const primeiro = (n) => n.split(' ')[0];
+
+  // ⏰ Pontualidade: quem atrasa rende metade.
+  const atrasados = new Set();
+  for (const s of equipe) {
+    if (sorteio.chance(chanceAtraso(s))) {
+      atrasados.add(s.id);
+      incidentes.push({ area: 'pontualidade', texto: sorteio.escolher(ATRASOS).replace('{nome}', primeiro(s.nome)), peso: 3 });
+    }
   }
-  const qualidade = Math.round(limitar(prev.qualidade - incidentes.length * 8 + sorteio.inteiro(-3, 3), 0, 100));
+  const prev = previsao(estado, ev, atrasados);
+
+  // 🎯 Foco: quanto mais focada a equipe, menos coisa dá errado.
+  const fatorFoco = equipe.length ? 1.25 - media(equipe, 'foco') * 0.07 : 1.3;
+  for (const [area, nota] of Object.entries(prev.porArea)) {
+    if (area === 'projetos') {
+      if (sorteio.chance((1 - nota) * 0.8)) incidentes.push({ area, texto: 'O roteiro do evento mudou três vezes e ninguém tinha planejado isso.', peso: 8 });
+      continue;
+    }
+    let lista = area, nivel = estado.equipamentos[area];
+    if (area === 'video') { // vídeo inclui câmeras, transmissão e telão
+      lista = sorteio.escolher(['video', 'transmissao', 'projecao']);
+      nivel = lista === 'transmissao' ? estado.equipamentos.transmissao : estado.equipamentos.video;
+    }
+    const chance = ((1 - nota) * 0.9 + (nivel === 1 ? 0.07 : 0.02)) * fatorFoco;
+    if (sorteio.chance(chance)) incidentes.push({ area, texto: sorteio.escolher(INCIDENTES[lista]), peso: 8 });
+  }
+
+  // 🗂️ Organização: em evento externo, alguém pode esquecer equipamento.
+  if (t.local === 'externo' && equipe.length && sorteio.chance(Math.max(0, (8 - media(equipe, 'organizacao')) * 0.06))) {
+    incidentes.push({ area: 'organizacao', texto: sorteio.escolher(ESQUECIMENTOS), peso: 6 });
+  }
+
+  // 🔧 Reparo: o melhor de reparo da equipe pode resolver o problema na hora.
+  const mecanico = melhor(equipe.filter((x) => !atrasados.has(x.id)), 'reparo');
+  for (const inc of consertaveis(incidentes)) {
+    if (mecanico && sorteio.chance(mecanico.atributos.reparo * 0.08)) {
+      inc.consertado = sorteio.escolher(CONSERTOS).replace('{nome}', primeiro(mecanico.nome));
+      inc.peso = 3;
+    }
+  }
+
+  const perda = incidentes.reduce((s, i) => s + i.peso, 0);
+  const qualidade = Math.round(limitar(prev.qualidade - perda + sorteio.inteiro(-3, 3), 0, 100));
   const c = conceito(qualidade);
-  const deltaRep = { otimo: t.premio, bom: Math.ceil(t.premio / 2), medio: 0, ruim: -t.premio }[c.classe];
+  let deltaRep = { otimo: t.premio, bom: Math.ceil(t.premio / 2), medio: 0, ruim: -t.premio }[c.classe];
+  // 🤝 Relacionamento: quem conversa bem com o gabinete segura a bronca e valoriza o acerto.
+  const diplomata = melhor(equipe, 'relacionamento');
+  let conversa = null;
+  if (diplomata) {
+    const r = diplomata.atributos.relacionamento;
+    if (deltaRep < 0 && r >= 5) {
+      deltaRep = Math.min(0, deltaRep + Math.floor((r - 3) / 2));
+      conversa = `${primeiro(diplomata.nome)} conversou com quem pediu o evento (${ev.solicitante}) e segurou a bronca. 🤝`;
+    } else if (deltaRep > 0 && r >= 8) {
+      deltaRep += 1;
+      conversa = `${primeiro(diplomata.nome)} fez questão de agradecer a quem pediu o evento (${ev.solicitante}). Saíram encantados. 🤝`;
+    }
+  }
   estado.reputacao = limitar(estado.reputacao + deltaRep, 0, 100);
 
   const evolucoes = [];
-  for (const id of ev.escala) {
-    const tec = estado.equipe.find((x) => x.id === id);
-    if (!tec) continue;
-    tec.energia = limitar(tec.energia - t.cansaco, 0, 100);
+  for (const tec of equipe) {
+    // 🗂️ Organização também poupa energia.
+    const gasto = Math.round(t.cansaco * (1.15 - tec.atributos.organizacao * 0.04));
+    tec.energia = limitar(tec.energia - gasto, 0, 100);
     tec.moral = limitar(tec.moral + (c.classe === 'otimo' ? 6 : c.classe === 'bom' ? 2 : c.classe === 'ruim' ? -8 : -2), 0, 100);
     tec.eventos++;
-    for (const area of Object.keys(t.demanda)) {
-      tec.xp[area] += t.demanda[area];
-      const precisa = 20 + tec.habilidades[area] * 10;
-      if (tec.xp[area] >= precisa && tec.habilidades[area] < 10) {
-        tec.xp[area] -= precisa;
-        tec.habilidades[area]++;
-        evolucoes.push(`${tec.nome} melhorou em ${AREAS[area].nome} (agora ${tec.habilidades[area]}).`);
+    // Experiência: as áreas do evento, mais um pouquinho de Foco e de Reparo quando teve conserto.
+    const ganhos = { ...t.demanda, foco: 3 };
+    if (mecanico === tec && incidentes.some((i) => i.consertado)) ganhos.reparo = 8;
+    for (const [attr, xp] of Object.entries(ganhos)) {
+      tec.xp[attr] = (tec.xp[attr] ?? 0) + xp;
+      const precisa = 20 + tec.atributos[attr] * 10;
+      if (tec.xp[attr] >= precisa && tec.atributos[attr] < 10) {
+        tec.xp[attr] -= precisa;
+        tec.atributos[attr]++;
+        evolucoes.push(`${tec.nome} melhorou em ${ATRIBUTOS[attr].nome} (agora ${tec.atributos[attr]}).`);
       }
     }
   }
   const elogio = c.classe === 'otimo' ? sorteio.escolher(ELOGIOS) : null;
-  const resultado = { id: ev.id, titulo: ev.titulo, tipo: ev.tipo, sala: ev.sala, dia: ev.dia, qualidade, conceito: c, deltaRep, incidentes, evolucoes, elogio, escala: [...ev.escala] };
+  const resultado = { id: ev.id, titulo: ev.titulo, tipo: ev.tipo, sala: ev.sala, dia: ev.dia, qualidade, conceito: c, deltaRep, incidentes, evolucoes, elogio, conversa, escala: [...ev.escala] };
   estado.historico.unshift(resultado);
   estado.historico.length = Math.min(estado.historico.length, 60);
   return resultado;
 }
+const consertaveis = (l) => l.filter((i) => i.area !== 'pontualidade'); // atraso não tem conserto
 
 // ---------- Gestão ----------
 export function contratar(estado, candidatoId) {
@@ -296,7 +384,7 @@ export function contratar(estado, candidatoId) {
 
 export function dispensar(estado, tecnicoId) {
   const i = estado.equipe.findIndex((t) => t.id === tecnicoId);
-  if (i < 0) return { ok: false, motivo: 'Técnico não encontrado.' };
+  if (i < 0) return { ok: false, motivo: 'Servidor não encontrado.' };
   if (estado.equipe.length <= 1) return { ok: false, motivo: 'Sem ninguém não dá, né?' };
   const [t] = estado.equipe.splice(i, 1);
   for (const ev of estado.agenda) ev.escala = ev.escala.filter((x) => x !== tecnicoId);
@@ -310,15 +398,16 @@ export const DIAS_CURSO = 3;
 
 export function treinar(estado, tecnicoId, area) {
   const t = estado.equipe.find((x) => x.id === tecnicoId);
-  if (!t) return { ok: false, motivo: 'Técnico não encontrado.' };
+  if (!t) return { ok: false, motivo: 'Servidor não encontrado.' };
   if (t.treinandoAte && estado.dia < t.treinandoAte) return { ok: false, motivo: 'Já está em um curso.' };
-  if (t.habilidades[area] >= 10) return { ok: false, motivo: 'Já está no máximo nessa área.' };
+  if (area === 'pontualidade') return { ok: false, motivo: 'Pontualidade não se aprende em curso. 😅' };
+  if (t.atributos[area] >= 10) return { ok: false, motivo: 'Já está no máximo nesse atributo.' };
   if (estado.verba < CUSTO_CURSO) return { ok: false, motivo: 'Falta verba para o curso.' };
   estado.verba -= CUSTO_CURSO;
   t.treinandoAte = estado.dia + DIAS_CURSO;
   t.cursoArea = area;
   for (const ev of estado.agenda) if (ev.dia < t.treinandoAte) ev.escala = ev.escala.filter((x) => x !== tecnicoId);
-  noticia(estado, `${t.nome} foi fazer um curso de ${AREAS[area].nome} (volta em ${DIAS_CURSO} dias).`);
+  noticia(estado, `${t.nome} foi fazer um curso de ${ATRIBUTOS[area].nome} (volta em ${DIAS_CURSO} dias).`);
   return { ok: true };
 }
 
@@ -333,7 +422,7 @@ export function melhorarEquipamento(estado, area) {
   if (estado.verba < preco) return { ok: false, motivo: 'Falta verba.' };
   estado.verba -= preco;
   estado.equipamentos[area]++;
-  noticia(estado, `Chegou equipamento novo de ${AREAS[area].nome}! Depois de só três meses de licitação.`);
+  noticia(estado, `Chegou equipamento novo de ${NOME_EQUIPAMENTO[area].nome}! Depois de só três meses de licitação.`);
   return { ok: true };
 }
 
@@ -371,8 +460,8 @@ export function encerrarDia(estado, sorteio) {
     if (!ocupados.has(t.id)) t.energia = limitar(t.energia + (diaDaSemana(hoje) === 4 ? 45 : 20), 0, 100);
     if (t.energia < 25) t.moral = limitar(t.moral - 3, 0, 100);
     if (t.treinandoAte && estado.dia >= t.treinandoAte) {
-      t.habilidades[t.cursoArea] = Math.min(10, t.habilidades[t.cursoArea] + 2);
-      relatorio.avisos.push(`${t.nome} voltou do curso: ${AREAS[t.cursoArea].nome} agora é ${t.habilidades[t.cursoArea]}.`);
+      t.atributos[t.cursoArea] = Math.min(10, t.atributos[t.cursoArea] + 2);
+      relatorio.avisos.push(`${t.nome} voltou do curso: ${ATRIBUTOS[t.cursoArea].nome} agora é ${t.atributos[t.cursoArea]}.`);
       t.treinandoAte = null;
       t.cursoArea = null;
     }

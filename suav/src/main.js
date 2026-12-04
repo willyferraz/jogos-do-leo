@@ -5,7 +5,7 @@ import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import './estilo.css';
-import { AREAS, LISTA_AREAS, TIPOS_EVENTO, EQUIPAMENTOS, DIAS_SEMANA, MESES } from './logica/dados.js';
+import { AREAS, ATRIBUTOS, LISTA_ATRIBUTOS, TIPOS_EVENTO, EQUIPAMENTOS, NOME_EQUIPAMENTO, DIAS_SEMANA, MESES } from './logica/dados.js';
 import {
   criarSorteio, novoJogo, aceitarPedido, recusarPedido, alternarEscala, previsao, conceito, encerrarDia,
   contratar, dispensar, treinar, melhorarEquipamento, precoMelhoria, folhaMensal, repasseMensal,
@@ -14,7 +14,7 @@ import {
 import { criarCena } from './mapa/iso.js';
 import { SALA_BASE, SALA_TREINO, SALA_DOCA } from './mapa/planta.js';
 
-const CHAVE = 'suav-jogo-v1';
+const CHAVE = 'suav-jogo-v2';
 let estado = null;
 let sorteio = criarSorteio();
 let aba = 'pedidos';
@@ -139,7 +139,7 @@ function conteudoAgenda() {
 }
 
 function ondeEsta(t) {
-  if (t.treinandoAte && estado.dia < t.treinandoAte) return `📚 Em curso de ${AREAS[t.cursoArea].nome} até o dia ${t.treinandoAte}`;
+  if (t.treinandoAte && estado.dia < t.treinandoAte) return `📚 Em curso de ${ATRIBUTOS[t.cursoArea].nome} até o dia ${t.treinandoAte}`;
   const ev = estado.agenda.find((e) => e.dia === estado.dia && e.escala.includes(t.id));
   if (ev) return `🎬 Hoje: ${nomeLocal(ev)}`;
   return '🛠️ Na sala do SUAV';
@@ -148,16 +148,16 @@ function ondeEsta(t) {
 function cartaoTecnico(t, { botoes = '' } = {}) {
   return `<div class="tecnico">
       <div class="avatar" style="background:${corDoNome(t.nome)}">${iniciais(t.nome)}</div>
-      <div><h3>${esc(t.nome)}</h3><div class="sub">Forte em ${AREAS[melhorArea(t)].nome} · ${reais(t.salario)}/mês</div></div>
+      <div><h3>${esc(t.nome)}</h3><div class="sub">Forte em ${ATRIBUTOS[melhorArea(t)].nome} · ${reais(t.salario)}/mês</div></div>
     </div>
-    <div class="habs">${LISTA_AREAS.map((a) => `<span title="${AREAS[a].nome}">${AREAS[a].icone} ${t.habilidades[a]}</span>`).join('')}</div>
+    <div class="habs">${LISTA_ATRIBUTOS.map((a) => `<span title="${ATRIBUTOS[a].nome}: ${ATRIBUTOS[a].efeito}" class="${t.atributos[a] >= 8 ? 'alto' : t.atributos[a] <= 3 ? 'baixo' : ''}">${ATRIBUTOS[a].icone} <small>${ATRIBUTOS[a].nome.slice(0, 5)}</small> ${t.atributos[a]}</span>`).join('')}</div>
     ${t.energia != null && t.eventos != null ? `<div class="estado-tec"><span>⚡ Energia ${t.energia}%</span><span>🙂 Ânimo ${t.moral}%</span><span>🎬 ${t.eventos} eventos</span></div>` : ''}
     ${botoes}`;
 }
 
 function conteudoEquipe() {
   const folha = folhaMensal(estado);
-  let h = `<p class="dica">Folha mensal: <b>${reais(folha)}</b>. Repasse esperado no fim do mês: <b>${reais(repasseMensal(estado.reputacao))}</b>. Toque num técnico no mapa para ver a ficha.</p>`;
+  let h = `<p class="dica">Folha mensal: <b>${reais(folha)}</b>. Repasse esperado no fim do mês: <b>${reais(repasseMensal(estado.reputacao))}</b>. Toque num servidor no mapa para ver a ficha.</p>`;
   h += estado.equipe.map((t) => `<div class="cartao">${cartaoTecnico(t)}
       <div class="sub" style="margin-top:6px">${ondeEsta(t)}</div>
       <div class="linha"><button class="btn" data-acao="ficha" data-id="${t.id}">Ficha e cursos</button></div></div>`).join('');
@@ -171,11 +171,11 @@ function conteudoEquipe() {
 
 function conteudoCompras() {
   return `<p class="dica">Equipamento melhor ajuda em todos os eventos e diminui as chances de pane. Verba atual: <b>${reais(estado.verba)}</b>.</p>` +
-    LISTA_AREAS.map((a) => {
+    Object.keys(EQUIPAMENTOS).map((a) => {
       const n = estado.equipamentos[a];
       const preco = precoMelhoria(estado, a);
       return `<div class="cartao">
-        <h3>${AREAS[a].icone} ${AREAS[a].nome} · nível ${n}</h3>
+        <h3>${NOME_EQUIPAMENTO[a].icone} ${NOME_EQUIPAMENTO[a].nome} · nível ${n}</h3>
         <div class="sub">Hoje: ${EQUIPAMENTOS[a][n - 1]}</div>
         ${preco != null ? `<div class="linha"><span class="sub">Próximo: <b>${EQUIPAMENTOS[a][n]}</b></span></div>
         <div class="linha"><button class="btn sim" data-acao="comprar" data-id="${a}" ${estado.verba < preco ? 'disabled' : ''}>Comprar por ${reais(preco)}</button></div>`
@@ -241,6 +241,7 @@ function fecharJanela() {
 }
 
 let eventoEscalando = null;
+let eventoEscaladoTipo = null;
 function janelaEscala(id) {
   eventoEscalando = id;
   const e = estado.agenda.find((x) => x.id === id);
@@ -248,6 +249,7 @@ function janelaEscala(id) {
   const t = TIPOS_EVENTO[e.tipo];
   const prev = previsao(estado, e);
   const ex = exigencia(estado);
+  eventoEscaladoTipo = e.tipo;
   const linhas = estado.equipe.map((tec) => {
     const marcado = e.escala.includes(tec.id);
     const livre = marcado || tecnicoLivreNoDia(estado, tec.id, e.dia, e.id);
@@ -255,20 +257,32 @@ function janelaEscala(id) {
     return `<div class="escolha ${marcado ? 'marcado' : ''} ${!livre ? 'bloqueado' : ''}" data-acao="${livre ? 'alternar' : ''}" data-id="${tec.id}">
       <div class="avatar" style="background:${corDoNome(tec.nome)}">${iniciais(tec.nome)}</div>
       <div class="info"><b>${esc(tec.nome)}</b> ${motivo ? `<span class="etiqueta">${motivo}</span>` : ''}
-        <div class="demandas">${Object.keys(t.demanda).map((a) => `<span>${AREAS[a].icone} ${tec.habilidades[a]}</span>`).join('')}
+        <div class="demandas">${[...Object.keys(t.demanda), 'foco', 'reparo', 'relacionamento', 'pontualidade'].map((a) => `<span title="${ATRIBUTOS[a].nome}">${ATRIBUTOS[a].icone} ${tec.atributos[a]}</span>`).join('')}
         <span>⚡ ${tec.energia}%</span><span>🙂 ${tec.moral}%</span></div></div>
       <div>${marcado ? '✅' : '⬜'}</div></div>`;
   }).join('');
   abrirJanela(`
     <h2>${t.icone} ${esc(e.titulo)}</h2>
-    <div class="sub">${esc(nomeLocal(e))} · ${nomeDia(e.dia)} · precisa de ${t.equipe[0]} a ${t.equipe[1]} técnicos · cada um gasta ${t.cansaco}% de energia</div>
+    <div class="sub">${esc(nomeLocal(e))} · ${nomeDia(e.dia)} · precisa de ${t.equipe[0]} a ${t.equipe[1]} servidores · cada um gasta ${t.cansaco}% de energia</div>
     <div class="previsao">
       <div class="area"><span><b>Qualidade esperada</b></span>${medidor(prev.qualidade)}</div>
       ${Object.entries(t.demanda).map(([a, d]) => `<div class="area"><span>${AREAS[a].icone} ${AREAS[a].nome} (${Math.round(d * ex)})</span>${medidor(Math.round(prev.porArea[a] * 100))}</div>`).join('')}
-      ${prev.faltam ? `<div class="sub" style="margin-top:6px;color:#ffb4b4">Falta${prev.faltam > 1 ? 'm' : ''} ${prev.faltam} técnico${prev.faltam > 1 ? 's' : ''} para o mínimo.</div>` : ''}
+      ${prev.faltam ? `<div class="sub" style="margin-top:6px;color:#ffb4b4">Falta${prev.faltam > 1 ? 'm' : ''} ${prev.faltam} servidor${prev.faltam > 1 ? 'es' : ''} para o mínimo.</div>` : ''}
+      ${riscosHtml(prev.riscos, t)}
     </div>
     ${linhas}
     <div class="rodape"><button class="btn sim" data-acao="fechar">Pronto</button></div>`);
+}
+
+function riscosHtml(r, t) {
+  if (!r || !t) return '';
+  const itens = [];
+  if (r.atraso >= 0.15) itens.push(`⏰ ${Math.round(r.atraso * 100)}% de chance de alguém atrasar`);
+  if (r.foco && r.foco < 4) itens.push('🎯 Equipe pouco focada: mais chance de imprevisto');
+  if (r.reparo && r.reparo < 4) itens.push('🔧 Ninguém bom de reparo: se quebrar, vai doer');
+  if (TIPOS_EVENTO[eventoEscaladoTipo]?.local === 'externo' && r.organizacao && r.organizacao < 5) itens.push('🗂️ Organização baixa: risco de esquecer equipamento na Casa');
+  if (r.relacionamento >= 8) itens.push('🤝 Tem gente boa de conversa: o gabinete vai sair feliz');
+  return itens.length ? `<div class="sub" style="margin-top:8px">${itens.map((i) => `<div>${i}</div>`).join('')}</div>` : '';
 }
 
 function janelaFicha(id) {
@@ -279,10 +293,13 @@ function janelaFicha(id) {
   abrirJanela(`
     ${cartaoTecnico(t)}
     <div class="sub" style="margin-top:8px">${ondeEsta(t)}</div>
+    <div class="atributos-lista">${LISTA_ATRIBUTOS.map((a) => `<div><span>${ATRIBUTOS[a].icone} <b>${ATRIBUTOS[a].nome}</b></span>
+      <div class="medidor"><div class="${t.atributos[a] >= 8 ? 'q-otimo' : t.atributos[a] >= 5 ? 'q-bom' : t.atributos[a] >= 3 ? 'q-medio' : 'q-ruim'}" style="width:${t.atributos[a] * 10}%"></div></div><b>${t.atributos[a]}</b>
+      <small>${ATRIBUTOS[a].efeito}</small></div>`).join('')}</div>
     <h3 style="margin:14px 0 4px">Mandar para um curso</h3>
-    <p class="dica">${reais(CUSTO_CURSO)}, ${DIAS_CURSO} dias fora do setor, +2 na área escolhida.</p>
+    <p class="dica">${reais(CUSTO_CURSO)}, ${DIAS_CURSO} dias na sala de Treinamento, +2 no atributo escolhido. Pontualidade não tem curso.</p>
     <div class="linha" style="display:flex;gap:6px;flex-wrap:wrap">
-      ${LISTA_AREAS.map((a) => `<button class="btn azul" data-acao="treinar" data-id="${t.id}" data-area="${a}" ${emCurso || estado.verba < CUSTO_CURSO || t.habilidades[a] >= 10 ? 'disabled' : ''}>${AREAS[a].icone} ${AREAS[a].nome}</button>`).join('')}
+      ${LISTA_ATRIBUTOS.filter((a) => a !== 'pontualidade').map((a) => `<button class="btn azul" title="${ATRIBUTOS[a].efeito}" data-acao="treinar" data-id="${t.id}" data-area="${a}" ${emCurso || estado.verba < CUSTO_CURSO || t.atributos[a] >= 10 ? 'disabled' : ''}>${ATRIBUTOS[a].icone} ${ATRIBUTOS[a].nome}</button>`).join('')}
     </div>
     <div class="rodape">
       <button class="btn nao" data-acao="dispensar" data-id="${t.id}">Dispensar</button>
@@ -296,7 +313,7 @@ function janelaRelatorio(rel) {
       <b>${TIPOS_EVENTO[r.tipo].icone} ${esc(r.titulo)}</b><br>
       <span class="t-${r.conceito.classe}"><b>${r.conceito.nome}</b> · qualidade ${r.qualidade}%</span>
       · reputação ${r.deltaRep > 0 ? '+' : ''}${r.deltaRep}
-      <ul>${[...r.incidentes.map((i) => `${AREAS[i.area].icone} ${esc(i.texto)}`), r.elogio, ...r.evolucoes.map((x) => `⭐ ${esc(x)}`)].filter(Boolean).map((x) => `<li>${x}</li>`).join('')}</ul>
+      <ul>${[...r.incidentes.map((i) => `${ATRIBUTOS[i.area].icone} ${esc(i.texto)}${i.consertado ? ` <b class="t-otimo">${esc(i.consertado)}</b>` : ''}`), r.conversa && esc(r.conversa), r.elogio, ...r.evolucoes.map((x) => `⭐ ${esc(x)}`)].filter(Boolean).map((x) => `<li>${x}</li>`).join('')}</ul>
     </div>`).join('');
   const mes = rel.mes ? `<div class="resultado"><b>💰 Virada do mês</b><ul><li>Repasse da Casa: ${reais(rel.mes.repasse)}</li><li>Salários pagos: ${reais(rel.mes.folha)}</li><li>Chegaram currículos novos na aba Equipe.</li></ul></div>` : '';
   const avisos = rel.avisos.length ? `<div class="resultado"><b>📌 Avisos</b><ul>${rel.avisos.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>` : '';

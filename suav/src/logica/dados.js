@@ -1,11 +1,25 @@
 // Tudo que é "conteúdo" do jogo fica aqui: áreas, tipos de evento, equipamentos, nomes e incidentes.
 // Para mudar o equilíbrio do jogo, normalmente basta mexer nos números deste arquivo.
 
+// Os 8 atributos de cada servidor (de 1 a 10) e o que cada um faz no jogo.
+export const ATRIBUTOS = {
+  foco: { nome: 'Foco', icone: '🎯', efeito: 'Menos imprevistos durante o evento.' },
+  relacionamento: { nome: 'Relacionamento', icone: '🤝', efeito: 'Acalma quem pediu o evento: perde menos reputação quando dá errado e ganha mais quando dá certo.' },
+  audio: { nome: 'Áudio', icone: '🎙️', efeito: 'Cuida do som: microfones, mesa, retorno.' },
+  video: { nome: 'Vídeo', icone: '🎥', efeito: 'Cuida das câmeras, do corte, da transmissão e do telão.' },
+  reparo: { nome: 'Reparo', icone: '🔧', efeito: 'Conserta na hora o que quebra: o imprevisto atrapalha bem menos.' },
+  projetos: { nome: 'Projetos', icone: '📐', efeito: 'Planeja os eventos grandes (sessões solenes e externos médios e grandes).' },
+  organizacao: { nome: 'Organização', icone: '🗂️', efeito: 'Cansa menos e não esquece equipamento nos eventos externos.' },
+  pontualidade: { nome: 'Pontualidade', icone: '⏰', efeito: 'Chega na hora. Quem atrasa rende metade no evento.' },
+};
+export const LISTA_ATRIBUTOS = Object.keys(ATRIBUTOS);
+export const TECNICOS = ['audio', 'video', 'reparo', 'projetos']; // os que pesam mais no salário
+
+// As áreas que um evento pode exigir (são atributos da equipe somados ao equipamento).
 export const AREAS = {
-  som: { nome: 'Som', icone: '🎙️' },
-  imagem: { nome: 'Câmeras', icone: '🎥' },
-  transmissao: { nome: 'Transmissão', icone: '📡' },
-  projecao: { nome: 'Telão e luz', icone: '📽️' },
+  audio: ATRIBUTOS.audio,
+  video: ATRIBUTOS.video,
+  projetos: ATRIBUTOS.projetos,
 };
 export const LISTA_AREAS = Object.keys(AREAS);
 
@@ -24,39 +38,39 @@ export const LOCAIS = {
 export const TIPOS_EVENTO = {
   comissao: {
     nome: 'Reunião de Comissão', icone: '🗂️', local: 'multiuso',
-    demanda: { som: 6, imagem: 4, transmissao: 4 }, equipe: [1, 2], repMin: 0, premio: 2, cansaco: 20, peso: 5,
+    demanda: { audio: 6, video: 5 }, equipe: [1, 2], repMin: 0, premio: 2, cansaco: 20, peso: 5,
   },
   coletiva: {
     nome: 'Coletiva de Imprensa', icone: '🗞️', local: 'multiuso',
-    demanda: { som: 6, imagem: 6, transmissao: 3 }, equipe: [1, 2], repMin: 0, premio: 1, cansaco: 15, peso: 3,
+    demanda: { audio: 5, video: 6 }, equipe: [1, 2], repMin: 0, premio: 1, cansaco: 15, peso: 3,
   },
   externo_p: {
     nome: 'Evento externo pequeno', icone: '🚐', local: 'externo',
-    demanda: { som: 5, imagem: 6, transmissao: 3 }, equipe: [1, 2], repMin: 5, premio: 2, cansaco: 30, peso: 2,
+    demanda: { audio: 5, video: 6 }, equipe: [1, 2], repMin: 5, premio: 2, cansaco: 30, peso: 2,
   },
   seminario: {
     nome: 'Seminário', icone: '🎓', local: 'auditorio',
-    demanda: { som: 8, imagem: 4, projecao: 8 }, equipe: [2, 3], repMin: 10, premio: 2, cansaco: 25, peso: 3,
+    demanda: { audio: 8, video: 7 }, equipe: [2, 3], repMin: 10, premio: 2, cansaco: 25, peso: 3,
   },
   audiencia: {
     nome: 'Audiência Pública', icone: '🗣️', local: 'auditorio',
-    demanda: { som: 9, imagem: 7, transmissao: 7, projecao: 4 }, equipe: [2, 3], repMin: 15, premio: 3, cansaco: 30, peso: 4,
+    demanda: { audio: 9, video: 9 }, equipe: [2, 3], repMin: 15, premio: 3, cansaco: 30, peso: 4,
   },
   externo_m: {
     nome: 'Evento externo médio', icone: '🚐', local: 'externo',
-    demanda: { som: 8, imagem: 8, transmissao: 7, projecao: 3 }, equipe: [2, 3], repMin: 20, premio: 3, cansaco: 40, peso: 2,
+    demanda: { audio: 8, video: 9, projetos: 5 }, equipe: [2, 3], repMin: 20, premio: 3, cansaco: 40, peso: 2,
   },
   plenario: {
     nome: 'Sessão Ordinária', icone: '🏛️', local: 'plenario',
-    demanda: { som: 12, imagem: 10, transmissao: 10, projecao: 4 }, equipe: [3, 4], repMin: 25, premio: 4, cansaco: 35, peso: 4,
+    demanda: { audio: 12, video: 12, projetos: 4 }, equipe: [3, 4], repMin: 25, premio: 4, cansaco: 35, peso: 4,
   },
   solene: {
     nome: 'Sessão Solene', icone: '🎖️', local: 'plenario',
-    demanda: { som: 11, imagem: 12, transmissao: 10, projecao: 9 }, equipe: [3, 5], repMin: 40, premio: 5, cansaco: 40, peso: 2,
+    demanda: { audio: 11, video: 12, projetos: 8 }, equipe: [3, 5], repMin: 40, premio: 5, cansaco: 40, peso: 2,
   },
   externo_g: {
     nome: 'Evento externo grande', icone: '🚐', local: 'externo',
-    demanda: { som: 12, imagem: 11, transmissao: 11, projecao: 8 }, equipe: [4, 5], repMin: 45, premio: 6, cansaco: 50, peso: 1,
+    demanda: { audio: 12, video: 12, projetos: 10 }, equipe: [4, 5], repMin: 45, premio: 6, cansaco: 50, peso: 1,
   },
 };
 
@@ -86,12 +100,13 @@ export const TEMAS = [
 ];
 
 // Equipamento de cada área: nível 1 já vem com o setor. Cada nível ajuda em todos os eventos.
+// Equipamento: Som ajuda o Áudio; Câmeras e Transmissão ajudam o Vídeo (e Transmissão evita a live cair).
 export const EQUIPAMENTOS = {
-  som: ['Mesa analógica cansada', 'Mesa digital de 32 canais', 'Microfones sem fio novos', 'Sistema de som com cancelamento de microfonia'],
-  imagem: ['Duas câmeras antigas', 'Câmeras robóticas (PTZ)', 'Switcher de vídeo em HD', 'Estúdio completo em 4K'],
+  audio: ['Mesa analógica cansada', 'Mesa digital de 32 canais', 'Microfones sem fio novos', 'Sistema de som com cancelamento de microfonia'],
+  video: ['Duas câmeras antigas', 'Câmeras robóticas (PTZ)', 'Switcher de vídeo em HD', 'Estúdio completo em 4K'],
   transmissao: ['Notebook e uma live improvisada', 'Encoder dedicado', 'Link de internet reserva', 'Central de transmissão com legendas'],
-  projecao: ['Projetor do almoxarifado', 'Telão de LED', 'Iluminação cênica', 'Painel de LED do plenário'],
 };
+export const NOME_EQUIPAMENTO = { audio: { nome: 'Som', icone: '🎙️' }, video: { nome: 'Câmeras', icone: '🎥' }, transmissao: { nome: 'Transmissão', icone: '📡' } };
 export const PRECO_NIVEL = [0, 4000, 9000, 18000]; // preço para chegar ao nível 1, 2, 3, 4
 export const BONUS_NIVEL = [0, 2, 4, 7, 10]; // quanto cada nível soma na área
 
@@ -103,7 +118,7 @@ export const SOBRENOMES = ['Souza', 'Lima', 'Prado', 'Rocha', 'Nunes', 'Braga', 
 
 // O que pode dar errado em cada área. Quanto menos preparada a equipe, mais chance de acontecer.
 export const INCIDENTES = {
-  som: [
+  audio: [
     'Microfonia no meio do discurso! 🙉',
     'O microfone do presidente estava sem pilha.',
     'O retorno da mesa ficou alto demais e ninguém se entendia.',
@@ -111,7 +126,7 @@ export const INCIDENTES = {
     'Alguém tropeçou no cabo XLR e levou o pedestal junto.',
     'O orador pediu "mais volume" e a resposta veio em forma de microfonia.',
   ],
-  imagem: [
+  video: [
     'A câmera 2 filmou o teto por um bom tempo. 📷',
     'A imagem ficou sem foco no rosto do palestrante.',
     'Cortaram para a câmera errada bem na hora da votação.',
@@ -133,6 +148,23 @@ export const INCIDENTES = {
     'O palestrante trouxe o arquivo num pen drive que só abria no computador dele.',
   ],
 };
+
+// Quando alguém atrasa ou esquece algo (Pontualidade e Organização baixas).
+export const ATRASOS = [
+  '{nome} chegou atrasado(a): "o trânsito estava terrível".',
+  '{nome} chegou com o evento começando, ainda com o café na mão.',
+  '{nome} errou a sala e foi parar no outro andar.',
+];
+export const ESQUECIMENTOS = [
+  'Esqueceram o cabo HDMI na Casa. Foi no improviso.',
+  'O tripé ficou na doca. A câmera foi apoiada numa pilha de livros.',
+  'Ninguém trouxe pilha reserva para os microfones sem fio.',
+];
+export const CONSERTOS = [
+  '{nome} resolveu na hora. 🔧',
+  'mas {nome} deu um jeito em segundos. 🔧',
+  '{nome} trocou o equipamento antes de alguém perceber. 🔧',
+];
 
 export const ELOGIOS = [
   'A Mesa Diretora mandou um elogio por e-mail! 💌',

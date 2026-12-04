@@ -20,17 +20,31 @@ Para rodar os testes: `npm test`.
 
 ## Como se joga
 
-- **Pedidos**: cada pedido mostra o evento, o local, o dia e quanto ele exige de cada área
-  (🎙️ som, 🎥 câmeras, 📡 transmissão, 📽️ telão e luz) e quantos técnicos precisa.
+- **Servidores**: cada um tem 8 atributos, de 1 a 10:
+
+  | Atributo | O que faz no jogo |
+  | --- | --- |
+  | 🎯 Foco | Menos imprevistos durante o evento |
+  | 🤝 Relacionamento | O melhor da equipe nisso segura a bronca quando dá errado (perde menos reputação) e, se for muito bom, rende +1 quando dá certo |
+  | 🎙️ Áudio | Cobre a exigência de som do evento |
+  | 🎥 Vídeo | Cobre câmeras, transmissão e telão |
+  | 🔧 Reparo | O melhor da equipe pode consertar o imprevisto na hora (atrapalha bem menos) |
+  | 📐 Projetos | Exigido nos eventos grandes: Sessão Ordinária, Sessão Solene e externos médio e grande |
+  | 🗂️ Organização | Gasta menos energia e não esquece equipamento nos eventos externos |
+  | ⏰ Pontualidade | Quem atrasa rende metade naquele evento (não tem curso para isso) |
+
+- **Pedidos**: cada pedido mostra o evento, o local, o dia, quanto ele exige de 🎙️ Áudio, 🎥 Vídeo
+  e 📐 Projetos e quantos servidores precisa.
   Responda até o fim do dia seguinte: recusar custa 1 de reputação; ignorar custa 2.
-- **Agenda**: escale a equipe de cada evento. A janela mostra a qualidade esperada, área por área.
-  Um técnico só faz um evento por dia. Cansaço e ânimo baixos pioram o trabalho.
+- **Agenda**: escale a equipe de cada evento. A janela mostra a qualidade esperada, área por área,
+  e avisa dos riscos (chance de atraso, ninguém bom de reparo...). Um servidor só faz um evento por dia. Cansaço e ânimo baixos pioram o trabalho.
 - **Encerrar o dia**: os eventos de hoje acontecem. Pode dar microfonia, live caindo, câmera
   filmando o teto... Quanto mais preparada a equipe, menos imprevistos.
-  Eventos bons dão reputação e experiência (os técnicos melhoram sozinhos com o tempo).
+  Eventos bons dão reputação e experiência (os servidores melhoram sozinhos com o tempo).
 - **Equipe**: contrate candidatos (chegam currículos novos todo mês), mande para cursos
-  (3 dias fora, +2 na área) ou dispense.
-- **Compras**: cada área tem 4 níveis de equipamento; equipamento melhor ajuda em todos os eventos.
+  (3 dias na sala de Treinamento, +2 no atributo) ou dispense.
+- **Compras**: Som, Câmeras e Transmissão têm 4 níveis cada; Som ajuda o Áudio, Câmeras e
+  Transmissão ajudam o Vídeo, e equipamento velho quebra mais.
 - **Virada do mês** (a cada 20 dias úteis): a Casa faz o repasse (maior quanto mais reputação)
   e os salários são pagos. A reputação esfria um pouco todo mês, e quanto mais famoso o setor,
   mais a Casa exige.
