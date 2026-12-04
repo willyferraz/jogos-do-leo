@@ -5,17 +5,18 @@ import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import './estilo.css';
-import { AREAS, ATRIBUTOS, LISTA_ATRIBUTOS, TIPOS_EVENTO, EQUIPAMENTOS, NOME_EQUIPAMENTO, DIAS_SEMANA, MESES, TURNOS, RECURSOS, IMPREVISTOS, DIFICULDADES } from './logica/dados.js';
+import { AREAS, ATRIBUTOS, LISTA_ATRIBUTOS, TIPOS_EVENTO, EQUIPAMENTOS, NOME_EQUIPAMENTO, DIAS_SEMANA, MESES, TURNOS, RECURSOS, IMPREVISTOS, DIFICULDADES, POSTOS } from './logica/dados.js';
 import {
   criarSorteio, novoJogo, alternarEscala, previsao, conceito, iniciarDia, realizarTurno,
   contratar, dispensar, treinar, melhorarEquipamento, precoMelhoria, bonusMensal, custoRequisicao,
   cargoAtual, dataDoDia, diaDaSemana, fimDeSemana, tecnicoLivre, eventoDoServidor, emCurso, melhorArea,
   CUSTO_CURSO, DIAS_CURSO, exigencia, nomeLocal, alternarSuporte, suporteDoServidor,
+  definirPosto, postosDoEvento, postoDoServidor, maxEquipe,
 } from './logica/jogo.js';
 import { criarCena } from './mapa/iso.js';
 import { SALA_BASE, SALA_TREINO, SALA_DOCA } from './mapa/planta.js';
 
-const CHAVE = 'suav-jogo-v5';
+const CHAVE = 'suav-jogo-v6';
 const DURACAO_TURNO = 7000; // milissegundos de cada turno na tela (dá tempo da equipe andar)
 let estado = null;
 let sorteio = criarSorteio();
@@ -100,7 +101,7 @@ function desenharAbas() {
 function demandaHtml(tipo) {
   const t = TIPOS_EVENTO[tipo];
   return `<div class="demandas">${Object.entries(t.demanda).map(([a, v]) => `<span>${AREAS[a].icone} ${v}</span>`).join('')}
-    <span>👥 ${t.equipe[0]}–${t.equipe[1]}</span></div>`;
+    <span>👥 ${t.equipe[0] === maxEquipe(tipo) ? t.equipe[0] : `${t.equipe[0]}–${maxEquipe(tipo)}`}</span></div>`;
 }
 
 const ROTULO_RES = { ok: 'a equipe dá conta', parcial: 'vai ser no sufoco', falhou: 'a equipe não dá conta' };
@@ -148,18 +149,28 @@ function conteudoAgenda() {
       const t = TIPOS_EVENTO[e.tipo];
       const prev = previsao(estado, e);
       const q = prev.qualidade;
-      const nomes = e.escala.map((id) => estado.equipe.find((x) => x.id === id)?.nome.split(' ')[0]).filter(Boolean).join(', ');
+      const nomes = equipeComPostos(e);
       return `<div class="cartao ${agora ? 'hoje' : ''}">
         <h3>${t.icone} ${esc(e.titulo)}</h3>
         <div class="sub">${esc(nomeLocal(e))} · ${esc(e.solicitante)}${e.parte ? ` · <b>evento de dois turnos</b>, cada parte com a sua equipe` : ''}</div>
         <div class="linha">${demandaHtml(e.tipo)}${recursosHtml(e, prev)}</div>
-        <div class="linha"><span class="sub">${nomes ? `Equipe: ${esc(nomes)}` : 'Ninguém escalado ainda'}</span></div>
+        <div class="linha"><span class="sub">${nomes || 'Ninguém escalado ainda'}</span></div>
         <div class="linha"><span class="sub">Satisfação esperada</span>${medidor(q)}</div>
         ${planejando ? `<div class="linha"><button class="btn azul" data-acao="escalar" data-id="${e.id}">Escalar equipe</button></div>` : ''}
       </div>`;
     }).join('');
   }
   return h;
+}
+
+// "🎙️ Ana · 🎥 Beto · apoio: Caio", com aviso de posto vazio.
+function equipeComPostos(e) {
+  if (!e.escala.length) return '';
+  const nome = (id) => esc(estado.equipe.find((x) => x.id === id)?.nome.split(' ')[0] ?? '?');
+  const partes = Object.entries(postosDoEvento(e)).map(([p, id]) => (id ? `${POSTOS[p].icone} ${nome(id)}` : `${POSTOS[p].icone} <span class="r-falhou">vazio</span>`));
+  const apoio = e.escala.filter((id) => !postoDoServidor(e, id));
+  if (apoio.length) partes.push(`🙋 apoio: ${apoio.map(nome).join(', ')}`);
+  return partes.join(' · ');
 }
 
 function ondeEsta(t) {
@@ -235,7 +246,7 @@ function sincronizarMapa() {
   cena.sincronizarEquipe(estado.equipe.map((t) => {
     if (emCurso(estado, t)) return { id: t.id, nome: t.nome, sala: SALA_TREINO };
     const ev = agora.find((e) => e.escala.includes(t.id));
-    return { id: t.id, nome: t.nome, sala: ev ? ev.sala : SALA_BASE };
+    return { id: t.id, nome: t.nome, sala: ev ? ev.sala : SALA_BASE, posto: ev ? postoDoServidor(ev, t.id) : null };
   }));
   const publico = {};
   const linhas = {};
@@ -289,14 +300,25 @@ function janelaEscala(id) {
       <div class="info"><b>${esc(tec.nome)}</b> ${motivo ? `<span class="etiqueta">${motivo}</span>` : ''}
         <div class="demandas">${[...Object.keys(t.demanda), 'foco', 'reparo', 'relacionamento', 'pontualidade'].map((a) => `<span title="${ATRIBUTOS[a].nome}">${ATRIBUTOS[a].icone} ${tec.atributos[a]}</span>`).join('')}
         <span>⚡ ${tec.energia}%</span><span>🙂 ${tec.moral}%</span></div></div>
-      <div>${marcado ? '✅' : '⬜'}</div></div>`;
+      <div>${marcado ? '✅' : '⬜'}</div></div>
+      ${marcado ? `<div class="postos-escolha">${[...Object.keys(postosDoEvento(e)), null].map((p) => {
+        const ativo = postoDoServidor(e, tec.id) === p;
+        return `<button class="chip ${ativo ? 'ativo' : ''}" data-acao="posto" data-id="${tec.id}" data-posto="${p ?? ''}">${p ? `${POSTOS[p].icone} ${POSTOS[p].curto}` : '🙋 Apoio'}</button>`;
+      }).join('')}</div>` : ''}`;
   }).join('');
+  const postos = postosDoEvento(e);
+  const cabine = `<div class="cabine"><b>🎚️ Cabine</b> ${Object.entries(postos).map(([p, idp]) => {
+    const quem = idp ? estado.equipe.find((x) => x.id === idp) : null;
+    return `<span class="posto ${quem ? '' : 'vazio'}">${POSTOS[p].icone} ${POSTOS[p].nome}: <b>${quem ? esc(quem.nome.split(' ')[0]) : 'vazio'}</b></span>`;
+  }).join('')}
+    <div class="sub">${Object.keys(postos).length > 1 ? 'Um operador no posto de áudio e outro no de vídeo.' : 'Sala multiuso: um posto só, que opera áudio e vídeo.'} Quem sobra fica de apoio e é o primeiro a correr quando surge um imprevisto. Se um operador precisar largar o posto, a operação dele fica descoberta.</div></div>`;
   abrirJanela(`
     <h2>${t.icone} ${esc(e.titulo)}</h2>
-    <div class="sub">${esc(nomeLocal(e))} · ${turnoNome(e.turno)} · precisa de ${t.equipe[0]} a ${t.equipe[1]} servidores · cada um gasta ${t.cansaco}% de energia</div>
+    <div class="sub">${esc(nomeLocal(e))} · ${turnoNome(e.turno)} · ${t.equipe[0] === maxEquipe(e.tipo) ? `precisa de ${t.equipe[0]} servidores` : `precisa de ${t.equipe[0]} a ${maxEquipe(e.tipo)} servidores`}${t.local !== 'externo' ? ` (cabem ${maxEquipe(e.tipo)} na cabine)` : ''} · cada um gasta ${t.cansaco}% de energia</div>
     <div class="previsao">
       <div class="area"><span><b>Satisfação esperada do organizador</b></span>${medidor(prev.qualidade)}</div>
       ${Object.entries(t.demanda).map(([a, d]) => `<div class="area"><span>${AREAS[a].icone} ${AREAS[a].nome} (${Math.round(d * ex)})</span>${medidor(Math.round(prev.porArea[a] * 100))}</div>`).join('')}
+      ${e.escala.length && prev.postosSemNinguem.length ? `<div class="sub" style="margin-top:6px;color:#ffb4b4">${prev.postosSemNinguem.map((p) => POSTOS[p].nome).join(' e ')} sem operador!</div>` : ''}
       ${prev.faltam ? `<div class="sub" style="margin-top:6px;color:#ffb4b4">Falta${prev.faltam > 1 ? 'm' : ''} ${prev.faltam} servidor${prev.faltam > 1 ? 'es' : ''} para o mínimo.</div>` : ''}
       ${e.recursos?.length ? `<div class="sub" style="margin-top:8px"><b>Recursos do evento</b></div>${e.recursos.map((id) => {
         const r = RECURSOS[id];
@@ -308,6 +330,7 @@ function janelaEscala(id) {
       }).join('')}` : ''}
       ${riscosHtml(prev.riscos, t)}
     </div>
+    ${cabine}
     ${linhas}
     <div class="rodape"><button class="btn sim" data-acao="fechar">Pronto</button></div>`);
 }
@@ -380,9 +403,9 @@ function janelaFicha(id) {
 
 function imprevistoHtml(i) {
   const im = IMPREVISTOS[i.id];
-  const quem = i.nome ? `${esc(i.nome)}${i.suporte ? ' (suporte)' : ''}` : 'ninguém';
+  const quem = i.nome ? `${esc(i.nome)}${i.suporte ? ' (suporte, veio do setor)' : i.deOutraCabine ? ` (veio de outra cabine, ${esc(i.deOutraCabine)}, e demorou mais)` : ''}` : 'ninguém';
   const fim = { ok: `✅ ${quem} resolveu`, parcial: `⚠️ ${quem} resolveu pela metade`, falhou: i.nome ? `❌ ${quem} não deu conta` : '❌ ninguém pôde ajudar' }[i.res];
-  const larga = i.descoberto?.length ? ` <span class="r-parcial">Enquanto isso, ${i.descoberto.map((a) => (a === 'audio' ? 'o áudio' : 'o vídeo')).join(' e ')} ${i.descoberto.length > 1 ? 'ficaram' : 'ficou'} sem operação.</span>` : '';
+  const larga = i.descoberto?.length ? ` <span class="r-parcial">${i.posto ? `Largou o ${POSTOS[i.posto].nome.toLowerCase()}. ` : ''}Enquanto isso, ${i.descoberto.map((a) => (a === 'audio' ? 'o áudio' : 'o vídeo')).join(' e ')} ${i.descoberto.length > 1 ? 'ficaram' : 'ficou'} sem operação.</span>` : '';
   return `${im.icone} <b>${im.nome}</b>: ${esc(i.texto)} <b class="r-${i.res}">${fim}</b>${larga}`;
 }
 
@@ -479,7 +502,7 @@ function passarTurno() {
     const sala = ev.sala === 'externo' ? SALA_DOCA : ev.sala;
     for (const i of ev.imprevistos ?? []) {
       cena?.balao(sala, `${IMPREVISTOS[i.id].icone} ${IMPREVISTOS[i.id].nome}`, 'ruim');
-      if (i.suporte && i.quem && ev.sala !== 'externo') { cena?.enviarPara(i.quem, sala); correu = true; }
+      if (i.quem && ev.sala !== 'externo' && (i.suporte || i.deOutraCabine || i.descoberto?.length)) { cena?.enviarPara(i.quem, sala); correu = true; }
     }
     setTimeout(() => cena?.balao(sala, `${ev.conceito.icone} ${ev.conceito.nome} ${ev.qualidade}%`, ev.conceito.classe), 900);
   }
@@ -515,6 +538,7 @@ document.addEventListener('click', (ev) => {
   switch (acao) {
     case 'aba': aba = id; desenharAbas(); desenharConteudo(); break;
     case 'escalar': janelaEscala(id); break;
+    case 'posto': resultado(definirPosto(estado, eventoEscalando, id, el.dataset.posto || null)); janelaEscala(eventoEscalando); atualizarTudo(); break;
     case 'alternar': resultado(alternarEscala(estado, eventoEscalando, id)); janelaEscala(eventoEscalando); atualizarTudo(); break;
     case 'ficha': janelaFicha(id); break;
     case 'suporte': janelaSuporte(Number(id)); break;

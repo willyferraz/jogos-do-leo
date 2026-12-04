@@ -246,3 +246,82 @@ test('o suporte do turno ocupa o turno do servidor e resolve imprevistos', async
   }
   assert.ok(descobertos > 10, `descobertos: ${descobertos}`);
 });
+
+test('cabines: plenário e auditório têm posto de áudio e de vídeo; multiuso tem um posto unificado', async () => {
+  const { definirPosto, postoDoServidor, sortearRecursos } = await import('../src/logica/jogo.js');
+  const e = novoJogo(criarSorteio(5));
+  const [a, b, c] = e.equipe;
+  e.agenda = [
+    { id: 'p', tipo: 'plenario', sala: 'p', dia: e.dia, turno: 1, escala: [], titulo: 'p', solicitante: 'Mesa', recursos: [], postos: { audio: null, video: null } },
+    { id: 'm', tipo: 'comissao', sala: '1', dia: e.dia, turno: 0, escala: [], titulo: 'm', solicitante: 'Comissão', recursos: [], postos: { av: null } },
+  ];
+  a.atributos.audio = 9; a.atributos.video = 2;
+  b.atributos.audio = 2; b.atributos.video = 9;
+  // Cada um senta no posto que combina com ele; o terceiro fica de apoio.
+  assert.ok(alternarEscala(e, 'p', b.id).ok);
+  assert.ok(alternarEscala(e, 'p', a.id).ok);
+  assert.ok(alternarEscala(e, 'p', c.id).ok);
+  const p = e.agenda[0];
+  assert.deepEqual(p.postos, { audio: a.id, video: b.id });
+  assert.equal(postoDoServidor(p, c.id), null);
+  // Trocar de posto: quem estava lá vai para o lugar antigo.
+  const antes = previsao(e, p).porArea.audio;
+  assert.ok(definirPosto(e, 'p', b.id, 'audio').ok);
+  assert.deepEqual(p.postos, { audio: b.id, video: a.id });
+  assert.ok(previsao(e, p).porArea.audio < antes, 'o operador de áudio é quem pesa no áudio');
+  // Ir para o apoio deixa o posto vazio, e a previsão avisa.
+  assert.ok(definirPosto(e, 'p', a.id, null).ok);
+  assert.deepEqual(previsao(e, p).postosSemNinguem, ['video']);
+  // Multiuso: posto único, e se o operador larga o posto para resolver um imprevisto, áudio e vídeo ficam sem ninguém.
+  alternarEscala(e, 'p', c.id);
+  assert.ok(alternarEscala(e, 'm', c.id).ok);
+  assert.deepEqual(e.agenda[1].postos, { av: c.id });
+  let ambos = 0;
+  for (let i = 0; i < 300; i++) {
+    const r = realizarEvento(e, { ...e.agenda[1], id: 'm' + i }, criarSorteio(i), { suporte: [], usos: new Map() });
+    ambos += r.imprevistos.filter((x) => x.descoberto.length === 2).length;
+  }
+  assert.ok(ambos > 5, `posto unificado descoberto: ${ambos}`);
+  // Música é bem mais comum no Plenário e no Auditório do que nas salas multiuso e nos externos.
+  const s = criarSorteio(3);
+  const musica = (tipo) => Array.from({ length: 400 }, () => sortearRecursos(s, tipo)).filter((l) => l.some((id) => id.startsWith('musica'))).length;
+  assert.ok(musica('seminario') > musica('externo_m'));
+  assert.equal(musica('comissao'), 0);
+});
+
+test('cabines comportam 3 (plenário e auditório) ou 2 (multiuso); reforço vem do suporte ou de outra cabine', async () => {
+  const { maxEquipe, alternarSuporte } = await import('../src/logica/jogo.js');
+  assert.equal(maxEquipe('plenario'), 3);
+  assert.equal(maxEquipe('solene'), 3);
+  assert.equal(maxEquipe('audiencia'), 3);
+  assert.equal(maxEquipe('comissao'), 2);
+  assert.ok(maxEquipe('externo_g') >= 4); // externo não tem cabine
+  const s = criarSorteio(8);
+  const e = novoJogo(s);
+  e.equipe.push(...e.candidatos.splice(0, 3));
+  const [a, b, c, d, f] = e.equipe;
+  const base = { dia: e.dia, turno: 0, recursos: [], solicitante: 'Comissão' };
+  e.agenda = [
+    { ...base, id: 'x', tipo: 'comissao', sala: '1', escala: [], titulo: 'x', postos: { av: null } },
+    { ...base, id: 'y', tipo: 'comissao', sala: '2', escala: [], titulo: 'y', postos: { av: null } },
+  ];
+  assert.ok(alternarEscala(e, 'x', a.id).ok);
+  assert.ok(alternarEscala(e, 'x', b.id).ok);
+  assert.equal(alternarEscala(e, 'x', c.id).ok, false); // cabine cheia
+  assert.ok(alternarEscala(e, 'y', c.id).ok);
+  assert.ok(alternarEscala(e, 'y', d.id).ok); // d fica de apoio na sala 2
+  assert.ok(alternarSuporte(e, 0, f.id).ok);
+  // Quem resolve na sala 1: com o apoio (b) fraco, vem o suporte; sem suporte livre, vem o apoio da sala 2.
+  for (const t of [a, b, c]) for (const k of Object.keys(t.atributos)) t.atributos[k] = 1;
+  for (const k of Object.keys(d.atributos)) d.atributos[k] = 10;
+  for (const k of Object.keys(f.atributos)) f.atributos[k] = 10;
+  let doSuporte = 0, deOutra = 0;
+  for (let i = 0; i < 200; i++) {
+    const ctx = { suporte: [f], usos: new Map(), outrasCabines: [{ t: d, evento: 'y', sala: 'Sala Multiuso 2' }] };
+    const r = realizarEvento(e, { ...e.agenda[0], id: 'x' + i }, criarSorteio(i), ctx);
+    doSuporte += r.imprevistos.filter((x) => x.suporte).length;
+    deOutra += r.imprevistos.filter((x) => x.deOutraCabine).length;
+  }
+  assert.ok(doSuporte > 10, `suporte: ${doSuporte}`);
+  assert.ok(deOutra > 0, `outra cabine: ${deOutra}`);
+});

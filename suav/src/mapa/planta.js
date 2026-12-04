@@ -35,8 +35,9 @@ export const PLANTA = `
 
 // OBJETOS (o que fica em cima do chão). Ponto = nada.
 //   T  telão / painel      M  mesa diretora / mesa do palco   B  bancada / mesa     C  cadeira
-//   L  púlpito             K  câmera           S  mesa de som        R  rack de equipamentos
+//   L  púlpito             K  câmera           R  rack de equipamentos
 //   P  planta              X  cases de equipamento             V  vaga da van (fica livre quando a van sai)
+//   S  posto de áudio (mesa de som)   W  posto de vídeo (mesa de corte)   U  posto unificado (salas multiuso)
 export const OBJETOS = `
 ............................................
 .......TTTTTTTT...SS.....TTTTTTTT...........
@@ -47,8 +48,8 @@ export const OBJETOS = `
 ..CCCCCCC...CCCCCCCC...CCCCC..CCCCC.........
 ..BBBBBBB...BBBBBBBB...CCCCC..CCCCC.........
 ..CCCCCCC...CCCCCCCC...CCCCC..CCCCC.......X.
-.K..................K..CCCCC..CCCCC.......X.
-..CCCCCCC...CCCCCCCC...............S.X......
+.K..................K.........CCCCC.......X.
+..CCCCCCCS.WCCCCCCCC....S.W..........X......
 ............................................
 .P..................PP....................P.
 ............................................
@@ -59,7 +60,7 @@ export const OBJETOS = `
 ..BBB...BBB...BBB...BBB...BBB...BBBB....CC..
 ..BBB...BBB...BBB...BBB...BBB...CCCC.B..CC..
 ..CCC...CCC...CCC...CCC...CCC...........CC..
-.K.....K.....K.....K.....K.....P.....P......
+.K..U..K..U..K..U..K..U..K..U..P.....P......
 ............................................
 `;
 
@@ -129,7 +130,20 @@ export function carregarMapa() {
   // Cadeiras de cada sala (para o público sentar).
   const cadeiras = {};
   for (let y = 0; y < altura; y++) for (let x = 0; x < largura; x++) if (obj(x, y) === 'C') (cadeiras[tile(x, y)] ??= []).push({ x, y });
-  return { largura, altura, tile, obj, andavel, pisosDaSala, cadeiras, alcancaveis };
+  // Postos da cabine de cada espaço: onde o operador fica em pé (ao lado da mesa).
+  const LETRA_POSTO = { S: 'audio', W: 'video', U: 'av' };
+  const postos = {};
+  for (let y = 0; y < altura; y++) {
+    for (let x = 0; x < largura; x++) {
+      const posto = LETRA_POSTO[obj(x, y)];
+      if (!posto) continue;
+      const sala = tile(x, y);
+      const lugar = [[0, -1], [-1, 0], [1, 0], [0, 1]].map(([dx, dy]) => ({ x: x + dx, y: y + dy }))
+        .find((q) => tile(q.x, q.y) === sala && alcancaveis.has(`${q.x},${q.y}`));
+      if (lugar) (postos[sala] ??= {})[posto] = { ...lugar, mesa: { x, y } };
+    }
+  }
+  return { largura, altura, tile, obj, andavel, pisosDaSala, cadeiras, alcancaveis, postos };
 }
 
 // Caminho mais curto de um piso a outro (busca em largura, só andando nas 4 direções).

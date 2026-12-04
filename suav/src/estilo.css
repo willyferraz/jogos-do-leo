@@ -140,3 +140,11 @@ h3.turno.agora { color: var(--destaque); }
 .r-ok { color: var(--verde); } .r-parcial { color: var(--laranja); } .r-falhou { color: var(--vermelho); }
 i.dif { font-style: normal; font-size: 8px; color: var(--fraco); }
 .suporte-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; background: #16202b; border: 1px dashed var(--linha); border-radius: 10px; padding: 6px 10px; margin-bottom: 8px; }
+
+/* Cabine e postos de operação */
+.cabine { margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: var(--painel2); display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; }
+.cabine .sub { flex-basis: 100%; font-size: 12px; }
+.cabine .posto.vazio b { color: #ffb4b4; }
+.postos-escolha { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 2px 52px; }
+.chip { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--linha); background: var(--fundo); color: var(--texto, #eee); cursor: pointer; }
+.chip.ativo { border-color: var(--destaque); background: var(--destaque); color: #1b1b1b; font-weight: 800; }

@@ -67,6 +67,15 @@ Para rodar os testes: `npm test`.
   e correm até o evento. Os imprevistos de um turno acontecem ao mesmo tempo, então cada um do suporte
   atende só um. Se faltar suporte, alguém da equipe do evento resolve, e a operação de áudio e/ou vídeo
   dele fica sem ninguém enquanto isso (a satisfação cai mais).
+- **Cabines e postos**: cada cabine do Plenário e do Auditório tem um 🎙️ posto de áudio e um 🎥 posto
+  de vídeo e cabe até 3 servidores. As salas multiuso têm um 🎛️ posto unificado (áudio e vídeo juntos) e
+  cabem até 2. Ao escalar, cada servidor senta no posto que combina com ele (dá para trocar), e quem sobra
+  fica de 🙋 apoio. Quem está no posto é quem conta de verdade naquela área; posto vazio derruba a satisfação.
+  Os externos não têm cabine: têm posto de áudio e de vídeo, e o limite é o da equipe do evento.
+- **Quem resolve o imprevisto**, nesta ordem: o 🛟 suporte (vem da sala do setor, rápido), o apoio do
+  próprio evento, o apoio de **outra cabine** do mesmo turno (demora mais para chegar e rende menos) e,
+  por último, um operador, que larga o posto: no multiuso isso deixa áudio e vídeo sem ninguém.
+- **Música**: apresentações musicais (planejadas ou de última hora) são bem mais comuns no Plenário e no Auditório.
 - **Eventos de dois turnos**: alguns eventos (seminários, sessões, externos grandes) ocupam dois
   turnos seguidos no mesmo espaço. Eles aparecem como 1ª e 2ª parte, cada uma com a sua equipe.
 - **⭐ Reconhecimento**: cada evento rende Reconhecimento conforme o tamanho e a qualidade

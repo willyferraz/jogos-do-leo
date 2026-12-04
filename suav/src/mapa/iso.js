@@ -84,6 +84,24 @@ function desenharObjeto(ctx, tipo, x, y, t) {
         ctx.fillRect(fx - 1.5, fy - 1 - (Math.sin(t / 300 + i) + 1) * 1.5, 3, 2);
       }
       break;
+    case 'W': // posto de vídeo: mesa de corte com dois monitores
+      caixa(ctx, x + 0.05, y + 0.2, x + 0.95, y + 0.8, 0, 14, '#2f3540');
+      for (const dx of [0.15, 0.55]) {
+        caixa(ctx, x + dx, y + 0.25, x + dx + 0.3, y + 0.32, 14, 28, '#15191f');
+        const tela = [proj(x + dx + 0.02, y + 0.32, 16), proj(x + dx + 0.28, y + 0.32, 16), proj(x + dx + 0.28, y + 0.32, 26), proj(x + dx + 0.02, y + 0.32, 26)];
+        poligono(ctx, tela, `hsl(${dx > 0.3 ? 0 : 140}, 60%, ${38 + Math.sin(t / 700 + dx * 9) * 6}%)`);
+      }
+      break;
+    case 'U': // posto unificado (multiuso): mesinha com mesa de som pequena e um monitor
+      caixa(ctx, x + 0.1, y + 0.2, x + 0.9, y + 0.8, 0, 13, '#3a3f47');
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = ['#ff5a5a', '#ffd34d', '#5ee37a'][i];
+        const [fx, fy] = proj(x + 0.2 + i * 0.12, y + 0.55, 13.5);
+        ctx.fillRect(fx - 1.5, fy - 1 - (Math.sin(t / 300 + i) + 1) * 1.2, 3, 2);
+      }
+      caixa(ctx, x + 0.55, y + 0.25, x + 0.85, y + 0.32, 13, 26, '#15191f');
+      poligono(ctx, [proj(x + 0.57, y + 0.32, 15), proj(x + 0.83, y + 0.32, 15), proj(x + 0.83, y + 0.32, 24), proj(x + 0.57, y + 0.32, 24)], '#3b82f6');
+      break;
     case 'R': // rack
       caixa(ctx, x + 0.15, y + 0.15, x + 0.85, y + 0.85, 0, 38, '#1e2329');
       for (let i = 0; i < 4; i++) {
@@ -248,8 +266,10 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
     return { x: y / TH + x / TW, y: y / TH - x / TW };
   }
 
+  // Os lugares dos operadores (ao lado das mesas) ficam guardados para eles.
+  const lugaresDePosto = new Set(Object.values(mapa.postos).flatMap((ps) => Object.values(ps).map((q) => `${q.x},${q.y}`)));
   function pisoLivre(sala, evitar = new Set()) {
-    const ocupados = new Set([...pessoas.values()].map((p) => p.reserva).filter(Boolean));
+    const ocupados = new Set([...pessoas.values()].map((p) => p.reserva).filter(Boolean).concat([...lugaresDePosto]));
     const op = (mapa.pisosDaSala[sala] ?? []).filter((q) => !ocupados.has(`${q.x},${q.y}`) && !evitar.has(`${q.x},${q.y}`));
     return op[Math.floor(Math.random() * op.length)] ?? mapa.pisosDaSala[sala]?.[0];
   }
@@ -268,7 +288,8 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
       const livres = pertoDaVan.filter((q) => !ocupados.has(`${q.x},${q.y}`));
       return livres[0] ?? pisoLivre(SALA_DOCA);
     }
-    return pisoLivre(p.sala);
+    const lugar = p.posto && mapa.postos[p.sala]?.[p.posto];
+    return lugar ? { x: lugar.x, y: lugar.y } : pisoLivre(p.sala);
   }
 
   // Equipe: [{ id, nome, sala }]. sala é a letra da sala onde a pessoa deve estar, ou 'externo'
@@ -287,8 +308,9 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
         };
         pessoas.set(m.id, p);
       }
-      if (p.sala !== m.sala) {
+      if (p.sala !== m.sala || (p.posto ?? null) !== (m.posto ?? null)) {
         p.sala = m.sala;
+        p.posto = m.posto ?? null; // operador de um posto da cabine fica parado ao lado da mesa
         if (!p.naVan) irPara(p, destinoDe(p));
       }
     }
@@ -369,13 +391,13 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
         if (dist <= passo) { p.x = alvo.x; p.y = alvo.y; p.rota.shift(); }
         else { p.x += (dx / dist) * passo; p.y += (dy / dist) * passo; }
         if (dx - dy !== 0) p.lado = dx - dy > 0 ? 1 : -1;
-      } else if (p.tipo === 'equipe' && !p.oculto && p.sala !== 'externo') {
+      } else if (p.tipo === 'equipe' && !p.oculto && p.sala !== 'externo' && !p.posto) {
         p.espera -= dt;
         if (p.espera <= 0) { // passeia um pouco pela sala
           p.espera = 3 + Math.random() * 6;
           const atual = { x: Math.round(p.x), y: Math.round(p.y) };
           const perto = (mapa.pisosDaSala[p.sala] ?? []).filter((q) => Math.abs(q.x - atual.x) + Math.abs(q.y - atual.y) <= 3);
-          const ocupados = new Set([...pessoas.values()].map((o) => o.reserva));
+          const ocupados = new Set([...pessoas.values()].map((o) => o.reserva).concat([...lugaresDePosto]));
           const livres = perto.filter((q) => !ocupados.has(`${q.x},${q.y}`));
           if (livres.length) irPara(p, livres[Math.floor(Math.random() * livres.length)]);
         }
@@ -530,6 +552,7 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
     const p = pessoas.get(id);
     if (!p || p.naVan) return;
     p.sala = sala;
+    p.posto = null; // se era operador, largou o posto
     irPara(p, pisoLivre(sala));
   }
 

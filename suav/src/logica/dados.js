@@ -25,11 +25,24 @@ export const LISTA_AREAS = Object.keys(AREAS);
 
 // Onde os eventos acontecem. Plenário e Auditório: um evento por dia. Multiuso: são 5 salas
 // vizinhas, então cabem até 5 eventos no mesmo dia. Externo: a equipe sai de van pela doca.
+// postos: os postos de operação da cabine. Plenário, Auditório e externos têm um posto de áudio e
+// um de vídeo; as salas multiuso têm um posto só, que opera áudio e vídeo juntos.
 export const LOCAIS = {
-  plenario: { nome: 'Plenário', vagas: 1 },
-  auditorio: { nome: 'Auditório', vagas: 1 },
-  multiuso: { nome: 'Sala Multiuso', vagas: 5 },
-  externo: { nome: 'Evento externo', vagas: 3 },
+// cabine: quantos servidores cabem na cabine. Para ter mais gente no evento, só com o suporte
+// (vem da sala do setor, rápido) ou puxando alguém de outra cabine (demora mais).
+// Externos não têm cabine: o limite é o da equipe do tipo de evento.
+  plenario: { nome: 'Plenário', vagas: 1, postos: ['audio', 'video'], cabine: 3 },
+  auditorio: { nome: 'Auditório', vagas: 1, postos: ['audio', 'video'], cabine: 3 },
+  multiuso: { nome: 'Sala Multiuso', vagas: 5, postos: ['av'], cabine: 2 },
+  externo: { nome: 'Evento externo', vagas: 3, postos: ['audio', 'video'], cabine: null },
+};
+
+// Os postos de operação. areas: o que fica sem ninguém se o operador sair do posto.
+// Quem está escalado mas não está num posto fica de apoio (palco, microfones, câmeras).
+export const POSTOS = {
+  audio: { nome: 'Posto de áudio', curto: 'Áudio', icone: '🎙️', areas: ['audio'] },
+  video: { nome: 'Posto de vídeo', curto: 'Vídeo', icone: '🎥', areas: ['video'] },
+  av: { nome: 'Posto de áudio e vídeo', curto: 'Áudio e vídeo', icone: '🎛️', areas: ['audio', 'video'] },
 };
 
 // demanda: quanto de cada área o evento precisa (habilidade da equipe + equipamento).
@@ -64,11 +77,11 @@ export const TIPOS_EVENTO = {
   },
   plenario: {
     nome: 'Sessão Ordinária', icone: '🏛️', local: 'plenario',
-    demanda: { audio: 12, video: 12, projetos: 4 }, equipe: [3, 4], repMin: 25, premio: 4, cansaco: 35, peso: 4, turnos: [2, 8, 0], fds: false, doisTurnos: 0.4,
+    demanda: { audio: 12, video: 12, projetos: 4 }, equipe: [3, 3], repMin: 25, premio: 4, cansaco: 35, peso: 4, turnos: [2, 8, 0], fds: false, doisTurnos: 0.4,
   },
   solene: {
     nome: 'Sessão Solene', icone: '🎖️', local: 'plenario',
-    demanda: { audio: 11, video: 12, projetos: 8 }, equipe: [3, 5], repMin: 40, premio: 5, cansaco: 40, peso: 2, turnos: [1, 2, 7], fds: true,
+    demanda: { audio: 11, video: 12, projetos: 8 }, equipe: [2, 3], repMin: 40, premio: 5, cansaco: 40, peso: 2, turnos: [1, 2, 7], fds: true,
   },
   externo_g: {
     nome: 'Evento externo grande', icone: '🚐', local: 'externo',
@@ -100,16 +113,17 @@ export const RECURSOS = {
 };
 
 // Chance de cada recurso aparecer em cada tipo de evento.
+// Apresentações musicais são mais comuns no Plenário e no Auditório.
 export const RECURSOS_POR_TIPO = {
   comissao: { remota: 0.35, gravacao: 0.5, midias_poucas: 0.4 },
   coletiva: { gravacao: 0.6, midias_poucas: 0.3, remota: 0.2 },
   externo_p: { gravacao: 0.6, headset: 0.3, midias_poucas: 0.3 },
-  seminario: { midias: 0.5, midias_muitas: 0.25, headset: 0.5, remota: 0.4, gravacao: 0.4 },
-  audiencia: { remota: 0.5, midias: 0.4, gravacao: 0.5, headset: 0.2 },
-  externo_m: { headset: 0.4, midias: 0.4, musica_simples: 0.3, gravacao: 0.4 },
-  plenario: { remota: 0.5, midias_poucas: 0.4, gravacao: 0.7 },
-  solene: { musica_simples: 0.5, musica_complexa: 0.3, midias: 0.5, midias_muitas: 0.2, gravacao: 0.5 },
-  externo_g: { musica_simples: 0.4, musica_complexa: 0.3, midias: 0.5, headset: 0.4, remota: 0.3 },
+  seminario: { midias: 0.5, midias_muitas: 0.25, headset: 0.5, remota: 0.4, gravacao: 0.4, musica_simples: 0.3, musica_complexa: 0.12 },
+  audiencia: { remota: 0.5, midias: 0.4, gravacao: 0.5, headset: 0.2, musica_simples: 0.2, musica_complexa: 0.05 },
+  externo_m: { headset: 0.4, midias: 0.4, musica_simples: 0.1, gravacao: 0.4 },
+  plenario: { remota: 0.5, midias_poucas: 0.4, gravacao: 0.7, musica_simples: 0.2 },
+  solene: { musica_simples: 0.6, musica_complexa: 0.4, midias: 0.5, midias_muitas: 0.2, gravacao: 0.5 },
+  externo_g: { musica_simples: 0.2, musica_complexa: 0.1, midias: 0.5, headset: 0.4, remota: 0.3 },
 };
 
 // Imprevistos: acontecem durante o evento. Quem resolve é a equipe do evento ou o suporte do turno.

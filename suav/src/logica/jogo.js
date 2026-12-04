@@ -4,6 +4,7 @@ import {
   ATRIBUTOS, LISTA_ATRIBUTOS, TECNICOS, TIPOS_EVENTO, LOCAIS, LUGARES_EXTERNOS, SOLICITANTES, TEMAS,
   EQUIPAMENTOS, NOME_EQUIPAMENTO, PRECO_NIVEL, BONUS_NIVEL, PRIMEIROS_NOMES, SOBRENOMES, INCIDENTES, ATRASOS,
   ESQUECIMENTOS, ELOGIOS, CARGOS, INICIO, FIM, TURNOS, DIFICULDADES, RECURSOS, RECURSOS_POR_TIPO, IMPREVISTOS,
+  POSTOS,
 } from './dados.js';
 
 // ---------- Sorteio (com semente, para os testes repetirem o mesmo jogo) ----------
@@ -74,7 +75,7 @@ export function melhorArea(tecnico) {
 // ---------- Estado inicial ----------
 export function novoJogo(sorteio, nomeGestor = 'Você') {
   const estado = {
-    versao: 5,
+    versao: 6,
     gestor: nomeGestor,
     dia: 1,
     reconhecimento: 60, // ⭐ a moeda do jogo: vem do trabalho bem feito
@@ -170,7 +171,7 @@ export function gerarAgenda(estado, sorteio, dia) {
       const grupo = novoId(estado, 'g');
       const partes = dois ? [1, 2] : [0];
       partes.forEach((parte, i) => {
-        const ev = { ...base, id: novoId(estado, 'e'), turno: turno + i, parte, grupo, escala: [] };
+        const ev = { ...base, id: novoId(estado, 'e'), turno: turno + i, parte, grupo, escala: [], postos: postosVazios(tipo) };
         ev.titulo = tituloEvento(ev);
         estado.agenda.push(ev);
       });
@@ -258,24 +259,68 @@ export function eventoDoServidor(estado, tecnicoId, dia) {
   return estado.agenda.find((e) => e.dia === dia && e.escala.includes(tecnicoId)) ?? null;
 }
 
+// ---------- Postos da cabine ----------
+// Cada evento tem os postos de operação do espaço: { audio: id, video: id } ou { av: id }.
+// Quem está na escala e não está em nenhum posto fica de apoio.
+export const postosVazios = (tipo) => Object.fromEntries(LOCAIS[TIPOS_EVENTO[tipo].local].postos.map((p) => [p, null]));
+export function postosDoEvento(ev) {
+  ev.postos ??= postosVazios(ev.tipo);
+  for (const [p, id] of Object.entries(ev.postos)) if (id && !ev.escala.includes(id)) ev.postos[p] = null;
+  return ev.postos;
+}
+export const postoDoServidor = (ev, id) => Object.entries(postosDoEvento(ev)).find(([, x]) => x === id)?.[0] ?? null;
+const DEMORA_OUTRA_CABINE = 1.5; // quem vem de outra cabine chega depois e rende menos
+const notaNoPosto = (t, posto) => POSTOS[posto].areas.reduce((s, a) => s + t.atributos[a], 0) / POSTOS[posto].areas.length;
+
+function tirarDaEscala(ev, id) {
+  ev.escala = ev.escala.filter((x) => x !== id);
+  postosDoEvento(ev);
+}
+
 export function alternarEscala(estado, eventoId, tecnicoId) {
   if (estado.fase !== 'planejamento') return { ok: false, motivo: 'O dia já começou: a escala está fechada.' };
   const ev = estado.agenda.find((e) => e.id === eventoId);
   if (!ev) return { ok: false, motivo: 'Evento não encontrado.' };
   if (ev.escala.includes(tecnicoId)) {
-    ev.escala = ev.escala.filter((x) => x !== tecnicoId);
+    tirarDaEscala(ev, tecnicoId);
     return { ok: true };
   }
-  const [, max] = TIPOS_EVENTO[ev.tipo].equipe;
-  if (ev.escala.length >= max) return { ok: false, motivo: `Esse evento comporta no máximo ${max} servidores.` };
+  const max = maxEquipe(ev.tipo);
+  if (ev.escala.length >= max) {
+    const cabine = LOCAIS[TIPOS_EVENTO[ev.tipo].local].cabine;
+    return { ok: false, motivo: cabine ? `A cabine só comporta ${max} servidores. Para reforçar, escale suporte no turno.` : `Esse evento comporta no máximo ${max} servidores.` };
+  }
   if (!tecnicoLivre(estado, tecnicoId, ev.dia, ev.id)) return { ok: false, motivo: 'Esse servidor já tem um turno hoje (cada um trabalha só um turno por dia).' };
   ev.escala.push(tecnicoId);
+  // Já senta num posto livre (o que combina mais com ele). Se não sobrar posto, fica de apoio.
+  const t = estado.equipe.find((x) => x.id === tecnicoId);
+  const livres = Object.entries(postosDoEvento(ev)).filter(([, x]) => !x).map(([p]) => p);
+  if (t && livres.length) ev.postos[livres.reduce((a, b) => (notaNoPosto(t, b) > notaNoPosto(t, a) ? b : a))] = tecnicoId;
+  return { ok: true };
+}
+
+// Máximo de gente num evento: o da equipe do tipo, limitado ao tamanho da cabine do espaço.
+export function maxEquipe(tipo) {
+  const t = TIPOS_EVENTO[tipo];
+  return Math.min(t.equipe[1], LOCAIS[t.local].cabine ?? Infinity);
+}
+
+// Coloca um servidor escalado num posto (posto null = apoio). Se o posto tiver alguém, os dois trocam.
+export function definirPosto(estado, eventoId, tecnicoId, posto) {
+  if (estado.fase !== 'planejamento') return { ok: false, motivo: 'O dia já começou: a escala está fechada.' };
+  const ev = estado.agenda.find((e) => e.id === eventoId);
+  if (!ev || !ev.escala.includes(tecnicoId)) return { ok: false, motivo: 'Escale o servidor no evento primeiro.' };
+  const postos = postosDoEvento(ev);
+  if (posto != null && !(posto in postos)) return { ok: false, motivo: 'Esse espaço não tem esse posto.' };
+  const atual = postoDoServidor(ev, tecnicoId);
+  if (atual === posto) return { ok: true };
+  const outro = posto != null ? postos[posto] : null;
+  if (atual) postos[atual] = outro;
+  if (posto != null) postos[posto] = tecnicoId;
   return { ok: true };
 }
 
 // ---------- Qualidade ----------
-const PESOS_EQUIPE = [1, 0.6, 0.35, 0.2, 0.1];
-
 const escalados = (estado, ev) => ev.escala.map((id) => estado.equipe.find((t) => t.id === id)).filter(Boolean);
 const media = (lista, attr) => (lista.length ? lista.reduce((s, t) => s + t.atributos[attr], 0) / lista.length : 0);
 const melhor = (lista, attr) => lista.reduce((m, t) => (!m || t.atributos[attr] > m.atributos[attr] ? t : m), null);
@@ -289,12 +334,25 @@ export function bonusEquipamento(estado, area) {
 }
 
 // atrasados: ids de quem chegou atrasado (rende metade).
+// Quem está no posto da área (o de áudio, o de vídeo ou o unificado) é quem conta de verdade.
+// O apoio ajuda um pouco, e o operador do outro posto ajuda bem pouco.
+const PESOS_APOIO = [0.6, 0.35, 0.2, 0.1];
 export function coberturaArea(estado, ev, area, atrasados = new Set()) {
-  const valores = escalados(estado, ev)
-    .map((t) => t.atributos[area] * (0.5 + t.energia / 200) * (0.85 + t.moral / 670) * (atrasados.has(t.id) ? 0.5 : 1))
-    .sort((a, b) => b - a);
-  const daEquipe = valores.reduce((soma, v, i) => soma + v * (PESOS_EQUIPE[i] ?? 0.1), 0);
-  return daEquipe + bonusEquipamento(estado, area);
+  const valor = (t) => t.atributos[area] * (0.5 + t.energia / 200) * (0.85 + t.moral / 670) * (atrasados.has(t.id) ? 0.5 : 1);
+  const postos = postosDoEvento(ev);
+  const equipe = escalados(estado, ev);
+  const porId = (id) => equipe.find((t) => t.id === id);
+  let soma = 0;
+  const noPosto = new Set();
+  for (const [p, id] of Object.entries(postos)) {
+    const t = id && porId(id);
+    if (!t) continue;
+    noPosto.add(t.id);
+    soma += valor(t) * (POSTOS[p].areas.includes(area) ? 1 : 0.25);
+  }
+  const apoio = equipe.filter((t) => !noPosto.has(t.id)).map(valor).sort((a, b) => b - a);
+  soma += apoio.reduce((s, v, i) => s + v * (PESOS_APOIO[i] ?? 0.1), 0);
+  return soma + bonusEquipamento(estado, area);
 }
 
 // Quanto mais famoso o setor, mais a Casa exige (até 90% a mais).
@@ -351,6 +409,7 @@ export function previsao(estado, ev, atrasados) {
     return { id, res, quem: quem?.id ?? null };
   });
   if (ev.escala.length === 0) qualidade = Math.min(qualidade, 10);
+  const postosSemNinguem = Object.entries(postosDoEvento(ev)).filter(([, id]) => !id).map(([p]) => p);
   // Riscos que a tela mostra como aviso (não entram na barra).
   const equipe = escalados(estado, ev);
   const riscos = {
@@ -360,7 +419,7 @@ export function previsao(estado, ev, atrasados) {
     relacionamento: melhor(equipe, 'relacionamento')?.atributos.relacionamento ?? 0,
     organizacao: media(equipe, 'organizacao'),
   };
-  return { qualidade: Math.round(limitar(qualidade, 0, 100)), porArea, faltam, riscos, recursos };
+  return { qualidade: Math.round(limitar(qualidade, 0, 100)), porArea, faltam, riscos, recursos, postosSemNinguem };
 }
 
 // Satisfação do organizador do evento.
@@ -406,7 +465,9 @@ export function realizarEvento(estado, ev, sorteio, ctx = {}) {
   const tem = (g) => (ev.recursos ?? []).some((id) => RECURSOS[id].grupo === g);
   const sorteados = [];
   if (sorteio.chance(0.1 + (tem('midias') ? 0.1 : 0))) sorteados.push('midia_ultima');
-  if (sorteio.chance(0.04 + (ev.tipo === 'solene' || t.local === 'externo' ? 0.08 : 0))) sorteados.push(sorteio.chance(0.35) ? 'musica_ultima_complexa' : 'musica_ultima_simples');
+  // Música de última hora: bem mais comum no Plenário e no Auditório (e mais ainda em sessão solene).
+  const chanceMusica = { plenario: 0.1, auditorio: 0.1, externo: 0.04, multiuso: 0.02 }[t.local] + (ev.tipo === 'solene' ? 0.06 : 0);
+  if (sorteio.chance(chanceMusica)) sorteados.push(sorteio.chance(0.35) ? 'musica_ultima_complexa' : 'musica_ultima_simples');
   for (const area of ['audio', 'video']) {
     const nivel = area === 'audio' ? estado.equipamentos.audio : Math.min(estado.equipamentos.video, estado.equipamentos.transmissao);
     const chance = ((1 - (prev.porArea[area] ?? 1)) * 0.6 + (nivel === 1 ? 0.1 : 0.04)) * fatorFoco;
@@ -421,27 +482,34 @@ export function realizarEvento(estado, ev, sorteio, ctx = {}) {
     const im = IMPREVISTOS[id];
     const lista = Array.isArray(im.textos) ? im.textos : INCIDENTES[im.textos === 'video' ? sorteio.escolher(['video', 'transmissao', 'projecao']) : im.textos];
     const texto = sorteio.escolher(lista);
-    const daEquipe = melhorPara(estado, equipe.filter((x) => !atrasados.has(x.id)), im);
+    const presentes = equipe.filter((x) => !atrasados.has(x.id));
+    const daEquipe = melhorPara(estado, presentes, im);
+    const doApoio = melhorPara(estado, presentes.filter((x) => !postoDoServidor(ev, x.id)), im);
     const doSuporte = melhorPara(estado, (ctx.suporte ?? []).filter((x) => !ctx.usos?.get(x.id)), im);
-    const vem = doSuporte.quem && doSuporte.valor >= daEquipe.valor - 2 ? { ...doSuporte, suporte: true } : { ...daEquipe, suporte: false };
-    // Operação descoberta: se quem saiu era o operador de áudio ou de vídeo do evento.
+    // Apoio de outra cabine do mesmo turno: dá para puxar, mas demora para chegar (rende menos).
+    const vizinhos = (ctx.outrasCabines ?? []).filter((o) => o.evento !== ev.id && !ctx.usos?.get(o.t.id));
+    const doVizinho = melhorPara(estado, vizinhos.map((o) => o.t), im);
+    if (doVizinho.quem) doVizinho.valor -= DEMORA_OUTRA_CABINE;
+    // Ordem: suporte do turno (vem da sala do setor, rápido), quem está de apoio no evento,
+    // apoio de outra cabine (mais lento) e só então um operador sai do posto.
+    const vem = doSuporte.quem && doSuporte.valor >= daEquipe.valor - 2 ? { ...doSuporte, suporte: true }
+      : doApoio.quem && doApoio.valor >= daEquipe.valor - 2 ? { ...doApoio, suporte: false }
+      : doVizinho.quem && doVizinho.valor >= daEquipe.valor - 2 ? { ...doVizinho, suporte: false, vizinho: vizinhos.find((o) => o.t === doVizinho.quem) }
+      : { ...daEquipe, suporte: false };
+    // Operação descoberta: o operador largou o posto (áudio, vídeo ou os dois, no posto unificado).
     const descoberto = [];
-    if (!vem.suporte && vem.quem) {
-      const operando = equipe.filter((x) => !atrasados.has(x.id));
-      for (const area of ['audio', 'video']) {
-        if (t.demanda[area] && melhor(operando, area) === vem.quem && !emDescoberto.has(`${vem.quem.id}-${area}`)) {
-          descoberto.push(area);
-          emDescoberto.add(`${vem.quem.id}-${area}`);
-        }
-      }
+    const posto = !vem.suporte && !vem.vizinho && vem.quem ? postoDoServidor(ev, vem.quem.id) : null;
+    if (posto && !emDescoberto.has(posto)) {
+      emDescoberto.add(posto);
+      descoberto.push(...POSTOS[posto].areas.filter((a) => t.demanda[a]));
     }
     const valor = vem.quem ? vem.valor + sorteio.inteiro(-1, 1) : 0;
     const res = vem.quem ? resultadoDesafio(estado, valor, im.dif) : 'falhou';
-    if (vem.suporte && vem.quem) ctx.usos?.set(vem.quem.id, (ctx.usos.get(vem.quem.id) ?? 0) + 1);
+    if ((vem.suporte || vem.vizinho) && vem.quem) ctx.usos?.set(vem.quem.id, (ctx.usos.get(vem.quem.id) ?? 0) + 1);
     imprevistos.push({
       id, texto, res, quem: vem.quem?.id ?? null, nome: vem.quem ? primeiro(vem.quem.nome) : null,
-      suporte: vem.suporte, descoberto,
-      perda: (res === 'ok' ? 2 : perdaDesafio(im.dif, res)) + descoberto.length * (equipe.length > 1 ? 4 : 8),
+      suporte: vem.suporte, descoberto, posto, deOutraCabine: vem.vizinho?.sala ?? null,
+      perda: (res === 'ok' ? 2 : perdaDesafio(im.dif, res)) + descoberto.length * (equipe.length > 1 ? 4 : 8) + (vem.vizinho ? 2 : 0),
     });
   }
 
@@ -489,7 +557,7 @@ export function realizarEvento(estado, ev, sorteio, ctx = {}) {
     }
   }
   const elogio = c.classe === 'otimo' ? sorteio.escolher(ELOGIOS) : null;
-  const resultado = { id: ev.id, titulo: ev.titulo, tipo: ev.tipo, sala: ev.sala, dia: ev.dia, turno: ev.turno, parte: ev.parte, qualidade, conceito: c, deltaRep, ganho, incidentes, recursos, imprevistos, evolucoes, elogio, conversa, escala: [...ev.escala] };
+  const resultado = { id: ev.id, titulo: ev.titulo, tipo: ev.tipo, sala: ev.sala, dia: ev.dia, turno: ev.turno, parte: ev.parte, qualidade, conceito: c, deltaRep, ganho, incidentes, recursos, imprevistos, evolucoes, elogio, conversa, escala: [...ev.escala], postos: { ...postosDoEvento(ev) } };
   estado.historico.unshift(resultado);
   estado.historico.length = Math.min(estado.historico.length, 60);
   return resultado;
@@ -521,7 +589,7 @@ export function dispensar(estado, tecnicoId) {
   if (i < 0) return { ok: false, motivo: 'Servidor não encontrado.' };
   if (estado.equipe.length <= 1) return { ok: false, motivo: 'Sem ninguém não dá, né?' };
   const [t] = estado.equipe.splice(i, 1);
-  for (const ev of estado.agenda) ev.escala = ev.escala.filter((x) => x !== tecnicoId);
+  for (const ev of estado.agenda) tirarDaEscala(ev, tecnicoId);
   estado.suporte = (estado.suporte ?? [[], [], []]).map((l) => l.filter((x) => x !== tecnicoId));
   for (const o of estado.equipe) o.moral = limitar(o.moral - 5, 0, 100);
   noticia(estado, `${t.nome} foi dispensado. O clima na sala técnica pesou um pouco.`);
@@ -542,7 +610,7 @@ export function treinar(estado, tecnicoId, area) {
   estado.reconhecimento -= CUSTO_CURSO;
   t.treinandoAte = estado.dia + DIAS_CURSO;
   t.cursoArea = area;
-  for (const ev of estado.agenda) if (ev.dia < t.treinandoAte) ev.escala = ev.escala.filter((x) => x !== tecnicoId);
+  for (const ev of estado.agenda) if (ev.dia < t.treinandoAte) tirarDaEscala(ev, tecnicoId);
   if (estado.fase === 'planejamento') estado.suporte = (estado.suporte ?? [[], [], []]).map((l) => l.filter((x) => x !== tecnicoId));
   if (estado.fase === 'operacao') t.treinandoAte++; // o curso começa amanhã
   noticia(estado, `${t.nome} foi fazer um curso de ${ATRIBUTOS[area].nome} (volta em ${DIAS_CURSO} dias).`);
@@ -588,7 +656,12 @@ export function realizarTurno(estado, sorteio) {
   const suporte = idsSuporte.map((id) => estado.equipe.find((t) => t.id === id)).filter(Boolean);
   const usos = new Map();
   const trabalharam = new Set([...doTurno.flatMap((e) => e.escala), ...idsSuporte]);
-  const eventos = doTurno.map((ev) => realizarEvento(estado, ev, sorteio, { suporte, usos }));
+  // Quem está de apoio numa cabine da Casa pode ser puxado para outra (externos estão longe).
+  const outrasCabines = doTurno.filter((e) => e.sala !== 'externo').flatMap((e) => e.escala
+    .filter((id) => !postoDoServidor(e, id))
+    .map((id) => ({ t: estado.equipe.find((x) => x.id === id), evento: e.id, sala: nomeLocal(e) }))
+    .filter((o) => o.t));
+  const eventos = doTurno.map((ev) => realizarEvento(estado, ev, sorteio, { suporte, usos, outrasCabines }));
   // O plantão de suporte cansa pouco, a não ser quando precisa correr para algum evento.
   for (const t of suporte) {
     t.energia = limitar(t.energia - 6 - (usos.get(t.id) ?? 0) * 10, 0, 100);
