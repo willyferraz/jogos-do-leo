@@ -1,0 +1,65 @@
+# SUAV - Suporte Audiovisual 🎙️
+
+Um jogo de gestão (no estilo "tycoon") em que você chefia o setor de audiovisual de uma
+Assembleia Legislativa. Todo dia chegam pedidos de comissões, gabinetes e da Mesa Diretora;
+você aceita os eventos, escala a equipe, cuida do cansaço e do ânimo do pessoal, contrata,
+manda para cursos e compra equipamento. O prédio aparece em visão isométrica, com a equipe
+andando de verdade pelos corredores até o evento.
+
+Feito com [Vite](https://vite.dev/) e JavaScript puro (o mapa é desenhado num `<canvas>`, sem imagens).
+
+## Como rodar
+
+```
+cd C:\Users\willy\jogos-do-leo\suav
+npm install
+npm run dev
+```
+O navegador abre sozinho no jogo. Para parar, aperte `Ctrl + C` no terminal.
+Para rodar os testes: `npm test`.
+
+## Como se joga
+
+- **Pedidos**: cada pedido mostra o evento, o local, o dia e quanto ele exige de cada área
+  (🎙️ som, 🎥 câmeras, 📡 transmissão, 📽️ telão e luz) e quantos técnicos precisa.
+  Responda até o fim do dia seguinte: recusar custa 1 de reputação; ignorar custa 2.
+- **Agenda**: escale a equipe de cada evento. A janela mostra a qualidade esperada, área por área.
+  Um técnico só faz um evento por dia. Cansaço e ânimo baixos pioram o trabalho.
+- **Encerrar o dia**: os eventos de hoje acontecem. Pode dar microfonia, live caindo, câmera
+  filmando o teto... Quanto mais preparada a equipe, menos imprevistos.
+  Eventos bons dão reputação e experiência (os técnicos melhoram sozinhos com o tempo).
+- **Equipe**: contrate candidatos (chegam currículos novos todo mês), mande para cursos
+  (3 dias fora, +2 na área) ou dispense.
+- **Compras**: cada área tem 4 níveis de equipamento; equipamento melhor ajuda em todos os eventos.
+- **Virada do mês** (a cada 20 dias úteis): a Casa faz o repasse (maior quanto mais reputação)
+  e os salários são pagos. A reputação esfria um pouco todo mês, e quanto mais famoso o setor,
+  mais a Casa exige.
+- **Fim**: o ano tem 10 meses de sessão legislativa. Perde quem zerar a reputação ou fechar
+  dois meses seguidos no vermelho.
+
+## O prédio
+
+| No mapa | O que é | Eventos |
+| --- | --- | --- |
+| Plenário | grande, um evento por dia | Sessão Ordinária, Sessão Solene |
+| Auditório | grande, um evento por dia | Seminário, Audiência Pública |
+| Multiuso 1 a 5 | pequenas e vizinhas (divisórias), até 5 eventos no mesmo dia | Reunião de Comissão, Coletiva de Imprensa |
+| Doca | a van do setor | Eventos externos pequeno, médio e grande: a equipe carrega a van e sai pelo portão |
+| Sala do SUAV | onde a equipe fica quando não tem evento | |
+| Treinamento | onde fica quem está em curso | |
+
+O mapa é desenhado em texto em [`src/mapa/planta.js`](src/mapa/planta.js): uma grade para o chão
+(paredes, portas e salas) e outra para os móveis. Para mudar o prédio, é só redesenhar as letras.
+
+## Onde fica cada coisa
+
+| Arquivo | O que tem |
+| --- | --- |
+| `src/logica/dados.js` | Conteúdo e números do jogo: eventos, áreas, equipamentos, nomes, imprevistos |
+| `src/logica/jogo.js` | As regras (sem tela), testadas em `tests/` |
+| `src/mapa/planta.js` | O mapa do prédio em texto e o caminho que as pessoas fazem |
+| `src/mapa/iso.js` | O desenho isométrico, as pessoas andando e a van |
+| `src/main.js` e `src/estilo.css` | As telas: topo, abas, janelas |
+
+O jogo salva sozinho no navegador (localStorage). No `npm run dev`, o console do navegador tem
+`suav.estado` para espiar e mexer no jogo durante os testes.

@@ -1,0 +1,155 @@
+// Tudo que é "conteúdo" do jogo fica aqui: áreas, tipos de evento, equipamentos, nomes e incidentes.
+// Para mudar o equilíbrio do jogo, normalmente basta mexer nos números deste arquivo.
+
+export const AREAS = {
+  som: { nome: 'Som', icone: '🎙️' },
+  imagem: { nome: 'Câmeras', icone: '🎥' },
+  transmissao: { nome: 'Transmissão', icone: '📡' },
+  projecao: { nome: 'Telão e luz', icone: '📽️' },
+};
+export const LISTA_AREAS = Object.keys(AREAS);
+
+// Onde os eventos acontecem. Plenário e Auditório: um evento por dia. Multiuso: são 5 salas
+// vizinhas, então cabem até 5 eventos no mesmo dia. Externo: a equipe sai de van pela doca.
+export const LOCAIS = {
+  plenario: { nome: 'Plenário', vagas: 1 },
+  auditorio: { nome: 'Auditório', vagas: 1 },
+  multiuso: { nome: 'Sala Multiuso', vagas: 5 },
+  externo: { nome: 'Evento externo', vagas: 3 },
+};
+
+// demanda: quanto de cada área o evento precisa (habilidade da equipe + equipamento).
+// equipe: [mínimo, máximo] de técnicos. repMin: reputação para o pedido começar a aparecer.
+// premio: reputação ganha num evento excelente. cansaco: energia que cada técnico gasta.
+export const TIPOS_EVENTO = {
+  comissao: {
+    nome: 'Reunião de Comissão', icone: '🗂️', local: 'multiuso',
+    demanda: { som: 6, imagem: 4, transmissao: 4 }, equipe: [1, 2], repMin: 0, premio: 2, cansaco: 20, peso: 5,
+  },
+  coletiva: {
+    nome: 'Coletiva de Imprensa', icone: '🗞️', local: 'multiuso',
+    demanda: { som: 6, imagem: 6, transmissao: 3 }, equipe: [1, 2], repMin: 0, premio: 1, cansaco: 15, peso: 3,
+  },
+  externo_p: {
+    nome: 'Evento externo pequeno', icone: '🚐', local: 'externo',
+    demanda: { som: 5, imagem: 6, transmissao: 3 }, equipe: [1, 2], repMin: 5, premio: 2, cansaco: 30, peso: 2,
+  },
+  seminario: {
+    nome: 'Seminário', icone: '🎓', local: 'auditorio',
+    demanda: { som: 8, imagem: 4, projecao: 8 }, equipe: [2, 3], repMin: 10, premio: 2, cansaco: 25, peso: 3,
+  },
+  audiencia: {
+    nome: 'Audiência Pública', icone: '🗣️', local: 'auditorio',
+    demanda: { som: 9, imagem: 7, transmissao: 7, projecao: 4 }, equipe: [2, 3], repMin: 15, premio: 3, cansaco: 30, peso: 4,
+  },
+  externo_m: {
+    nome: 'Evento externo médio', icone: '🚐', local: 'externo',
+    demanda: { som: 8, imagem: 8, transmissao: 7, projecao: 3 }, equipe: [2, 3], repMin: 20, premio: 3, cansaco: 40, peso: 2,
+  },
+  plenario: {
+    nome: 'Sessão Ordinária', icone: '🏛️', local: 'plenario',
+    demanda: { som: 12, imagem: 10, transmissao: 10, projecao: 4 }, equipe: [3, 4], repMin: 25, premio: 4, cansaco: 35, peso: 4,
+  },
+  solene: {
+    nome: 'Sessão Solene', icone: '🎖️', local: 'plenario',
+    demanda: { som: 11, imagem: 12, transmissao: 10, projecao: 9 }, equipe: [3, 5], repMin: 40, premio: 5, cansaco: 40, peso: 2,
+  },
+  externo_g: {
+    nome: 'Evento externo grande', icone: '🚐', local: 'externo',
+    demanda: { som: 12, imagem: 11, transmissao: 11, projecao: 8 }, equipe: [4, 5], repMin: 45, premio: 6, cansaco: 50, peso: 1,
+  },
+};
+
+// Quem pede o evento (só para dar sabor aos textos).
+export const SOLICITANTES = {
+  comissao: ['Comissão de Educação', 'Comissão de Saúde', 'Comissão de Transporte', 'Comissão de Meio Ambiente', 'Comissão de Cultura', 'Comissão de Orçamento'],
+  coletiva: ['Gabinete da Presidência', 'Liderança do Governo', 'Liderança da Oposição', 'Assessoria de Comunicação'],
+  seminario: ['Escola do Legislativo', 'Procuradoria da Mulher', 'Ouvidoria', 'Comitê de Acessibilidade'],
+  audiencia: ['Comissão de Educação', 'Comissão de Direitos Humanos', 'Comissão de Segurança', 'Comissão de Fiscalização'],
+  plenario: ['Mesa Diretora'],
+  solene: ['Gabinete da Presidência', 'Mesa Diretora', 'Frente Parlamentar do Esporte'],
+  externo_p: ['Assessoria de Comunicação', 'TV Legislativa', 'Gabinete da Presidência'],
+  externo_m: ['Comissão de Educação', 'Comissão de Transporte', 'Ouvidoria', 'Escola do Legislativo'],
+  externo_g: ['Mesa Diretora', 'Gabinete da Presidência'],
+};
+
+// Onde acontecem os eventos externos (só para os títulos).
+export const LUGARES_EXTERNOS = [
+  'numa escola pública', 'no parque da cidade', 'num centro comunitário', 'na feira do bairro', 'num hospital regional',
+  'no estádio', 'na praça central', 'num ginásio', 'na rodoviária', 'num teatro',
+];
+
+export const TEMAS = [
+  'mobilidade urbana', 'merenda escolar', 'novas ciclovias', 'parques da cidade', 'saúde da família',
+  'cultura nas periferias', 'proteção dos animais', 'água e saneamento', 'esporte nas escolas',
+  'feiras livres', 'segurança no trânsito', 'acessibilidade', 'bibliotecas públicas', 'turismo',
+];
+
+// Equipamento de cada área: nível 1 já vem com o setor. Cada nível ajuda em todos os eventos.
+export const EQUIPAMENTOS = {
+  som: ['Mesa analógica cansada', 'Mesa digital de 32 canais', 'Microfones sem fio novos', 'Sistema de som com cancelamento de microfonia'],
+  imagem: ['Duas câmeras antigas', 'Câmeras robóticas (PTZ)', 'Switcher de vídeo em HD', 'Estúdio completo em 4K'],
+  transmissao: ['Notebook e uma live improvisada', 'Encoder dedicado', 'Link de internet reserva', 'Central de transmissão com legendas'],
+  projecao: ['Projetor do almoxarifado', 'Telão de LED', 'Iluminação cênica', 'Painel de LED do plenário'],
+};
+export const PRECO_NIVEL = [0, 4000, 9000, 18000]; // preço para chegar ao nível 1, 2, 3, 4
+export const BONUS_NIVEL = [0, 2, 4, 7, 10]; // quanto cada nível soma na área
+
+export const PRIMEIROS_NOMES = [
+  'Ana', 'Bruno', 'Carla', 'Diego', 'Elisa', 'Fábio', 'Gabi', 'Heitor', 'Iara', 'João', 'Kátia', 'Lucas',
+  'Marina', 'Nando', 'Olívia', 'Paulo', 'Quésia', 'Rafa', 'Sabrina', 'Tiago', 'Úrsula', 'Vítor', 'Wesley', 'Yasmin',
+];
+export const SOBRENOMES = ['Souza', 'Lima', 'Prado', 'Rocha', 'Nunes', 'Braga', 'Melo', 'Teles', 'Cunha', 'Farias', 'Moura', 'Queiroz'];
+
+// O que pode dar errado em cada área. Quanto menos preparada a equipe, mais chance de acontecer.
+export const INCIDENTES = {
+  som: [
+    'Microfonia no meio do discurso! 🙉',
+    'O microfone do presidente estava sem pilha.',
+    'O retorno da mesa ficou alto demais e ninguém se entendia.',
+    'Um deputado falou com o microfone desligado por dois minutos.',
+    'Alguém tropeçou no cabo XLR e levou o pedestal junto.',
+    'O orador pediu "mais volume" e a resposta veio em forma de microfonia.',
+  ],
+  imagem: [
+    'A câmera 2 filmou o teto por um bom tempo. 📷',
+    'A imagem ficou sem foco no rosto do palestrante.',
+    'Cortaram para a câmera errada bem na hora da votação.',
+    'Faltou bateria na câmera de mão.',
+    'O plano aberto pegou um assessor dormindo na terceira fila.',
+  ],
+  transmissao: [
+    'A transmissão caiu por cinco minutos. 📴',
+    'O áudio da live ficou atrasado em relação à imagem.',
+    'Esqueceram de colocar o nome do orador na tela.',
+    'A internet ficou lenta e a imagem travou.',
+    'Alguém da TI reiniciou o switch "rapidinho" no meio da sessão.',
+  ],
+  projecao: [
+    'O projetor não reconheceu o notebook do palestrante. 💻',
+    'A apresentação apareceu de cabeça para baixo.',
+    'O telão desligou sozinho no meio do vídeo.',
+    'A luz ficou forte demais e todo mundo apertou os olhos.',
+    'O palestrante trouxe o arquivo num pen drive que só abria no computador dele.',
+  ],
+};
+
+export const ELOGIOS = [
+  'A Mesa Diretora mandou um elogio por e-mail! 💌',
+  'Os jornalistas comentaram que a transmissão estava ótima.',
+  'O público assistiu tudo sem nenhum problema.',
+  'Um deputado agradeceu a equipe no microfone. 👏',
+];
+
+// Títulos do gestor conforme a reputação cresce.
+export const CARGOS = [
+  [0, 'Gestor em teste'],
+  [20, 'Gestor de confiança'],
+  [40, 'Coordenador respeitado'],
+  [60, 'Referência na Casa'],
+  [80, 'Lenda do Audiovisual'],
+];
+
+export const DIAS_SEMANA = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta'];
+export const DIAS_POR_MES = 20; // só dias úteis
+export const MESES = ['Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']; // sem os meses de recesso

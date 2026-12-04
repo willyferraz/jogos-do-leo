@@ -1,0 +1,529 @@
+// Desenha o prédio em visão isométrica num <canvas> e anima as pessoas andando.
+// Tudo é desenhado com formas simples (sem imagens), assim dá para trocar o mapa só editando planta.js.
+import { carregarMapa, caminho, SALAS, SALA_BASE, SALA_DOCA, VAN } from './planta.js';
+
+const TW = 64; // largura de um piso na tela
+const TH = 32; // altura de um piso na tela
+const ALTURA_PAREDE = 26;
+const VELOCIDADE = 4.5; // pisos por segundo
+
+// Converte uma posição do mundo (x, y no chão, z para cima) em posição na tela.
+const proj = (x, y, z = 0) => [(x - y) * (TW / 2), (x + y) * (TH / 2) - z];
+
+function clarear(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f)));
+  return `rgb(${c.join(',')})`;
+}
+
+function poligono(ctx, pontos, cor) {
+  ctx.beginPath();
+  ctx.moveTo(...pontos[0]);
+  for (const p of pontos.slice(1)) ctx.lineTo(...p);
+  ctx.closePath();
+  ctx.fillStyle = cor;
+  ctx.fill();
+}
+
+// Uma caixa no mundo, de (ax, ay) até (bx, by), da altura z0 até z1. Mostra as 3 faces visíveis.
+function caixa(ctx, ax, ay, bx, by, z0, z1, cor) {
+  poligono(ctx, [proj(ax, by, z0), proj(bx, by, z0), proj(bx, by, z1), proj(ax, by, z1)], clarear(cor, -0.25)); // frente esquerda
+  poligono(ctx, [proj(bx, ay, z0), proj(bx, by, z0), proj(bx, by, z1), proj(bx, ay, z1)], clarear(cor, -0.42)); // frente direita
+  poligono(ctx, [proj(ax, ay, z1), proj(bx, ay, z1), proj(bx, by, z1), proj(ax, by, z1)], cor); // topo
+}
+
+function corDoNome(texto) {
+  let h = 0;
+  for (const ch of texto) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return `hsl(${h % 360}, 55%, 50%)`;
+}
+const PELES = ['#f1c7a5', '#d9a47c', '#b87d56', '#8d5a3b', '#f5d6bd'];
+const CABELOS = ['#2b1d14', '#5a3a22', '#111', '#a87b45', '#777'];
+
+// ---------- Objetos ----------
+function desenharObjeto(ctx, tipo, x, y, t) {
+  switch (tipo) {
+    case 'T': { // telão
+      caixa(ctx, x, y + 0.05, x + 1, y + 0.2, 0, 40, '#222831');
+      const tela = [proj(x, y + 0.2, 10), proj(x + 1, y + 0.2, 10), proj(x + 1, y + 0.2, 36), proj(x, y + 0.2, 36)];
+      poligono(ctx, tela, `hsl(205, 70%, ${45 + Math.sin(t / 900) * 8}%)`);
+      break;
+    }
+    case 'M': caixa(ctx, x, y + 0.2, x + 1, y + 0.8, 0, 20, '#7b4a2a'); break; // mesa diretora
+    case 'B': // bancada com monitor
+      caixa(ctx, x + 0.05, y + 0.15, x + 0.95, y + 0.75, 0, 14, '#a0703f');
+      caixa(ctx, x + 0.4, y + 0.3, x + 0.6, y + 0.36, 14, 24, '#1d2228');
+      break;
+    case 'C': // cadeira
+      caixa(ctx, x + 0.25, y + 0.25, x + 0.75, y + 0.75, 0, 9, '#2f3e5c');
+      caixa(ctx, x + 0.25, y + 0.7, x + 0.75, y + 0.78, 9, 20, '#2f3e5c');
+      break;
+    case 'L': caixa(ctx, x + 0.3, y + 0.3, x + 0.7, y + 0.7, 0, 22, '#6b3f22'); break; // púlpito
+    case 'K': { // câmera no tripé
+      const [px, py] = proj(x + 0.5, y + 0.5);
+      ctx.strokeStyle = '#222';
+      ctx.lineWidth = 2;
+      for (const d of [-6, 0, 6]) {
+        ctx.beginPath();
+        ctx.moveTo(px + d, py + (d === 0 ? 3 : 0));
+        ctx.lineTo(px, py - 16);
+        ctx.stroke();
+      }
+      caixa(ctx, x + 0.35, y + 0.4, x + 0.65, y + 0.6, 16, 26, '#30343a');
+      ctx.fillStyle = Math.floor(t / 600) % 2 ? '#ff3b3b' : '#7a1d1d';
+      ctx.beginPath();
+      ctx.arc(...proj(x + 0.62, y + 0.62, 24), 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'S': // mesa de som
+      caixa(ctx, x + 0.05, y + 0.2, x + 0.95, y + 0.8, 0, 14, '#3a3f47');
+      for (let i = 0; i < 5; i++) {
+        ctx.fillStyle = ['#ff5a5a', '#ffd34d', '#5ee37a', '#5ab8ff', '#fff'][i];
+        const [fx, fy] = proj(x + 0.18 + i * 0.15, y + 0.5, 14 + 0.5);
+        ctx.fillRect(fx - 1.5, fy - 1 - (Math.sin(t / 300 + i) + 1) * 1.5, 3, 2);
+      }
+      break;
+    case 'R': // rack
+      caixa(ctx, x + 0.15, y + 0.15, x + 0.85, y + 0.85, 0, 38, '#1e2329');
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = (Math.floor(t / 250) + i + x) % 3 ? '#38f28a' : '#0b4024';
+        const [lx, ly] = proj(x + 0.85, y + 0.3 + i * 0.12, 30 - i * 6);
+        ctx.fillRect(lx - 1, ly - 1, 2, 2);
+      }
+      break;
+    case 'X': // cases de equipamento
+      caixa(ctx, x + 0.15, y + 0.2, x + 0.85, y + 0.8, 0, 12, '#2b2b2b');
+      caixa(ctx, x + 0.25, y + 0.3, x + 0.75, y + 0.7, 12, 22, '#3a3a3a');
+      break;
+    case 'V': break; // vaga da van: a van é desenhada à parte
+    case 'P': // planta
+      caixa(ctx, x + 0.35, y + 0.35, x + 0.65, y + 0.65, 0, 10, '#9a5b34');
+      ctx.fillStyle = '#3f9a4a';
+      ctx.beginPath();
+      ctx.arc(...proj(x + 0.5, y + 0.5, 20), 9, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    default:
+      caixa(ctx, x + 0.2, y + 0.2, x + 0.8, y + 0.8, 0, 12, '#888');
+  }
+}
+
+// ---------- Pessoas ----------
+function desenharPessoa(ctx, p, t) {
+  const andando = p.rota.length > 0;
+  const sentado = p.sentado;
+  const passo = andando ? Math.sin(t / 90 + p.fase) : 0;
+  const [fx, fy] = proj(p.x + 0.5, p.y + 0.5);
+  ctx.save();
+  ctx.translate(fx, fy);
+  ctx.scale(1.3, 1.3);
+  const px = 0, py = 0;
+  const base = sentado ? -8 : 0;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(px, py, 8, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (!sentado) { // pernas
+    ctx.strokeStyle = '#2a2a33';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(px - 2, py - 10); ctx.lineTo(px - 2 + passo * 3, py - 1);
+    ctx.moveTo(px + 2, py - 10); ctx.lineTo(px + 2 - passo * 3, py - 1);
+    ctx.stroke();
+  }
+  const bob = andando ? Math.abs(passo) * 1.5 : Math.sin(t / 700 + p.fase) * 0.5;
+  const topo = py - 26 + base - bob;
+  ctx.fillStyle = p.camisa;
+  ctx.beginPath();
+  ctx.roundRect(px - 6, topo + 8, 12, 12, 4);
+  ctx.fill();
+  if (p.cracha) { // crachá do SUAV
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(px + p.lado * 1 - 1.5, topo + 12, 3, 4);
+  }
+  ctx.fillStyle = p.pele;
+  ctx.beginPath();
+  ctx.arc(px, topo + 4, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = p.cabelo;
+  ctx.beginPath();
+  ctx.arc(px, topo + 2.5, 5.5, Math.PI, Math.PI * 2);
+  ctx.fill();
+  if (p.carregando > 0) { // carregando um case para a van
+    ctx.fillStyle = '#2b2b2b';
+    ctx.fillRect(px - 7, topo - 9, 14, 8);
+    ctx.fillStyle = '#c0c0c0';
+    ctx.fillRect(px - 2, topo - 11, 4, 2);
+  }
+  if (p.destaque) {
+    ctx.strokeStyle = '#ffe14d';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(px, py, 11, 5.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ---------- Van ----------
+function desenharVan(ctx, y, t, andando) {
+  const x = VAN.x, w = VAN.largura, c = VAN.comprimento;
+  ctx.save();
+  if (y < 0) ctx.globalAlpha = Math.max(0, 1 + y / 7);
+  poligono(ctx, [proj(x - 0.1, y - 0.1), proj(x + w + 0.1, y - 0.1), proj(x + w + 0.1, y + c + 0.1), proj(x - 0.1, y + c + 0.1)], 'rgba(0,0,0,0.3)');
+  for (const [rx, ry] of [[x + w, y + 0.7], [x + w, y + c - 0.7]]) { // rodas do lado visível
+    ctx.fillStyle = '#111';
+    ctx.beginPath();
+    ctx.ellipse(...proj(rx, ry, 5), 6, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  caixa(ctx, x, y, x + w, y + c, 4, 26, '#f2f2f2');
+  caixa(ctx, x, y, x + w, y + c * 0.7, 26, 38, '#e6e6e6');
+  // faixa azul e janelas no lado direito
+  poligono(ctx, [proj(x + w, y + 0.2, 14), proj(x + w, y + c - 0.2, 14), proj(x + w, y + c - 0.2, 19), proj(x + w, y + 0.2, 19)], '#1f5fbf');
+  poligono(ctx, [proj(x + w, y + 0.15, 28), proj(x + w, y + c * 0.68, 28), proj(x + w, y + c * 0.68, 36), proj(x + w, y + 0.15, 36)], '#7fb3e6');
+  // portas de trás
+  poligono(ctx, [proj(x + 0.2, y + c, 8), proj(x + w - 0.2, y + c, 8), proj(x + w - 0.2, y + c, 24), proj(x + 0.2, y + c, 24)], '#d4d4d4');
+  ctx.fillStyle = '#1f5fbf';
+  ctx.font = '800 9px Nunito, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('SUAV', ...proj(x + w / 2, y + c, 13));
+  if (andando) { // fumacinha
+    const f = (t / 120) % 6;
+    ctx.fillStyle = 'rgba(200,200,200,0.5)';
+    ctx.beginPath();
+    ctx.arc(...proj(x + 0.4, y + c + 0.3 + f * 0.1, 6 + f), 3 + f, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ---------- Cena ----------
+export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
+  const ctx = canvas.getContext('2d');
+  const mapa = carregarMapa();
+  const pessoas = new Map();
+  const baloes = [];
+  let camera = { x: 0, y: 0, zoom: 1 };
+  let destaque = null;
+  let destaqueSala = null;
+  let ultimo = performance.now();
+  const van = { y: VAN.y, estado: 'parada' }; // parada, saindo, fora, voltando
+  // Pisos da doca ao lado da van, onde a equipe espera para carregar.
+  const pertoDaVan = (mapa.pisosDaSala[SALA_DOCA] ?? []).filter((q) => q.x >= Math.floor(VAN.x + VAN.largura) && q.y <= VAN.y + VAN.comprimento + 1);
+
+  // Centro de cada sala (para os nomes e balões).
+  const centros = {};
+  for (const letra of Object.keys(mapa.pisosDaSala)) {
+    if (!SALAS[letra] || SALAS[letra].semNome) continue;
+    const todos = [];
+    for (let y = 0; y < mapa.altura; y++) for (let x = 0; x < mapa.largura; x++) if (mapa.tile(x, y) === letra) todos.push({ x, y });
+    if (SALAS[letra].rotulo) { centros[letra] = { ...SALAS[letra].rotulo }; continue; }
+    centros[letra] = { x: todos.reduce((s, p) => s + p.x, 0) / todos.length + 0.5, y: todos.reduce((s, p) => s + p.y, 0) / todos.length + 0.5 };
+  }
+  const rotulos = {}; // texto extra embaixo do nome da sala (ex.: evento de hoje)
+
+  function ajustarTamanho() {
+    const r = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+  }
+  function centralizar() {
+    ajustarTamanho();
+    const r = canvas.getBoundingClientRect();
+    const larguraMapa = (mapa.largura + mapa.altura) * (TW / 2);
+    camera.zoom = Math.max(0.5, Math.min(1.6, (r.width - 20) / larguraMapa));
+    const [cx, cy] = proj(mapa.largura / 2, mapa.altura / 2);
+    camera.x = r.width / 2 - cx * camera.zoom;
+    camera.y = r.height / 2 - cy * camera.zoom;
+  }
+
+  // Tela -> mundo (no chão).
+  function telaParaMundo(sx, sy) {
+    const x = (sx - camera.x) / camera.zoom;
+    const y = (sy - camera.y) / camera.zoom;
+    return { x: y / TH + x / TW, y: y / TH - x / TW };
+  }
+
+  function pisoLivre(sala, evitar = new Set()) {
+    const ocupados = new Set([...pessoas.values()].map((p) => p.reserva).filter(Boolean));
+    const op = (mapa.pisosDaSala[sala] ?? []).filter((q) => !ocupados.has(`${q.x},${q.y}`) && !evitar.has(`${q.x},${q.y}`));
+    return op[Math.floor(Math.random() * op.length)] ?? mapa.pisosDaSala[sala]?.[0];
+  }
+
+  function irPara(p, destino) {
+    const de = { x: Math.round(p.x), y: Math.round(p.y) };
+    const rota = caminho(mapa, de, destino);
+    if (!rota) { p.x = destino.x; p.y = destino.y; p.rota = []; return; }
+    p.rota = rota.slice(1);
+    p.reserva = `${destino.x},${destino.y}`;
+  }
+
+  function destinoDe(p) {
+    if (p.sala === 'externo') {
+      const ocupados = new Set([...pessoas.values()].filter((o) => o !== p).map((o) => o.reserva));
+      const livres = pertoDaVan.filter((q) => !ocupados.has(`${q.x},${q.y}`));
+      return livres[0] ?? pisoLivre(SALA_DOCA);
+    }
+    return pisoLivre(p.sala);
+  }
+
+  // Equipe: [{ id, nome, sala }]. sala é a letra da sala onde a pessoa deve estar, ou 'externo'
+  // (vai até a doca, carrega a van e sai de carro).
+  function sincronizarEquipe(lista) {
+    const vistos = new Set();
+    for (const m of lista) {
+      vistos.add(m.id);
+      let p = pessoas.get(m.id);
+      if (!p) {
+        const ini = pisoLivre(m.sala === 'externo' ? SALA_BASE : m.sala);
+        p = {
+          id: m.id, nome: m.nome, tipo: 'equipe', x: ini.x, y: ini.y, rota: [], sala: m.sala === 'externo' ? SALA_BASE : m.sala,
+          camisa: corDoNome(m.nome), pele: PELES[m.nome.length % PELES.length], cabelo: CABELOS[m.nome.charCodeAt(0) % CABELOS.length],
+          cracha: true, lado: 1, fase: Math.random() * 10, espera: 1 + Math.random() * 3, reserva: `${ini.x},${ini.y}`, carregando: 0,
+        };
+        pessoas.set(m.id, p);
+      }
+      if (p.sala !== m.sala) {
+        p.sala = m.sala;
+        if (!p.naVan) irPara(p, destinoDe(p));
+      }
+    }
+    for (const [id, p] of pessoas) if (p.tipo === 'equipe' && !vistos.has(id)) pessoas.delete(id);
+  }
+
+  // A van: espera todo mundo do evento externo chegar, carrega, sai pelo portão e volta depois.
+  function atualizarVan(dt) {
+    const equipe = [...pessoas.values()].filter((p) => p.tipo === 'equipe');
+    const vaoSair = equipe.filter((p) => p.sala === 'externo' && !p.naVan);
+    const naVan = equipe.filter((p) => p.naVan);
+    if (van.estado === 'parada') {
+      const prontos = vaoSair.filter((p) => !p.rota.length);
+      if (vaoSair.length && prontos.length === vaoSair.length) {
+        for (const p of prontos) {
+          if (p.carregando === 0) p.carregando = 1.4;
+          p.carregando -= dt;
+          if (p.carregando <= 0.01) { p.carregando = 0; p.naVan = true; p.oculto = true; p.reserva = null; }
+        }
+      }
+      if (!vaoSair.length && naVan.length && naVan.every((p) => p.sala === 'externo')) van.estado = 'saindo';
+    } else if (van.estado === 'saindo') {
+      van.y -= Math.min(5, 1 + (VAN.y - van.y)) * dt * 1.4;
+      if (van.y < -8) van.estado = 'fora';
+    } else if (van.estado === 'fora') {
+      if (vaoSair.length || naVan.some((p) => p.sala !== 'externo')) van.estado = 'voltando';
+    } else if (van.estado === 'voltando') {
+      van.y += Math.max(0.6, Math.min(5, VAN.y - van.y)) * dt * 1.4;
+      if (van.y >= VAN.y) {
+        van.y = VAN.y;
+        van.estado = 'parada';
+        for (const p of naVan) { // desembarca todo mundo
+          const q = pertoDaVan[Math.floor(Math.random() * pertoDaVan.length)] ?? pisoLivre(SALA_DOCA);
+          p.x = q.x; p.y = q.y; p.naVan = false; p.oculto = false;
+          if (p.sala !== 'externo') irPara(p, destinoDe(p));
+        }
+      }
+    }
+  }
+
+  // Público sentado nas salas com evento hoje: { letraSala: quantidade }.
+  function definirPublico(porSala) {
+    for (const [id, p] of pessoas) if (p.tipo === 'publico') pessoas.delete(id);
+    for (const [sala, qtd] of Object.entries(porSala)) {
+      const cadeiras = [...(mapa.cadeiras[sala] ?? [])].sort(() => Math.random() - 0.5).slice(0, qtd);
+      cadeiras.forEach((c, i) => {
+        pessoas.set(`pub-${sala}-${i}`, {
+          id: `pub-${sala}-${i}`, tipo: 'publico', x: c.x, y: c.y, rota: [], sentado: true,
+          camisa: ['#2d2d2d', '#4b5563', '#7c2d12', '#1e3a8a', '#6b21a8', '#b45309'][i % 6],
+          pele: PELES[i % PELES.length], cabelo: CABELOS[(i * 3) % CABELOS.length], fase: Math.random() * 10,
+        });
+      });
+    }
+  }
+
+  function balao(sala, texto, classe = '') {
+    const c = centros[sala];
+    if (!c) return;
+    baloes.push({ x: c.x, y: c.y, texto, classe, nasceu: performance.now() });
+  }
+
+  function definirRotulo(sala, texto) {
+    if (texto) rotulos[sala] = texto;
+    else delete rotulos[sala];
+  }
+
+  // ---------- Atualização ----------
+  function atualizar(dt) {
+    for (const p of pessoas.values()) {
+      if (p.carregando > 0 && p.sala !== 'externo') p.carregando = 0; // o dia acabou antes de embarcar
+      if (p.rota.length) {
+        const alvo = p.rota[0];
+        const dx = alvo.x - p.x, dy = alvo.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        const passo = VELOCIDADE * dt;
+        if (dist <= passo) { p.x = alvo.x; p.y = alvo.y; p.rota.shift(); }
+        else { p.x += (dx / dist) * passo; p.y += (dy / dist) * passo; }
+        if (dx - dy !== 0) p.lado = dx - dy > 0 ? 1 : -1;
+      } else if (p.tipo === 'equipe' && !p.oculto && p.sala !== 'externo') {
+        p.espera -= dt;
+        if (p.espera <= 0) { // passeia um pouco pela sala
+          p.espera = 3 + Math.random() * 6;
+          const atual = { x: Math.round(p.x), y: Math.round(p.y) };
+          const perto = (mapa.pisosDaSala[p.sala] ?? []).filter((q) => Math.abs(q.x - atual.x) + Math.abs(q.y - atual.y) <= 3);
+          const ocupados = new Set([...pessoas.values()].map((o) => o.reserva));
+          const livres = perto.filter((q) => !ocupados.has(`${q.x},${q.y}`));
+          if (livres.length) irPara(p, livres[Math.floor(Math.random() * livres.length)]);
+        }
+      }
+    }
+    atualizarVan(dt);
+    const agora = performance.now();
+    for (let i = baloes.length - 1; i >= 0; i--) if (agora - baloes[i].nasceu > 4500) baloes.splice(i, 1);
+  }
+
+  // ---------- Desenho ----------
+  function desenhar(t) {
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#1b2430';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(dpr * camera.zoom, 0, 0, dpr * camera.zoom, dpr * camera.x, dpr * camera.y);
+
+    // 1) Chão
+    for (let y = 0; y < mapa.altura; y++) {
+      for (let x = 0; x < mapa.largura; x++) {
+        const tl = mapa.tile(x, y);
+        const s = SALAS[tl];
+        if (!s) continue;
+        let cor = (x + y) % 2 ? s.piso : s.piso2;
+        if (destaqueSala && tl === destaqueSala) cor = clarear(cor.startsWith('#') ? cor : '#888888', 0.18);
+        poligono(ctx, [proj(x, y), proj(x + 1, y), proj(x + 1, y + 1), proj(x, y + 1)], cor);
+      }
+    }
+
+    // 2) Paredes, objetos e pessoas, do fundo para a frente
+    const itens = [];
+    for (let y = 0; y < mapa.altura; y++) {
+      for (let x = 0; x < mapa.largura; x++) {
+        if (mapa.tile(x, y) === '|') itens.push({ k: x + y, f: () => caixa(ctx, x + 0.3, y, x + 0.7, y + 1, 0, 18, '#c9b48a') });
+        if (mapa.tile(x, y) === '#') itens.push({ k: x + y, f: () => caixa(ctx, x, y, x + 1, y + 1, 0, ALTURA_PAREDE, '#d8d2c4') });
+        const o = mapa.obj(x, y);
+        if (o) itens.push({ k: x + y + 0.1, f: () => desenharObjeto(ctx, o, x, y, t) });
+      }
+    }
+    if (van.y > -8) itens.push({ k: VAN.x + VAN.largura + van.y + VAN.comprimento - 1, f: () => desenharVan(ctx, van.y, t, van.estado === 'saindo' || van.estado === 'voltando') });
+    for (const p of pessoas.values()) {
+      if (p.oculto) continue;
+      itens.push({ k: p.x + p.y + 0.5, f: () => desenharPessoa(ctx, { ...p, destaque: destaque === p.id }, t) });
+    }
+    itens.sort((a, b) => a.k - b.k);
+    for (const it of itens) it.f();
+
+    // 3) Nomes das salas (em tamanho fixo na tela, para ler bem com qualquer zoom)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const naTela = ([x, y]) => [x * camera.zoom + camera.x, y * camera.zoom + camera.y];
+    ctx.textAlign = 'center';
+    for (const [letra, c] of Object.entries(centros)) {
+      const [sx, sy] = naTela(proj(c.x, c.y, 30));
+      ctx.font = '700 13px Nunito, sans-serif';
+      const nome = SALAS[letra].nome;
+      const extra = rotulos[letra];
+      const w = Math.max(ctx.measureText(nome).width, extra ? ctx.measureText(extra).width : 0) + 16;
+      ctx.fillStyle = extra ? 'rgba(255, 196, 0, 0.92)' : 'rgba(15, 20, 28, 0.7)';
+      ctx.beginPath();
+      ctx.roundRect(sx - w / 2, sy - 13, w, extra ? 34 : 20, 8);
+      ctx.fill();
+      ctx.fillStyle = extra ? '#1b1b1b' : '#fff';
+      ctx.fillText(nome, sx, sy + 1);
+      if (extra) {
+        ctx.font = '600 11px Nunito, sans-serif';
+        ctx.fillText(extra, sx, sy + 15);
+      }
+    }
+
+    // 4) Balões de resultado
+    const agora = performance.now();
+    for (const b of baloes) {
+      const idade = (agora - b.nasceu) / 1000;
+      const [sx, sy] = naTela(proj(b.x, b.y, 70 + idade * 10));
+      ctx.globalAlpha = Math.min(1, 4.5 - idade);
+      ctx.font = '800 16px "Baloo 2", sans-serif';
+      const w = ctx.measureText(b.texto).width + 20;
+      ctx.fillStyle = { otimo: '#22c55e', bom: '#3b82f6', medio: '#f59e0b', ruim: '#ef4444' }[b.classe] ?? '#333';
+      ctx.beginPath();
+      ctx.roundRect(sx - w / 2, sy - 18, w, 28, 14);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.fillText(b.texto, sx, sy + 2);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function quadro(agora) {
+    const dt = Math.min(0.1, (agora - ultimo) / 1000);
+    ultimo = agora;
+    atualizar(dt);
+    desenhar(agora);
+    requestAnimationFrame(quadro);
+  }
+
+  // ---------- Mouse / toque: arrastar para mover, roda para zoom, toque para escolher ----------
+  let arrasto = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    arrasto = { x: e.clientX, y: e.clientY, cx: camera.x, cy: camera.y, moveu: false };
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!arrasto) return;
+    const dx = e.clientX - arrasto.x, dy = e.clientY - arrasto.y;
+    if (Math.abs(dx) + Math.abs(dy) > 5) arrasto.moveu = true;
+    camera.x = arrasto.cx + dx;
+    camera.y = arrasto.cy + dy;
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    const a = arrasto;
+    arrasto = null;
+    if (!a || a.moveu) return;
+    const r = canvas.getBoundingClientRect();
+    const sx = e.clientX - r.left, sy = e.clientY - r.top;
+    // Pessoa da equipe mais perto do toque?
+    let melhor = null, dmin = 18 * camera.zoom;
+    for (const p of pessoas.values()) {
+      if (p.tipo !== 'equipe' || p.oculto) continue;
+      const [px, py] = proj(p.x + 0.5, p.y + 0.5, 14);
+      const d = Math.hypot(px * camera.zoom + camera.x - sx, py * camera.zoom + camera.y - sy);
+      if (d < dmin) { dmin = d; melhor = p; }
+    }
+    if (melhor) { aoClicarPessoa?.(melhor.id); return; }
+    const m = telaParaMundo(sx, sy);
+    const sala = mapa.tile(Math.floor(m.x), Math.floor(m.y));
+    if (centros[sala]) aoClicarSala?.(sala);
+  });
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1, e.offsetX, e.offsetY);
+  }, { passive: false });
+
+  function zoom(f, sx, sy) {
+    const r = canvas.getBoundingClientRect();
+    sx ??= r.width / 2;
+    sy ??= r.height / 2;
+    const novo = Math.max(0.4, Math.min(2.5, camera.zoom * f));
+    camera.x = sx - ((sx - camera.x) * novo) / camera.zoom;
+    camera.y = sy - ((sy - camera.y) * novo) / camera.zoom;
+    camera.zoom = novo;
+  }
+
+  new ResizeObserver(() => ajustarTamanho()).observe(canvas);
+  centralizar();
+  requestAnimationFrame(quadro);
+
+  return {
+    sincronizarEquipe, definirPublico, balao, definirRotulo, zoom, centralizar,
+    destacar: (id) => { destaque = id; },
+    destacarSala: (s) => { destaqueSala = s; },
+  };
+}
