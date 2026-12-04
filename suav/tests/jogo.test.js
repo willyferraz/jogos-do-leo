@@ -360,3 +360,20 @@ test('cada servidor tem felicidade (0 a 100), que por enquanto não muda', () =>
   for (let d = 0; d < 10; d++) { escalarTudo(e); jogarDia(e, s); }
   assert.deepEqual(e.equipe.slice(0, 3).map((t) => t.felicidade), antes);
 });
+
+test('evento externo: sem imprevistos, com a van para carregar já no planejamento', async () => {
+  const { sortearRecursos } = await import('../src/logica/jogo.js');
+  const s = criarSorteio(9);
+  for (const [tipo, van] of [['externo_p', 'van_pequena'], ['externo_m', 'van_media'], ['externo_g', 'van_grande']]) {
+    for (let i = 0; i < 20; i++) assert.ok(sortearRecursos(s, tipo).includes(van));
+  }
+  const e = novoJogo(s);
+  for (const t of e.equipe) t.atributos.foco = 1;
+  e.equipamentos.audio = 1; e.equipamentos.video = 1; e.equipamentos.transmissao = 1;
+  let imprevistos = 0;
+  for (let i = 0; i < 200; i++) {
+    const ev = { id: 'x' + i, tipo: 'externo_m', sala: 'externo', lugar: 'numa praça', dia: e.dia, turno: 0, escala: [e.equipe[0].id], titulo: 'x', solicitante: 'Gabinete', recursos: ['van_media'], postos: { audio: e.equipe[0].id, video: null } };
+    imprevistos += realizarEvento(e, ev, criarSorteio(i)).imprevistos.length;
+  }
+  assert.equal(imprevistos, 0);
+});

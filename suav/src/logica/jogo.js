@@ -449,14 +449,16 @@ export function prepararEvento(estado, ev, sorteio) {
   }
   const prev = previsao(estado, ev, atrasados);
 
+  // Evento externo: não tem imprevisto nem atuação do gestor durante o evento. O que conta é o que foi
+  // planejado (carregar a van e operar os recursos) e quem foi escalado.
+  if (t.local === 'externo') {
+    ev.andamento = { atrasados: [...atrasados], incidentes, imprevistos: [], cedidos: [] };
+    return ev.andamento;
+  }
+
   // 📐 Projetos: evento grande sem planejamento vira bagunça.
   if (prev.porArea.projetos != null && sorteio.chance((1 - prev.porArea.projetos) * 0.8)) {
     incidentes.push({ area: 'projetos', texto: 'O roteiro do evento mudou três vezes e ninguém tinha planejado isso.', peso: 8 });
-  }
-
-  // 🗂️ Organização: em evento externo, alguém pode esquecer equipamento.
-  if (t.local === 'externo' && equipe.length && sorteio.chance(Math.max(0, (8 - media(equipe, 'organizacao')) * 0.06))) {
-    incidentes.push({ area: 'organizacao', texto: sorteio.escolher(ESQUECIMENTOS), peso: 6 });
   }
 
   // ⚠️ Imprevistos durante o evento. 🎯 Foco e equipamento bom diminuem as falhas técnicas.
@@ -568,6 +570,8 @@ export function concluirEvento(estado, ev, sorteio, ctx = {}) {
   const incidentes = [...and.incidentes];
   const prev = previsao(estado, ev, atrasados);
   const recursos = prev.recursos.map((r) => ({ ...r, perda: perdaDesafio(RECURSOS[r.id].dif, r.res) }));
+  // Van mal carregada: o que ficou para trás (a perda já está no recurso).
+  for (const r of recursos) if (r.id.startsWith('van_') && r.res !== 'ok') incidentes.push({ area: 'organizacao', texto: sorteio.escolher(ESQUECIMENTOS), peso: 0 });
 
   // Quem saiu daqui para ajudar em outro espaço deixou a operação descoberta.
   for (const c of and.cedidos) {

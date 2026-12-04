@@ -110,6 +110,10 @@ export const RECURSOS = {
   midias: { nome: 'Mídias', icone: '🎞️', dif: 2, testa: ['video', 'organizacao'], equip: 'video', grupo: 'midias' },
   midias_muitas: { nome: 'Muitas mídias', icone: '📚', dif: 3, testa: ['video', 'organizacao'], equip: 'video', grupo: 'midias' },
   gravacao: { nome: 'Gravação', icone: '📹', dif: 1, testa: ['video'], equip: 'video' },
+  // Eventos externos: carregar a van com tudo o que o evento precisa (quanto maior o evento, mais difícil).
+  van_pequena: { nome: 'Carregar a van', icone: '📦', dif: 1, testa: ['organizacao'], equip: null },
+  van_media: { nome: 'Carregar a van', icone: '📦', dif: 2, testa: ['organizacao'], equip: null },
+  van_grande: { nome: 'Carregar a van', icone: '📦', dif: 3, testa: ['organizacao', 'projetos'], equip: null },
 };
 
 // Chance de cada recurso aparecer em cada tipo de evento.
@@ -117,13 +121,13 @@ export const RECURSOS = {
 export const RECURSOS_POR_TIPO = {
   comissao: { remota: 0.35, gravacao: 0.5, midias_poucas: 0.4 },
   coletiva: { gravacao: 0.6, midias_poucas: 0.3, remota: 0.2 },
-  externo_p: { gravacao: 0.6, headset: 0.3, midias_poucas: 0.3 },
+  externo_p: { van_pequena: 1, gravacao: 0.6, headset: 0.3, midias_poucas: 0.3 },
   seminario: { midias: 0.5, midias_muitas: 0.25, headset: 0.5, remota: 0.4, gravacao: 0.4, musica_simples: 0.3, musica_complexa: 0.12 },
   audiencia: { remota: 0.5, midias: 0.4, gravacao: 0.5, headset: 0.2, musica_simples: 0.2, musica_complexa: 0.05 },
-  externo_m: { headset: 0.4, midias: 0.4, musica_simples: 0.1, gravacao: 0.4 },
+  externo_m: { van_media: 1, headset: 0.4, midias: 0.4, musica_simples: 0.1, gravacao: 0.4 },
   plenario: { remota: 0.5, midias_poucas: 0.4, gravacao: 0.7, musica_simples: 0.2 },
   solene: { musica_simples: 0.6, musica_complexa: 0.4, midias: 0.5, midias_muitas: 0.2, gravacao: 0.5 },
-  externo_g: { musica_simples: 0.2, musica_complexa: 0.1, midias: 0.5, headset: 0.4, remota: 0.3 },
+  externo_g: { van_grande: 1, musica_simples: 0.2, musica_complexa: 0.1, midias: 0.5, headset: 0.4, remota: 0.3 },
 };
 
 // Imprevistos: acontecem durante o evento. Quem resolve é a equipe do evento ou o suporte do turno.

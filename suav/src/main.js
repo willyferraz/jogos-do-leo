@@ -315,11 +315,12 @@ function janelaEscala(id) {
       }).join('')}</div>` : ''}`;
   }).join('');
   const postos = postosDoEvento(e);
-  const cabine = `<div class="cabine"><b>🎚️ Cabine</b> ${Object.entries(postos).map(([p, idp]) => {
+  const externo = t.local === 'externo';
+  const cabine = `<div class="cabine"><b>${externo ? '🚐 Postos no externo' : '🎚️ Cabine'}</b> ${Object.entries(postos).map(([p, idp]) => {
     const quem = idp ? estado.equipe.find((x) => x.id === idp) : null;
     return `<span class="posto ${quem ? '' : 'vazio'}">${POSTOS[p].icone} ${POSTOS[p].nome}: <b>${quem ? esc(quem.nome.split(' ')[0]) : 'vazio'}</b></span>`;
   }).join('')}
-    <div class="sub">${Object.keys(postos).length > 1 ? 'Um operador no posto de áudio e outro no de vídeo.' : 'Sala multiuso: um posto só, que opera áudio e vídeo.'} Quem sobra fica de apoio e é o primeiro a correr quando surge um imprevisto. Se um operador precisar largar o posto, a operação dele fica descoberta.</div></div>`;
+    <div class="sub">${externo ? 'Evento externo: não tem imprevisto durante o evento. Conta o que já está planejado: carregar a van e operar os recursos. Quem não está num posto fica de apoio.' : Object.keys(postos).length > 1 ? 'Um operador no posto de áudio e outro no de vídeo.' : 'Sala multiuso: um posto só, que opera áudio e vídeo.'}${externo ? '' : ' Quem sobra fica de apoio e é o primeiro a correr quando surge um imprevisto. Se um operador precisar largar o posto, a operação dele fica descoberta.'}</div></div>`;
   abrirJanela(`
     <h2>${t.icone} ${esc(e.titulo)}</h2>
     <div class="sub">${esc(nomeLocal(e))} · ${turnoNome(e.turno)} · ${t.equipe[0] === maxEquipe(e.tipo) ? `precisa de ${t.equipe[0]} servidores` : `precisa de ${t.equipe[0]} a ${maxEquipe(e.tipo)} servidores`}${t.local !== 'externo' ? ` (cabem ${maxEquipe(e.tipo)} na cabine)` : ''} · cada um gasta ${t.cansaco}% de energia</div>
@@ -347,9 +348,8 @@ function riscosHtml(r, t) {
   if (!r || !t) return '';
   const itens = [];
   if (r.atraso >= 0.15) itens.push(`⏰ ${Math.round(r.atraso * 100)}% de chance de alguém atrasar`);
-  if (r.foco && r.foco < 4) itens.push('🎯 Equipe pouco focada: mais chance de imprevisto');
-  if (r.reparo && r.reparo < 4) itens.push('🔧 Ninguém bom de reparo: se quebrar, vai doer');
-  if (TIPOS_EVENTO[eventoEscaladoTipo]?.local === 'externo' && r.organizacao && r.organizacao < 5) itens.push('🗂️ Organização baixa: risco de esquecer equipamento na Casa');
+  if (t.local !== 'externo' && r.foco && r.foco < 4) itens.push('🎯 Equipe pouco focada: mais chance de imprevisto');
+  if (t.local !== 'externo' && r.reparo && r.reparo < 4) itens.push('🔧 Ninguém bom de reparo: se quebrar, vai doer');
   if (r.relacionamento >= 8) itens.push('🤝 Tem gente boa de conversa: o gabinete vai sair feliz');
   return itens.length ? `<div class="sub" style="margin-top:8px">${itens.map((i) => `<div>${i}</div>`).join('')}</div>` : '';
 }

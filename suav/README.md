@@ -58,6 +58,7 @@ Para rodar os testes: `npm test`.
   | 🎞️ Mídias | média | Vídeo + Organização |
   | 📚 Muitas mídias | difícil | Vídeo + Organização |
   | 📹 Gravação | fácil | Vídeo |
+| 📦 Carregar a van (só externos) | fácil, média ou difícil (pequeno, médio, grande) | Organização (+ Projetos no grande) |
 
   O melhor servidor da equipe para cada recurso tenta dar conta (com cansaço e equipamento pesando).
   Ao escalar, o ícone fica verde (dá conta), laranja (no sufoco) ou vermelho (não dá conta).
@@ -65,6 +66,9 @@ Para rodar os testes: `npm test`.
   hora (difícil, ou muito difícil se for complexa), 🔊 falha de áudio e 📺 falha de vídeo (simples ou complexa).
   O **🛟 suporte do turno** são servidores escalados de plantão, que esperam na sala do SUAV até
   o gestor mandar. Os imprevistos de um turno acontecem ao mesmo tempo.
+- **Eventos externos**: não têm imprevistos nem decisão do gestor durante o evento. O que conta é o que
+  já se sabe no planejamento: 📦 **carregar a van** (Organização; mais difícil quanto maior o evento, e no
+  grande também Projetos) e os recursos para operar. Escale quem dá conta deles.
 - **Cabines e postos**: cada cabine do Plenário e do Auditório tem um 🎙️ posto de áudio e um 🎥 posto
   de vídeo e cabe até 3 servidores. As salas multiuso têm um 🎛️ posto unificado (áudio e vídeo juntos) e
   cabem até 2. Ao escalar, cada servidor senta no posto que combina com ele (dá para trocar), e quem sobra
