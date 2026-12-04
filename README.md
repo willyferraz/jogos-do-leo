@@ -5,6 +5,7 @@ Os jogos que o Léo e o papai estão criando juntos. Cada jogo fica na sua próp
 | Jogo | Pasta | O que é |
 | --- | --- | --- |
 | ⚽ **Craques do Léo Ferraz** | [`craques-do-leo/`](craques-do-leo/) | Futebol para dois: monte o time com craques de verdade e desafie o adversário. |
+| 🎙️ **SUAV - Suporte Audiovisual** | [`suav/`](suav/) | Gestão: chefie o audiovisual de uma Assembleia Legislativa, com equipe, eventos e verba. Como rodar no [README do jogo](suav/README.md). |
 
 📖 **[A história de como o Craques do Léo Ferraz foi feito](craques-do-leo/README.md)**, contada para o Léo ler quando crescer.
 🎮 Jogue em https://willyferraz.github.io/jogos-do-leo/
