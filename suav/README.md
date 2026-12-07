@@ -128,12 +128,15 @@ Para rodar os testes: `npm test`.
 
 | No mapa | O que é | Eventos |
 | --- | --- | --- |
-| Multiuso 1 a 5 | fileira de cima, cada uma com mesa de 5 lugares virada para o público e cabine azul no canto | Reunião de Comissão, Coletiva de Imprensa |
-| Plenário | à direita, mesa de 5 lugares, bancadas dos dois lados e cabine no canto de baixo | Sessão Ordinária, Sessão Solene |
-| Auditório | embaixo, cabine alta à esquerda e palco à direita | Seminário, Audiência Pública |
+| Multiuso 1 a 5 | fileira de cima, cada uma com mesa de 4 lugares (microfones gooseneck), plateia de 20 (4 fileiras de 5) e cabine azul no canto | Reunião de Comissão, Coletiva de Imprensa |
+| Plenário | à direita, mesa de 5 lugares e 3 fileiras de bancadas na diagonal de cada lado, viradas para a mesa; cabine no canto de baixo | Sessão Ordinária, Sessão Solene |
+| Auditório | embaixo, cabine alta à esquerda e palco à direita, com as cadeiras viradas para o palco | Seminário, Audiência Pública |
 | Portaria | ponta esquerda do corredor | |
 | Saída para carros | à esquerda, onde fica a van | Eventos externos: a equipe busca os cases na oficina, carrega a van e sai |
-| Sala do SUAV | embaixo: sala do gestor, oficina de reparos (também depósito dos cases) e treinamento | onde a equipe fica quando não tem evento |
+| Sala do SUAV | embaixo: sala do gestor, oficina de reparos (também depósito dos cases) e treinamento (com a mesa do instrutor) | onde a equipe fica quando não tem evento |
+
+As cabines têm meia parede de vidro. As grandes (plenário e auditório) têm 3 assentos: mesa de som, PC e apoio.
+As das multiuso têm 2: mesa e PC. Um operador dá conta das duas e, se tiver um segundo, ele senta no PC.
 
 O mapa é desenhado em texto em [`src/mapa/planta.js`](src/mapa/planta.js): uma grade para o chão
 (paredes, portas e salas) e outra para os móveis. Para mudar o prédio, é só redesenhar as letras.

@@ -19,6 +19,10 @@ export const PLANTA = `
       #111111|222222|333333|444444|555555#ppppppppppppp#
       #111111|222222|333333|444444|555555#ppppppppppppp#
       #111111|222222|333333|444444|555555#ppppppppppppp#
+      #111111|222222|333333|444444|555555#ppppppppppppp#
+      #111111|222222|333333|444444|555555#ppppppppppppp#
+      #111111|222222|333333|444444|555555#ppppppppppppp#
+      #111111|222222|333333|444444|555555#ppppppppppppp#
       #111AAA|222BBB|333CCC|444DDD|555EEE#ppppppppppppp#
       #111AAA|222BBB|333CCC|444DDD|555EEE#ppppppppppppp#
 ########+######+######+######+######+#####ppppppppppppp#
@@ -43,32 +47,41 @@ export const PLANTA = `
 //   T  telão / painel      M  mesa diretora / mesa do palco   B  bancada / mesa     C  cadeira
 //   L  púlpito             K  câmera           R  rack de equipamentos
 //   P  planta              X  cases de equipamento             V  vaga da van (fica livre quando a van sai)
-//   N  cadeira da mesa diretora / do palco (onde sentam as 5 autoridades, viradas para o público)
-//   S  posto de áudio (mesa de som)   W  posto de vídeo (mesa de corte)   U  posto unificado (salas multiuso)
+//   N  cadeira da mesa diretora / do palco (onde sentam as autoridades, viradas para o público)
+//   G  mesa diretora com microfone gooseneck (multiuso)
+//   D  cadeira virada para a direita (auditório)   F/H  cadeiras do plenário, viradas para a mesa (lado de cima/de baixo)
+//   Q  bancada do plenário na diagonal (lado de cima)   J  bancada do plenário na diagonal (lado de baixo), viradas para a mesa
+//   S  posto de áudio (mesa de som)   W  posto de vídeo (PC / mesa de corte)   U  posto unificado (salas multiuso)
+//   I/O  mesa do instrutor (sala de treinamento), com a cadeira em I
+//   Y  lugar do apoio na cabine (só nas cabines grandes: plenário e auditório)
 export const OBJETOS = `
 ........................................................
-........TTTT...TTTT...TTTT...TTTT...TTTT...P............
-.......NNNNN..NNNNN..NNNNN..NNNNN..NNNNN.............K..
-.......MMMMM..MMMMM..MMMMM..MMMMM..MMMMM........CB......
-............K......K......K......K......K......CB.CB....
-.........CCCC...CCCC...CCCC...CCCC...CCCC.....CB.CB.CB..
-.......CC.....CC.....CC.....CC.....CC........CB.CB.CB...
-...........U......U......U......U......U....CB.CB.CB....
-...........................................CB.CB.CB.....
-..........P.............P....................C..C....MN.
-..BB...........................................C.....MN.
+........TTTT...TTTT...TTTT...TTTT...TTTT...P....FQ.F....
+........NNNN...NNNN...NNNN...NNNN...NNNN.......FQ.FQ.K..
+........GGGG...GGGG...GGGG...GGGG...GGGG......FQ.FQ.....
+............K......K......K......K......K....FQ.FQ.F....
+.......CCCCC..CCCCC..CCCCC..CCCCC..CCCCC....FQ.FQ.FQ....
+.......CCCCC..CCCCC..CCCCC..CCCCC..CCCCC...FQ.FQ.FQ.....
+.......CCCCC..CCCCC..CCCCC..CCCCC..CCCCC...Q.FQ.FQ......
+.......CCCCC..CCCCC..CCCCC..CCCCC..CCCCC....FQ.FQ.......
+...........................................FQ.FQ........
+...........................................Q..Q.........
+..........S.W....S.W....S.W....S.W....S.W............MN.
 .....................................................MN.
-...............................................C.....MN.
-.P..................................P........C..C....MN.
-...........................................CB.CB.CB.....
-.VVVV..P..........R..BBR..............K.....CB.CB.CB....
-.VVVV...BB...BB..............CCC.CCCC..MN....CB.CB.CB...
-.VVVV.................XX.S...CCC.CCCC..MN.....CB.CB.CB..
-.......................................MN......CB.CB....
-.......................L.....CCC.CCCC..MN.......CB...K..
-........B.....BBBB.......W...CCC.CCCC..MN...............
-.......P.............CCC....PCCC.CCCC......S..W.........
-....XX...........XX..CCC..............K.................
+..........P.............P............................MN.
+..BB.................................................MN.
+.....................................................MN.
+........................................................
+.P..................................P......J..J.........
+...........................................HJ.HJ........
+.VVVV..P..........R..BBR..............K.....HJ.HJ.......
+.VVVV...BB...BB..............DDD.DDDD..MN..J.HJ.HJ......
+.VVVV.................XX.S...DDD.DDDD..MN..HJ.HJ.HJ.....
+.......................................MN...HJ.HJ.HJ....
+.....................IO......DDD.DDDD..MN....HJ.HJ.H.K..
+........B.....BBBB.......W...DDD.DDDD..MN........HJ.....
+.......P.............CCC....PDDD.DDDD......S..W.J.HJ....
+....XX...........XX..CCC.Y............K......Y..HJ.H....
 ........................................................
 `;
 
@@ -89,7 +102,7 @@ export const SALAS = {
   r: { nome: 'Treinamento', piso: '#b98a9a', piso2: '#c293a3' },
   o: { nome: 'Oficina', piso: '#9c3b34', piso2: '#a6443c' },
   h: { nome: 'Portaria', piso: '#8d8d80', piso2: '#959588' },
-  d: { nome: 'Saída de carros', piso: '#6d6d6d', piso2: '#757575', rotulo: { x: 3.5, y: 21 } }, // rotulo: onde fica o nome (para não cobrir a van)
+  d: { nome: 'Saída de carros', piso: '#6d6d6d', piso2: '#757575', rotulo: { x: 3.5, y: 25 } }, // rotulo: onde fica o nome (para não cobrir a van)
   '=': { nome: 'Portão', piso: '#5a5a5a', piso2: '#5a5a5a', semNome: true },
   '.': { nome: 'Corredor', piso: '#b9b2a3', piso2: '#c2bbac', semNome: true },
   '+': { nome: 'Porta', piso: '#b9b2a3', piso2: '#b9b2a3', semNome: true },
@@ -103,7 +116,7 @@ export const SALA_DOCA = 'd';
 export const SALA_OFICINA = 'o'; // de onde saem os cases dos eventos externos
 // A van: posição parada na doca (em pisos) e tamanho.
 // A van: posição parada na saída de carros (em pisos). Fica no sentido do eixo x e sai pela parede da esquerda.
-export const VAN = { x: 1.15, y: 15.2, largura: 2.6, comprimento: 3.7 };
+export const VAN = { x: 1.15, y: 19.2, largura: 2.6, comprimento: 3.7 };
 
 function lerGrade(texto) {
   const linhas = texto.replace(/^\n/, '').replace(/\n$/, '').split('\n');
@@ -149,23 +162,51 @@ export function carregarMapa() {
   const cadeiras = {};
   const mesas = {}; // cadeiras da mesa diretora / do palco
   for (let y = 0; y < altura; y++) for (let x = 0; x < largura; x++) {
-    if (obj(x, y) === 'C') (cadeiras[salaDoPiso(tile(x, y))] ??= []).push({ x, y });
+    if ('CDFH'.includes(obj(x, y) ?? '-')) (cadeiras[salaDoPiso(tile(x, y))] ??= []).push({ x, y });
     if (obj(x, y) === 'N') (mesas[salaDoPiso(tile(x, y))] ??= []).push({ x, y });
   }
-  // Postos da cabine de cada espaço: onde o operador fica em pé (ao lado da mesa).
-  const LETRA_POSTO = { S: 'audio', W: 'video', U: 'av' };
+  // Postos da cabine de cada espaço: onde o operador senta (ao lado da mesa).
+  const LETRA_POSTO = { S: 'audio', W: 'video', U: 'av', Y: 'apoio' };
   const postos = {};
   for (let y = 0; y < altura; y++) {
     for (let x = 0; x < largura; x++) {
-      const posto = LETRA_POSTO[obj(x, y)];
-      if (!posto) continue;
       const sala = salaDoPiso(tile(x, y));
+      // Multiuso: cabine pequena com 2 assentos. A mesa é o posto unificado (1 operador dá conta de tudo)
+      // e o PC fica para o segundo operador, quando tem.
+      const multiuso = '12345'.includes(sala);
+      const posto = multiuso ? { S: 'av', W: 'apoio' }[obj(x, y)] : LETRA_POSTO[obj(x, y)];
+      if (!posto) continue;
       const lugar = [[0, -1], [-1, 0], [1, 0], [0, 1]].map(([dx, dy]) => ({ x: x + dx, y: y + dy }))
         .find((q) => salaDoPiso(tile(q.x, q.y)) === sala && alcancaveis.has(`${q.x},${q.y}`));
       if (lugar) (postos[sala] ??= {})[posto] = { ...lugar, mesa: { x, y } };
     }
   }
-  return { largura, altura, tile, obj, andavel, pisosDaSala, cadeiras, mesas, alcancaveis, postos };
+  // Meia parede de vidro em volta das cabines: um trecho em cada borda entre a cabine e a sala,
+  // menos uma passagem (a borda mais perto da porta da sala).
+  const vidros = [];
+  const bordas = {};
+  for (let y = 0; y < altura; y++) {
+    for (let x = 0; x < largura; x++) {
+      const t = tile(x, y);
+      if (!SALAS[t]?.pai) continue;
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        if (tile(x + dx, y + dy) !== SALAS[t].pai) continue;
+        const b = dx ? { eixo: 'x', x: x + (dx > 0 ? 1 : 0), y, fora: { x: x + dx, y } } : { eixo: 'y', x, y: y + (dy > 0 ? 1 : 0), fora: { x, y: y + dy } };
+        (bordas[t] ??= []).push(b);
+      }
+    }
+  }
+  for (const [t, lista] of Object.entries(bordas)) {
+    const pai = SALAS[t].pai;
+    const portas = [];
+    for (let y = 0; y < altura; y++) for (let x = 0; x < largura; x++) {
+      if (tile(x, y) === '+' && [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dx, dy]) => tile(x + dx, y + dy) === pai)) portas.push({ x, y });
+    }
+    const dist = (b) => Math.min(...portas.map((q) => Math.abs(q.x - b.fora.x) + Math.abs(q.y - b.fora.y)));
+    const passagem = lista.filter((b) => andavel(b.fora.x, b.fora.y)).sort((a, b) => dist(a) - dist(b))[0];
+    for (const b of lista) if (b !== passagem) vidros.push({ eixo: b.eixo, x: b.x, y: b.y });
+  }
+  return { largura, altura, tile, obj, andavel, pisosDaSala, cadeiras, mesas, alcancaveis, postos, vidros };
 }
 
 // Caminho mais curto de um piso a outro (busca em largura, só andando nas 4 direções).

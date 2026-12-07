@@ -175,8 +175,14 @@ test('o mapa tem todas as salas e dá para andar da sala do setor até cada uma'
   }
   assert.ok(m.cadeiras.p.length >= 20 && m.cadeiras.a.length >= 20, 'plenário e auditório são grandes');
   // Mesa diretora / palco com 5 lugares e os postos de operação dentro das cabines.
-  for (const sala of ['p', 'a', '1', '2', '3', '4', '5']) assert.equal(m.mesas[sala]?.length, 5, `mesa de ${sala}`);
-  for (const [sala, postos] of [['p', ['audio', 'video']], ['a', ['audio', 'video']], ['1', ['av']], ['5', ['av']]]) {
+  for (const sala of ['p', 'a']) assert.equal(m.mesas[sala]?.length, 5, `mesa de ${sala}`);
+  for (const sala of ['1', '2', '3', '4', '5']) {
+    assert.equal(m.mesas[sala]?.length, 4, `mesa de ${sala}`); // multiuso: mesa de 4
+    assert.equal(m.cadeiras[sala]?.length, 20, `plateia de ${sala}`); // 4 fileiras de 5
+  }
+  // Cabines grandes: 3 assentos (mesa, PC e apoio). Multiuso: 2 assentos (mesa e PC).
+  for (const [sala, postos] of [['p', ['audio', 'video', 'apoio']], ['a', ['audio', 'video', 'apoio']], ['1', ['av', 'apoio']], ['5', ['av', 'apoio']]]) {
+    assert.deepEqual(Object.keys(m.postos[sala]).sort(), [...postos].sort(), `assentos da cabine de ${sala}`);
     for (const posto of postos) {
       const q = m.postos[sala]?.[posto];
       assert.ok(q, `posto ${posto} em ${sala}`);

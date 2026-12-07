@@ -32,6 +32,59 @@ function caixa(ctx, ax, ay, bx, by, z0, z1, cor) {
   poligono(ctx, [proj(ax, ay, z1), proj(bx, ay, z1), proj(bx, by, z1), proj(ax, by, z1)], cor); // topo
 }
 
+// Meia parede da cabine: rodapé sólido e vidro transparente em cima.
+function desenharVidro(ctx, { eixo, x, y }) {
+  const e = 0.05;
+  const [ax, ay, bx, by] = eixo === 'x' ? [x - e, y, x + e, y + 1] : [x, y - e, x + 1, y + e];
+  caixa(ctx, ax, ay, bx, by, 0, 10, '#4f6f96');
+  const face = eixo === 'x'
+    ? [proj(bx, ay, 10), proj(bx, by, 10), proj(bx, by, 30), proj(bx, ay, 30)]
+    : [proj(ax, by, 10), proj(bx, by, 10), proj(bx, by, 30), proj(ax, by, 30)];
+  poligono(ctx, face, 'rgba(190, 225, 255, 0.28)');
+  ctx.strokeStyle = 'rgba(235, 248, 255, 0.85)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(...face[3]); ctx.lineTo(...face[2]); ctx.stroke(); // perfil de cima
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.beginPath(); ctx.moveTo(...proj((ax + bx) / 2 - (eixo === 'y' ? 0.3 : 0), (ay + by) / 2 - (eixo === 'x' ? 0.3 : 0), 14)); ctx.lineTo(...proj((ax + bx) / 2 - (eixo === 'y' ? 0.1 : 0), (ay + by) / 2 - (eixo === 'x' ? 0.1 : 0), 26)); ctx.stroke(); // reflexo
+}
+
+// Uma caixa girada: centro (cx, cy), frente apontando para (fx, fy), meia-largura hl (de lado) e meia-profundidade hd.
+function caixaGirada(ctx, cx, cy, fx, fy, hl, hd, z0, z1, cor) {
+  const n = Math.hypot(fx, fy); fx /= n; fy /= n;
+  const sx = -fy, sy = fx;
+  const c = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => [cx + sx * hl * a + fx * hd * b, cy + sy * hl * a + fy * hd * b]);
+  for (let i = 0; i < 4; i++) {
+    const [ax, ay] = c[i], [bx, by] = c[(i + 1) % 4];
+    const mx = (ax + bx) / 2 - cx, my = (ay + by) / 2 - cy; // normal de fora da face
+    if (mx + my <= 0.001) continue; // face de trás, não aparece
+    const escuro = mx > my ? -0.42 : -0.25;
+    poligono(ctx, [proj(ax, ay, z0), proj(bx, by, z0), proj(bx, by, z1), proj(ax, ay, z1)], clarear(cor, escuro));
+  }
+  poligono(ctx, c.map(([x, y]) => proj(x, y, z1)), cor);
+}
+
+// Cadeira virada para (fx, fy): assento e encosto atrás.
+function cadeiraVirada(ctx, x, y, fx, fy, cor = '#2f3e5c') {
+  const n = Math.hypot(fx, fy), ux = fx / n, uy = fy / n;
+  caixaGirada(ctx, x + 0.5, y + 0.5, ux, uy, 0.25, 0.25, 0, 9, cor);
+  caixaGirada(ctx, x + 0.5 - ux * 0.22, y + 0.5 - uy * 0.22, ux, uy, 0.25, 0.04, 9, 20, cor);
+}
+
+// Bancada do plenário na diagonal, virada para (fx, fy), com monitor.
+function bancadaVirada(ctx, x, y, fx, fy) {
+  const n = Math.hypot(fx, fy), ux = fx / n, uy = fy / n;
+  caixaGirada(ctx, x + 0.5, y + 0.5, ux, uy, 0.56, 0.24, 0, 14, '#a0703f');
+  caixaGirada(ctx, x + 0.5 - ux * 0.05, y + 0.5 - uy * 0.05, ux, uy, 0.12, 0.03, 14, 24, '#1d2228');
+}
+
+// Microfone gooseneck: base na mesa e haste curva apontando para quem está sentado (para -y).
+function gooseneck(ctx, x, y) {
+  const b = proj(x, y, 20), m = proj(x, y - 0.08, 32), p = proj(x, y - 0.2, 36);
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(...b); ctx.quadraticCurveTo(...m, ...p); ctx.stroke();
+  ctx.fillStyle = '#c62828'; ctx.beginPath(); ctx.arc(p[0], p[1], 1.8, 0, Math.PI * 2); ctx.fill();
+}
+
 function corDoNome(texto) {
   let h = 0;
   for (const ch of texto) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -50,6 +103,15 @@ function desenharObjeto(ctx, tipo, x, y, t) {
       break;
     }
     case 'M': caixa(ctx, x, y + 0.2, x + 1, y + 0.8, 0, 20, '#7b4a2a'); break; // mesa diretora
+    case 'G': // mesa diretora com microfone gooseneck
+      caixa(ctx, x, y + 0.2, x + 1, y + 0.8, 0, 20, '#7b4a2a');
+      gooseneck(ctx, x + 0.5, y + 0.35);
+      break;
+    case 'Q': bancadaVirada(ctx, x, y, 1, 1); break; // bancada do plenário (lado de cima), virada para a mesa
+    case 'J': bancadaVirada(ctx, x, y, 1, -1); break; // bancada do plenário (lado de baixo), virada para a mesa
+    case 'D': cadeiraVirada(ctx, x, y, 1, 0); break; // cadeira virada para a direita (auditório)
+    case 'F': cadeiraVirada(ctx, x, y, 1, 1); break; // cadeira do plenário (lado de cima)
+    case 'H': cadeiraVirada(ctx, x, y, 1, -1); break; // cadeira do plenário (lado de baixo)
     case 'B': // bancada com monitor
       caixa(ctx, x + 0.05, y + 0.15, x + 0.95, y + 0.75, 0, 14, '#a0703f');
       caixa(ctx, x + 0.4, y + 0.3, x + 0.6, y + 0.36, 14, 24, '#1d2228');
@@ -95,6 +157,23 @@ function desenharObjeto(ctx, tipo, x, y, t) {
         const tela = [proj(x + dx + 0.02, y + 0.32, 16), proj(x + dx + 0.28, y + 0.32, 16), proj(x + dx + 0.28, y + 0.32, 26), proj(x + dx + 0.02, y + 0.32, 26)];
         poligono(ctx, tela, `hsl(${dx > 0.3 ? 0 : 140}, 60%, ${38 + Math.sin(t / 700 + dx * 9) * 6}%)`);
       }
+      break;
+    case 'I': // mesa do instrutor (treinamento), com a cadeira dele atrás, virada para os alunos
+      caixa(ctx, x + 0.3, y + 0.05, x + 0.7, y + 0.12, 9, 22, '#2f3e5c');
+      caixa(ctx, x + 0.3, y + 0.08, x + 0.7, y + 0.42, 0, 9, '#2f3e5c');
+    // falls through
+    case 'O': // tampo da mesa do instrutor
+      caixa(ctx, x, y + 0.45, x + 1, y + 0.95, 0, 15, '#8a5a32');
+      if (tipo === 'I') {
+        caixa(ctx, x + 0.55, y + 0.5, x + 0.85, y + 0.56, 15, 25, '#1d2228'); // monitor
+        caixa(ctx, x + 0.2, y + 0.62, x + 0.45, y + 0.8, 15, 16, '#ddd'); // papéis
+      }
+      break;
+    case 'Y': // lugar do apoio na cabine: mesinha com notebook e rádio
+      caixa(ctx, x + 0.15, y + 0.2, x + 0.85, y + 0.8, 0, 16, '#3a4556');
+      caixa(ctx, x + 0.3, y + 0.35, x + 0.7, y + 0.6, 16, 17, '#1d2228');
+      poligono(ctx, [proj(x + 0.3, y + 0.35, 17), proj(x + 0.7, y + 0.35, 17), proj(x + 0.7, y + 0.35, 26), proj(x + 0.3, y + 0.35, 26)], '#5fa8e8');
+      caixa(ctx, x + 0.72, y + 0.62, x + 0.8, y + 0.7, 16, 24, '#222');
       break;
     case 'U': // posto unificado (multiuso): mesinha com mesa de som pequena e um monitor
       caixa(ctx, x + 0.1, y + 0.2, x + 0.9, y + 0.8, 0, 13, '#3a3f47');
@@ -196,23 +275,34 @@ function desenharVan(ctx, x, t, andando) {
   ctx.save();
   if (x < 0) ctx.globalAlpha = Math.max(0, 1 + x / 7);
   poligono(ctx, [proj(x - 0.1, y - 0.1), proj(x + c + 0.1, y - 0.1), proj(x + c + 0.1, y + w + 0.1), proj(x - 0.1, y + w + 0.1)], 'rgba(0,0,0,0.3)');
-  for (const [rx, ry] of [[x + 0.7, y + w], [x + c - 0.7, y + w]]) { // rodas do lado visível
+  // Van de carga padrão: capô curto na frente (à esquerda), para-brisa inclinado e baú alto até a traseira.
+  const Y = y + w; // lado visível
+  const capo = x + 0.45, teto = x + 0.95, H = 40;
+  poligono(ctx, [proj(x + c, y, 4), proj(x + c, Y, 4), proj(x + c, Y, H), proj(x + c, y, H)], '#c9c9c9'); // traseira
+  poligono(ctx, [proj(x + c, y + 0.15, 8), proj(x + c, Y - 0.15, 8), proj(x + c, Y - 0.15, H - 4), proj(x + c, y + 0.15, H - 4)], '#d6d6d6'); // portas de trás
+  poligono(ctx, [proj(capo, y, 20), proj(teto, y, H), proj(teto, Y, H), proj(capo, Y, 20)], '#5d87b3'); // para-brisa
+  poligono(ctx, [proj(x, y, 16), proj(capo, y, 20), proj(capo, Y, 20), proj(x, Y, 16)], '#ececec'); // capô
+  poligono(ctx, [proj(teto, y, H), proj(x + c, y, H), proj(x + c, Y, H), proj(teto, Y, H)], '#fafafa'); // teto
+  poligono(ctx, [proj(x, Y, 4), proj(x + c, Y, 4), proj(x + c, Y, H), proj(teto, Y, H), proj(capo, Y, 20), proj(x, Y, 16)], '#e8e8e8'); // lateral
+  poligono(ctx, [proj(capo + 0.12, Y, 24), proj(x + 1.35, Y, 24), proj(x + 1.35, Y, H - 4), proj(teto + 0.04, Y, H - 4)], '#7fb3e6'); // janela da porta
+  ctx.strokeStyle = '#b5b5b5'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(...proj(x + 1.4, Y, 6)); ctx.lineTo(...proj(x + 1.4, Y, H - 2)); ctx.moveTo(...proj(x + 2.3, Y, 6)); ctx.lineTo(...proj(x + 2.3, Y, H - 2)); ctx.stroke(); // porta lateral de correr
+  poligono(ctx, [proj(x + 0.1, Y, 12), proj(x + c - 0.1, Y, 12), proj(x + c - 0.1, Y, 16), proj(x + 0.1, Y, 16)], '#1f5fbf'); // faixa azul
+  poligono(ctx, [proj(x - 0.03, y + 0.2, 6), proj(x - 0.03, Y - 0.2, 6), proj(x - 0.03, Y - 0.2, 10), proj(x - 0.03, y + 0.2, 10)], '#555'); // para-choque
+  for (const rx of [x + 0.65, x + c - 0.65]) { // rodas do lado visível
     ctx.fillStyle = '#111';
     ctx.beginPath();
-    ctx.ellipse(...proj(rx, ry, 5), 6, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(...proj(rx, Y, 5), 6, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#888';
+    ctx.beginPath();
+    ctx.ellipse(...proj(rx, Y, 5), 2.5, 2.5, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  caixa(ctx, x, y, x + c, y + w, 4, 26, '#f2f2f2');
-  caixa(ctx, x + c * 0.3, y, x + c, y + w, 26, 38, '#e6e6e6');
-  // faixa azul e janelas no lado visível
-  poligono(ctx, [proj(x + 0.2, y + w, 14), proj(x + c - 0.2, y + w, 14), proj(x + c - 0.2, y + w, 19), proj(x + 0.2, y + w, 19)], '#1f5fbf');
-  poligono(ctx, [proj(x + c * 0.32, y + w, 28), proj(x + c - 0.15, y + w, 28), proj(x + c - 0.15, y + w, 36), proj(x + c * 0.32, y + w, 36)], '#7fb3e6');
-  // portas de trás
-  poligono(ctx, [proj(x + c, y + 0.2, 8), proj(x + c, y + w - 0.2, 8), proj(x + c, y + w - 0.2, 24), proj(x + c, y + 0.2, 24)], '#d4d4d4');
   ctx.fillStyle = '#1f5fbf';
   ctx.font = '800 9px Nunito, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('SUAV', ...proj(x + c * 0.6, y + w, 22));
+  ctx.fillText('SUAV', ...proj(x + c * 0.68, y + w, 25));
   if (andando) { // fumacinha
     const f = (t / 120) % 6;
     ctx.fillStyle = 'rgba(200,200,200,0.5)';
@@ -365,7 +455,7 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
   function definirPublico(porSala) {
     for (const [id, p] of pessoas) if (p.tipo === 'publico') pessoas.delete(id);
     for (const [sala, qtd] of Object.entries(porSala)) {
-      // As 5 autoridades na mesa diretora / no palco, e o público nas cadeiras.
+      // As autoridades na mesa diretora / no palco, e o público nas cadeiras.
       const mesa = (mapa.mesas[sala] ?? []).map((c) => ({ ...c, autoridade: true }));
       const cadeiras = [...mesa, ...[...(mapa.cadeiras[sala] ?? [])].sort(() => Math.random() - 0.5).slice(0, qtd)];
       cadeiras.forEach((c, i) => {
@@ -455,10 +545,15 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
         if (o) itens.push({ k: x + y + 0.1, f: () => desenharObjeto(ctx, o, x, y, t) });
       }
     }
+    for (const ps of Object.values(mapa.postos)) for (const q of Object.values(ps)) { // cadeira de cada posto, virada para a mesa
+      itens.push({ k: q.x + q.y + 0.05, f: () => cadeiraVirada(ctx, q.x, q.y, q.mesa.x - q.x, q.mesa.y - q.y, '#1f2a3a') });
+    }
+    for (const v of mapa.vidros) itens.push({ k: v.x + v.y - 0.05, f: () => desenharVidro(ctx, v) });
     if (van.x > -8) itens.push({ k: van.x + VAN.comprimento + VAN.y + VAN.largura - 1, f: () => desenharVan(ctx, van.x, t, van.estado === 'saindo' || van.estado === 'voltando') });
     for (const p of pessoas.values()) {
       if (p.oculto) continue;
-      itens.push({ k: p.x + p.y + 0.5, f: () => desenharPessoa(ctx, { ...p, destaque: destaque === p.id }, t) });
+      const noPosto = p.tipo === 'equipe' && p.posto && !p.rota.length && mapa.postos[p.sala]?.[p.posto];
+      itens.push({ k: p.x + p.y + 0.5, f: () => desenharPessoa(ctx, { ...p, sentado: p.sentado || !!noPosto, destaque: destaque === p.id }, t) });
     }
     itens.sort((a, b) => a.k - b.k);
     for (const it of itens) it.f();

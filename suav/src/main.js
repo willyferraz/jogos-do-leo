@@ -305,10 +305,15 @@ function sincronizarMapa() {
   const eventos = doDia();
   const operando = estado.fase === 'operacao' && estado.turno < 3;
   const agora = operando ? eventos.filter((e) => e.turno === estado.turno) : [];
+  // Assento extra da cabine: nas grandes é o lugar do apoio; nas multiuso é o PC, quando há um segundo operador.
+  // O primeiro da escala sem posto senta lá.
+  const apoioNaCabine = new Set(agora.filter((e) => e.sala !== 'externo')
+    .map((e) => e.escala.find((id) => !postoDoServidor(e, id))).filter(Boolean));
   cena.sincronizarEquipe(estado.equipe.map((t) => {
     if (emCurso(estado, t)) return { id: t.id, nome: t.nome, sala: SALA_TREINO };
     const ev = agora.find((e) => e.escala.includes(t.id));
-    return { id: t.id, nome: t.nome, sala: ev ? ev.sala : SALA_BASE, posto: ev ? postoDoServidor(ev, t.id) : null };
+    const posto = ev ? postoDoServidor(ev, t.id) ?? (apoioNaCabine.has(t.id) ? 'apoio' : null) : null;
+    return { id: t.id, nome: t.nome, sala: ev ? ev.sala : SALA_BASE, posto };
   }));
   const publico = {};
   const linhas = {};
