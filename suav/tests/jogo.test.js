@@ -180,6 +180,10 @@ test('o mapa tem todas as salas e dá para andar da sala do setor até cada uma'
     assert.equal(m.mesas[sala]?.length, 4, `mesa de ${sala}`); // multiuso: mesa de 4
     assert.equal(m.cadeiras[sala]?.length, 20, `plateia de ${sala}`); // 4 fileiras de 5
   }
+  // Sala do SUAV: 2 mesas de projeto fixas e estações de trabalho que aparecem conforme o tamanho da equipe.
+  assert.ok(m.postos.s.projeto0 && m.postos.s.projeto1, 'duas mesas de projeto');
+  assert.ok(m.estacoes.length >= 12, 'estações para a equipe crescer');
+  for (const q of Object.values(m.postos.s)) assert.ok(m.alcancaveis.has(`${q.x},${q.y}`), 'dá para sentar em toda mesa do SUAV');
   // Cabines grandes: 3 assentos (mesa, PC e apoio). Multiuso: 2 assentos (mesa e PC).
   for (const [sala, postos] of [['p', ['audio', 'video', 'apoio']], ['a', ['audio', 'video', 'apoio']], ['1', ['av', 'apoio']], ['5', ['av', 'apoio']]]) {
     assert.deepEqual(Object.keys(m.postos[sala]).sort(), [...postos].sort(), `assentos da cabine de ${sala}`);

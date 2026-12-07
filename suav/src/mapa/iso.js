@@ -1,6 +1,6 @@
 // Desenha o prédio em visão isométrica num <canvas> e anima as pessoas andando.
 // Tudo é desenhado com formas simples (sem imagens), assim dá para trocar o mapa só editando planta.js.
-import { carregarMapa, caminho, SALAS, SALA_BASE, SALA_DOCA, SALA_OFICINA, VAN, salaDoPiso } from './planta.js';
+import { carregarMapa, caminho, SALAS, SALA_BASE, SALA_DOCA, SALA_OFICINA, VAN, TELAS, salaDoPiso } from './planta.js';
 
 const TW = 64; // largura de um piso na tela
 const TH = 32; // altura de um piso na tela
@@ -46,6 +46,44 @@ function desenharVidro(ctx, { eixo, x, y }) {
   ctx.beginPath(); ctx.moveTo(...face[3]); ctx.lineTo(...face[2]); ctx.stroke(); // perfil de cima
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
   ctx.beginPath(); ctx.moveTo(...proj((ax + bx) / 2 - (eixo === 'y' ? 0.3 : 0), (ay + by) / 2 - (eixo === 'x' ? 0.3 : 0), 14)); ctx.lineTo(...proj((ax + bx) / 2 - (eixo === 'y' ? 0.1 : 0), (ay + by) / 2 - (eixo === 'x' ? 0.1 : 0), 26)); ctx.stroke(); // reflexo
+}
+
+// Tela da sala: projeção (níveis 1 e 2) ou painel de LED (3 e 4), meio transparente para aparecer através da parede.
+// Desenhada em pedaços de 1 piso (de s0 a s1), para cada pedaço entrar na ordem certa com as paredes e os móveis.
+function desenharTela(ctx, tela, nivel, t, s0, s1) {
+  const { eixo, base, topo } = tela;
+  const pt = (u, z) => (eixo === 'y' ? proj(u, tela.y + 0.02, z) : proj(tela.x - 0.02, u, z));
+  const [a0, a1] = eixo === 'y' ? [tela.x0, tela.x1] : [tela.y0, tela.y1];
+  const quad = (u0, u1, z0, z1) => {
+    const c0 = Math.max(u0, s0), c1 = Math.min(u1, s1);
+    if (c1 <= c0) return;
+    poligono(ctx, [pt(c0, z0), pt(c1, z0), pt(c1, z1), pt(c0, z1)], ctx.fillStyle);
+  };
+  const pinta = (cor, ...q) => { ctx.fillStyle = cor; quad(...q); };
+  ctx.save();
+  if (nivel >= 3) { // painel de LED: moldura fina preta e imagem viva, em módulos
+    ctx.globalAlpha = 0.85;
+    pinta('#0b0d12', a0, a1, base - 2, topo + 2);
+    const colunas = 6, fase = t / 1400;
+    for (let i = 0; i < colunas; i++) {
+      const u0 = a0 + ((a1 - a0) * i) / colunas, u1 = a0 + ((a1 - a0) * (i + 1)) / colunas;
+      pinta(`hsl(${(205 + i * 10 + Math.sin(fase + i) * 20) % 360}, ${nivel >= 4 ? 80 : 65}%, ${nivel >= 4 ? 52 : 44}%)`, u0 + 0.02, u1 - 0.02, base, topo);
+    }
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    const c0 = Math.max(a0, s0), c1 = Math.min(a1, s1);
+    if (c1 > c0) for (let z = base + 6; z < topo; z += 6) { ctx.moveTo(...pt(c0, z)); ctx.lineTo(...pt(c1, z)); }
+    ctx.stroke();
+  } else { // tela de projeção: moldura preta, pano branco e a imagem do projetor (amarelada e piscando no nível 1)
+    ctx.globalAlpha = 0.8;
+    pinta('#1a1a1a', a0, a1, base - 1.5, topo + 1.5);
+    pinta('#f4f4f0', a0 + 0.08, a1 - 0.08, base, topo);
+    const m = (a1 - a0) * 0.12;
+    pinta(nivel >= 2 ? 'rgba(60, 130, 220, 0.85)' : 'rgba(170, 140, 80, 0.7)', a0 + m, a1 - m, base + 4, topo - 4);
+    if (nivel < 2 && Math.sin(t / 300) > 0.6) pinta('rgba(255,255,255,0.25)', a0 + m, a1 - m, base + 4, topo - 4);
+  }
+  ctx.restore();
 }
 
 // Uma caixa girada: centro (cx, cy), frente apontando para (fx, fy), meia-largura hl (de lado) e meia-profundidade hd.
@@ -168,6 +206,22 @@ function desenharObjeto(ctx, tipo, x, y, t) {
         caixa(ctx, x + 0.55, y + 0.5, x + 0.85, y + 0.56, 15, 25, '#1d2228'); // monitor
         caixa(ctx, x + 0.2, y + 0.62, x + 0.45, y + 0.8, 15, 16, '#ddd'); // papéis
       }
+      break;
+    case 'Z': { // mesa de projeto: prancheta com planta azul, monitor grande e luminária
+      caixa(ctx, x + 0.05, y + 0.1, x + 0.95, y + 0.85, 0, 16, '#d9d9d9');
+      poligono(ctx, [proj(x + 0.15, y + 0.35, 16.5), proj(x + 0.6, y + 0.35, 16.5), proj(x + 0.6, y + 0.8, 16.5), proj(x + 0.15, y + 0.8, 16.5)], '#2f6fd1');
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(...proj(x + 0.2, y + 0.5, 16.6)); ctx.lineTo(...proj(x + 0.55, y + 0.5, 16.6)); ctx.moveTo(...proj(x + 0.35, y + 0.4, 16.6)); ctx.lineTo(...proj(x + 0.35, y + 0.75, 16.6)); ctx.stroke();
+      caixa(ctx, x + 0.62, y + 0.2, x + 0.92, y + 0.26, 16, 32, '#1d2228'); // monitor grande
+      poligono(ctx, [proj(x + 0.64, y + 0.26, 18), proj(x + 0.9, y + 0.26, 18), proj(x + 0.9, y + 0.26, 30), proj(x + 0.64, y + 0.26, 30)], '#7fd1a8');
+      ctx.strokeStyle = '#f2b705'; ctx.lineWidth = 1.5; // luminária
+      ctx.beginPath(); ctx.moveTo(...proj(x + 0.12, y + 0.15, 16)); ctx.lineTo(...proj(x + 0.12, y + 0.15, 30)); ctx.lineTo(...proj(x + 0.3, y + 0.3, 34)); ctx.stroke();
+      ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.arc(...proj(x + 0.3, y + 0.3, 32), 2.5, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case 'E': // estação de trabalho da equipe
+      caixa(ctx, x + 0.05, y + 0.2, x + 0.95, y + 0.8, 0, 14, '#a0703f');
+      caixa(ctx, x + 0.4, y + 0.3, x + 0.6, y + 0.36, 14, 24, '#1d2228');
       break;
     case 'Y': // lugar do apoio na cabine: mesinha com notebook e rádio
       caixa(ctx, x + 0.15, y + 0.2, x + 0.85, y + 0.8, 0, 16, '#3a4556');
@@ -361,6 +415,13 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
     return { x: y / TH + x / TW, y: y / TH - x / TW };
   }
 
+  // Estações de trabalho da sala do SUAV: aparecem tantas quantas pessoas na equipe.
+  const indiceEstacao = new Map(mapa.estacoes.map((q, i) => [`${q.x},${q.y}`, i]));
+  let estacoesAtivas = mapa.estacoes.length;
+  let nivelExibicao = {};
+  function definirExibicao(niveis) { nivelExibicao = niveis; }
+  function definirEstacoes(n) { estacoesAtivas = Math.min(n, mapa.estacoes.length); }
+
   // Os lugares dos operadores (ao lado das mesas) ficam guardados para eles.
   const lugaresDePosto = new Set(Object.values(mapa.postos).flatMap((ps) => Object.values(ps).map((q) => `${q.x},${q.y}`)));
   function pisoLivre(sala, evitar = new Set()) {
@@ -542,11 +603,20 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
         if (mapa.tile(x, y) === '|') itens.push({ k: x + y, f: () => caixa(ctx, x + 0.3, y, x + 0.7, y + 1, 0, 18, '#c9b48a') });
         if (mapa.tile(x, y) === '#') itens.push({ k: x + y, f: () => caixa(ctx, x, y, x + 1, y + 1, 0, ALTURA_PAREDE, '#d8d2c4') });
         const o = mapa.obj(x, y);
+        if (o === 'E' && indiceEstacao.get(`${x},${y}`) >= estacoesAtivas) continue; // só tem mesa para quem está na equipe
         if (o) itens.push({ k: x + y + 0.1, f: () => desenharObjeto(ctx, o, x, y, t) });
       }
     }
-    for (const ps of Object.values(mapa.postos)) for (const q of Object.values(ps)) { // cadeira de cada posto, virada para a mesa
+    for (const ps of Object.values(mapa.postos)) for (const [nome, q] of Object.entries(ps)) { // cadeira de cada posto, virada para a mesa
+      if (nome.startsWith('mesa') && Number(nome.slice(4)) >= estacoesAtivas) continue;
       itens.push({ k: q.x + q.y + 0.05, f: () => cadeiraVirada(ctx, q.x, q.y, q.mesa.x - q.x, q.mesa.y - q.y, '#1f2a3a') });
+    }
+    for (const tela of TELAS) { // um pedaço por piso de parede, logo depois da parede onde ele fica
+      const [a0, a1] = tela.eixo === 'y' ? [tela.x0, tela.x1] : [tela.y0, tela.y1];
+      for (let u = Math.floor(a0); u < a1; u++) {
+        const k = (tela.eixo === 'y' ? u + tela.y - 1 : tela.x + u) + 0.05;
+        itens.push({ k, f: () => desenharTela(ctx, tela, nivelExibicao[tela.sala] ?? 1, t, u, u + 1) });
+      }
     }
     for (const v of mapa.vidros) itens.push({ k: v.x + v.y - 0.05, f: () => desenharVidro(ctx, v) });
     if (van.x > -8) itens.push({ k: van.x + VAN.comprimento + VAN.y + VAN.largura - 1, f: () => desenharVan(ctx, van.x, t, van.estado === 'saindo' || van.estado === 'voltando') });
@@ -669,7 +739,7 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
   }
 
   return {
-    sincronizarEquipe, enviarPara, definirPublico, balao, definirRotulo, zoom, centralizar,
+    sincronizarEquipe, definirEstacoes, definirExibicao, enviarPara, definirPublico, balao, definirRotulo, zoom, centralizar,
     destacar: (id) => { destaque = id; },
     destacarSala: (s) => { destaqueSala = s; },
   };

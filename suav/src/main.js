@@ -309,11 +309,19 @@ function sincronizarMapa() {
   // O primeiro da escala sem posto senta lá.
   const apoioNaCabine = new Set(agora.filter((e) => e.sala !== 'externo')
     .map((e) => e.escala.find((id) => !postoDoServidor(e, id))).filter(Boolean));
-  cena.sincronizarEquipe(estado.equipe.map((t) => {
+  // Na sala do SUAV: quem está no projeto do turno senta numa das 2 mesas de projeto; os demais, cada um na sua estação.
+  const noProjeto = operando ? (estado.projetoEquipe?.[estado.turno] ?? []) : [];
+  cena.definirEstacoes(estado.equipe.length);
+  cena.definirExibicao(Object.fromEntries(['p', 'a', '1', '2', '3', '4', '5'].map((s) => [s, estado.equipamentos?.[s]?.exibicao ?? 1])));
+  cena.sincronizarEquipe(estado.equipe.map((t, i) => {
     if (emCurso(estado, t)) return { id: t.id, nome: t.nome, sala: SALA_TREINO };
     const ev = agora.find((e) => e.escala.includes(t.id));
-    const posto = ev ? postoDoServidor(ev, t.id) ?? (apoioNaCabine.has(t.id) ? 'apoio' : null) : null;
-    return { id: t.id, nome: t.nome, sala: ev ? ev.sala : SALA_BASE, posto };
+    if (!ev) {
+      const k = noProjeto.indexOf(t.id);
+      return { id: t.id, nome: t.nome, sala: SALA_BASE, posto: k >= 0 ? `projeto${k}` : `mesa${i}` };
+    }
+    const posto = postoDoServidor(ev, t.id) ?? (apoioNaCabine.has(t.id) ? 'apoio' : null);
+    return { id: t.id, nome: t.nome, sala: ev.sala, posto };
   }));
   const publico = {};
   const linhas = {};

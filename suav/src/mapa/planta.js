@@ -53,10 +53,11 @@ export const PLANTA = `
 //   Q  bancada do plenário na diagonal (lado de cima)   J  bancada do plenário na diagonal (lado de baixo), viradas para a mesa
 //   S  posto de áudio (mesa de som)   W  posto de vídeo (PC / mesa de corte)   U  posto unificado (salas multiuso)
 //   I/O  mesa do instrutor (sala de treinamento), com a cadeira em I
+//   Z  mesa de projeto (fixas, na frente da sala do gestor)   E  estação de trabalho da equipe (aparece conforme o tamanho da equipe)
 //   Y  lugar do apoio na cabine (só nas cabines grandes: plenário e auditório)
 export const OBJETOS = `
 ........................................................
-........TTTT...TTTT...TTTT...TTTT...TTTT...P....FQ.F....
+...........................................P....FQ.F....
 ........NNNN...NNNN...NNNN...NNNN...NNNN.......FQ.FQ.K..
 ........GGGG...GGGG...GGGG...GGGG...GGGG......FQ.FQ.....
 ............K......K......K......K......K....FQ.FQ.F....
@@ -74,14 +75,14 @@ export const OBJETOS = `
 ........................................................
 .P..................................P......J..J.........
 ...........................................HJ.HJ........
-.VVVV..P..........R..BBR..............K.....HJ.HJ.......
-.VVVV...BB...BB..............DDD.DDDD..MN..J.HJ.HJ......
+.VVVV..P......EEEER..BBR..............K.....HJ.HJ.......
+.VVVV...Z.Z..................DDD.DDDD..MN..J.HJ.HJ......
 .VVVV.................XX.S...DDD.DDDD..MN..HJ.HJ.HJ.....
-.......................................MN...HJ.HJ.HJ....
+.............EEEEE.....................MN...HJ.HJ.HJ....
 .....................IO......DDD.DDDD..MN....HJ.HJ.H.K..
-........B.....BBBB.......W...DDD.DDDD..MN........HJ.....
-.......P.............CCC....PDDD.DDDD......S..W.J.HJ....
-....XX...........XX..CCC.Y............K......Y..HJ.H....
+........B................W...DDD.DDDD..MN........HJ.....
+.......P.....EEEEEX..CCC....PDDD.DDDD......S..W.J.HJ....
+....XX............X..CCC.Y............K......Y..HJ.H....
 ........................................................
 `;
 
@@ -116,6 +117,15 @@ export const SALA_DOCA = 'd';
 export const SALA_OFICINA = 'o'; // de onde saem os cases dos eventos externos
 // A van: posição parada na doca (em pisos) e tamanho.
 // A van: posição parada na saída de carros (em pisos). Fica no sentido do eixo x e sai pela parede da esquerda.
+// Telas de exibição na parede atrás da mesa de cada espaço. Mudam conforme a evolução de Exibição da sala:
+// níveis 1 e 2 (projetor) mostram uma tela de projeção; níveis 3 e 4, um painel de LED.
+// eixo 'y': parede de cima (plano y fixo, de x0 a x1). eixo 'x': parede da direita (plano x fixo, de y0 a y1).
+export const TELAS = [
+  ...[7, 14, 21, 28, 35].map((x0, i) => ({ sala: String(i + 1), eixo: 'y', y: 1, x0: x0 + 0.6, x1: x0 + 5.4, base: 14, topo: 44 })),
+  { sala: 'p', eixo: 'x', x: 55, y0: 9.5, y1: 17.5, base: 34, topo: 66 },
+  { sala: 'a', eixo: 'x', x: 41, y0: 19.6, y1: 25.4, base: 32, topo: 60 },
+];
+
 export const VAN = { x: 1.15, y: 19.2, largura: 2.6, comprimento: 3.7 };
 
 function lerGrade(texto) {
@@ -168,9 +178,18 @@ export function carregarMapa() {
   // Postos da cabine de cada espaço: onde o operador senta (ao lado da mesa).
   const LETRA_POSTO = { S: 'audio', W: 'video', U: 'av', Y: 'apoio' };
   const postos = {};
+  const estacoes = []; // estações de trabalho da sala do SUAV, na ordem em que vão aparecendo
+  const contagem = { Z: 0, E: 0 };
   for (let y = 0; y < altura; y++) {
     for (let x = 0; x < largura; x++) {
       const sala = salaDoPiso(tile(x, y));
+      // Sala do SUAV: mesas de projeto e estações de trabalho, com a cadeira logo abaixo da mesa.
+      if (obj(x, y) === 'Z' || obj(x, y) === 'E') {
+        const nome = obj(x, y) === 'Z' ? `projeto${contagem.Z++}` : `mesa${contagem.E++}`;
+        if (obj(x, y) === 'E') estacoes.push({ x, y });
+        (postos[sala] ??= {})[nome] = { x, y: y + 1, mesa: { x, y } };
+        continue;
+      }
       // Multiuso: cabine pequena com 2 assentos. A mesa é o posto unificado (1 operador dá conta de tudo)
       // e o PC fica para o segundo operador, quando tem.
       const multiuso = '12345'.includes(sala);
@@ -206,7 +225,7 @@ export function carregarMapa() {
     const passagem = lista.filter((b) => andavel(b.fora.x, b.fora.y)).sort((a, b) => dist(a) - dist(b))[0];
     for (const b of lista) if (b !== passagem) vidros.push({ eixo: b.eixo, x: b.x, y: b.y });
   }
-  return { largura, altura, tile, obj, andavel, pisosDaSala, cadeiras, mesas, alcancaveis, postos, vidros };
+  return { largura, altura, tile, obj, andavel, pisosDaSala, cadeiras, mesas, alcancaveis, postos, vidros, estacoes };
 }
 
 // Caminho mais curto de um piso a outro (busca em largura, só andando nas 4 direções).

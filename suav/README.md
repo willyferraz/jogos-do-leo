@@ -135,6 +135,10 @@ Para rodar os testes: `npm test`.
 | Saída para carros | à esquerda, onde fica a van | Eventos externos: a equipe busca os cases na oficina, carrega a van e sai |
 | Sala do SUAV | embaixo: sala do gestor, oficina de reparos (também depósito dos cases) e treinamento (com a mesa do instrutor) | onde a equipe fica quando não tem evento |
 
+Na sala do SUAV tem uma estação de trabalho para cada pessoa da equipe (aparecem conforme a equipe cresce) e duas
+mesas de projeto fixas, na frente da sala do gestor, onde se fazem os projetos de evolução.
+Cada espaço tem uma tela atrás da mesa: tela de projeção nos níveis 1 e 2 de Exibição e painel de LED nos níveis 3 e 4.
+
 As cabines têm meia parede de vidro. As grandes (plenário e auditório) têm 3 assentos: mesa de som, PC e apoio.
 As das multiuso têm 2: mesa e PC. Um operador dá conta das duas e, se tiver um segundo, ele senta no PC.
 
