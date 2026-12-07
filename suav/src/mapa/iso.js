@@ -368,7 +368,7 @@ function desenharVan(ctx, x, t, andando) {
 }
 
 // ---------- Cena ----------
-export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
+export function criarCena(canvas, { aoClicarPessoa, aoClicarSala, aoClicarAlerta } = {}) {
   const ctx = canvas.getContext('2d');
   const mapa = carregarMapa();
   const pessoas = new Map();
@@ -390,7 +390,10 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
     if (SALAS[letra].rotulo) { centros[letra] = { ...SALAS[letra].rotulo }; continue; }
     centros[letra] = { x: todos.reduce((s, p) => s + p.x, 0) / todos.length + 0.5, y: todos.reduce((s, p) => s + p.y, 0) / todos.length + 0.5 };
   }
-  const rotulos = {}; // texto extra embaixo do nome da sala (ex.: evento de hoje)
+  const rotulos = {}; // informação do evento de hoje na sala (aparece ao clicar no ⓘ)
+  let alertas = {}; // { sala: 'novo' | 'atendendo' }: o ❗ de imprevisto em cima da sala
+  let infoAberta = null; // sala com a caixa de informação aberta
+  let alvosTela = []; // áreas clicáveis desenhadas por cima do mapa: { tipo, sala, x, y, w, h }
 
   function ajustarTamanho() {
     const r = canvas.getBoundingClientRect();
@@ -537,6 +540,7 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
     baloes.push({ x: c.x, y: c.y, sala, pilha, texto, classe, nasceu: agora });
   }
 
+  function definirAlertas(novos) { alertas = { ...novos }; }
   function definirRotulo(sala, texto) {
     if (texto) rotulos[sala] = texto;
     else delete rotulos[sala];
@@ -632,23 +636,55 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const naTela = ([x, y]) => [x * camera.zoom + camera.x, y * camera.zoom + camera.y];
     ctx.textAlign = 'center';
+    alvosTela = [];
     for (const [letra, c] of Object.entries(centros)) {
       const [sx, sy] = naTela(proj(c.x, c.y, 30));
-      ctx.font = '700 13px Nunito, sans-serif';
       const nome = SALAS[letra].nome;
       const extra = rotulos[letra]?.split('\n') ?? [];
-      ctx.font = '600 11px Nunito, sans-serif';
-      const larg = Math.max(...extra.map((l) => ctx.measureText(l).width), 0);
+      const temInfo = extra.length > 0;
       ctx.font = '700 13px Nunito, sans-serif';
-      const w = Math.max(ctx.measureText(nome).width, larg) + 16;
-      ctx.fillStyle = extra.length ? 'rgba(255, 196, 0, 0.92)' : 'rgba(15, 20, 28, 0.7)';
+      const w = ctx.measureText(nome).width + 16 + (temInfo ? 22 : 0);
+      const x0 = sx - w / 2;
+      ctx.fillStyle = temInfo ? 'rgba(255, 196, 0, 0.92)' : 'rgba(15, 20, 28, 0.7)';
       ctx.beginPath();
-      ctx.roundRect(sx - w / 2, sy - 13, w, 20 + extra.length * 14, 8);
+      ctx.roundRect(x0, sy - 13, w, 20, 8);
       ctx.fill();
-      ctx.fillStyle = extra.length ? '#1b1b1b' : '#fff';
-      ctx.fillText(nome, sx, sy + 1);
-      ctx.font = '600 11px Nunito, sans-serif';
-      extra.forEach((l, i) => ctx.fillText(l, sx, sy + 15 + i * 14));
+      ctx.fillStyle = temInfo ? '#1b1b1b' : '#fff';
+      ctx.textAlign = 'left';
+      ctx.fillText(nome, x0 + 8, sy + 1);
+      if (temInfo) { // botão ⓘ: abre a informação do evento
+        const cx = x0 + w - 13, cy = sy - 3;
+        ctx.fillStyle = infoAberta === letra ? '#1b1b1b' : 'rgba(27, 27, 27, 0.85)';
+        ctx.beginPath(); ctx.arc(cx, cy, 7.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffc400';
+        ctx.font = '800 11px Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('i', cx, cy + 4);
+        alvosTela.push({ tipo: 'info', sala: letra, x: x0, y: sy - 13, w, h: 20 });
+      }
+      ctx.textAlign = 'center';
+      if (temInfo && infoAberta === letra) { // caixa com a informação, logo abaixo do nome
+        ctx.font = '600 12px Nunito, sans-serif';
+        const lw = Math.max(...extra.map((l) => ctx.measureText(l).width)) + 20;
+        const bx = sx - lw / 2, by = sy + 10;
+        ctx.fillStyle = 'rgba(15, 20, 28, 0.92)';
+        ctx.beginPath(); ctx.roundRect(bx, by, lw, 10 + extra.length * 16, 8); ctx.fill();
+        ctx.fillStyle = '#fff';
+        extra.forEach((l, i) => ctx.fillText(l, sx, by + 18 + i * 16));
+      }
+      // ❗ de imprevisto em cima da sala: pulsa enquanto espera a decisão; fica amarelo depois que alguém foi mandado
+      const al = alertas[letra];
+      if (al) {
+        const pulso = al === 'novo' ? 1 + Math.sin(performance.now() / 180) * 0.12 : 1;
+        const r = 14 * pulso, ax = sx, ay = sy - 34;
+        ctx.fillStyle = al === 'novo' ? '#ef4444' : '#f59e0b';
+        ctx.beginPath(); ctx.arc(ax, ay, r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.font = '800 18px "Baloo 2", sans-serif';
+        ctx.fillText('!', ax, ay + 6);
+        alvosTela.push({ tipo: 'alerta', sala: letra, x: ax - 16, y: ay - 16, w: 32, h: 32 });
+      }
     }
 
     // 4) Balões de resultado
@@ -697,6 +733,11 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
     if (!a || a.moveu) return;
     const r = canvas.getBoundingClientRect();
     const sx = e.clientX - r.left, sy = e.clientY - r.top;
+    // ❗ e ⓘ por cima do mapa vêm primeiro.
+    const alvo = [...alvosTela].reverse().find((q) => sx >= q.x && sx <= q.x + q.w && sy >= q.y && sy <= q.y + q.h);
+    if (alvo?.tipo === 'alerta') { aoClicarAlerta?.(alvo.sala); return; }
+    if (alvo?.tipo === 'info') { infoAberta = infoAberta === alvo.sala ? null : alvo.sala; return; }
+    infoAberta = null;
     // Pessoa da equipe mais perto do toque?
     let melhor = null, dmin = 18 * camera.zoom;
     for (const p of pessoas.values()) {
@@ -739,7 +780,7 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
   }
 
   return {
-    sincronizarEquipe, definirEstacoes, definirExibicao, enviarPara, definirPublico, balao, definirRotulo, zoom, centralizar,
+    sincronizarEquipe, definirEstacoes, definirExibicao, definirAlertas, enviarPara, definirPublico, balao, definirRotulo, zoom, centralizar,
     destacar: (id) => { destaque = id; },
     destacarSala: (s) => { destaqueSala = s; },
   };

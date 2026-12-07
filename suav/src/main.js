@@ -12,7 +12,7 @@ import {
   cargoAtual, dataDoDia, diaDaSemana, fimDeSemana, tecnicoLivre, eventoDoServidor, emCurso, melhorArea,
   CUSTO_CURSO, DIAS_CURSO, exigencia, nomeLocal, alternarSuporte, suporteDoServidor,
   definirPosto, postosDoEvento, postoDoServidor, maxEquipe,
-  abrirTurno, fecharTurno, opcoesImprevisto, designarImprevisto, eventosDoTurno,
+  abrirTurno, fecharTurno, opcoesImprevisto, designarImprevisto, eventosDoTurno, pendentesDoTurno,
   naoLidas, marcarLidas, iniciarProjeto, alternarProjeto, projetoDoServidor, precoProjeto, nivelNoEspaco, rendimentoProjeto,
 } from './logica/jogo.js';
 import { criarCena } from './mapa/iso.js';
@@ -72,8 +72,11 @@ function resultado(r) {
 // ---------- Topo ----------
 function desenharTopo() {
   const operando = estado.fase === 'operacao';
-  const fase = estado.fim ? 'Fim do ano' : operando ? `${turnoNome(Math.min(estado.turno, 2))} em andamento` : 'Planejamento do dia';
+  const nImp = operando && relogio?.pausado ? pendentesDoTurno(estado).length : 0;
+  const fase = estado.fim ? 'Fim do ano' : nImp ? `⚠️ ${nImp} imprevisto${nImp > 1 ? 's' : ''}: clique no ❗ do mapa`
+    : operando ? `${turnoNome(Math.min(estado.turno, 2))} em andamento` : 'Planejamento do dia';
   const botao = estado.fim ? '<button class="btn-dia" disabled>Fim do ano</button>'
+    : operando && relogio?.pausado ? '<button class="btn-dia" data-acao="adiantar">Seguir o turno ▶</button>'
     : operando ? '<button class="btn-dia" data-acao="adiantar">⏩ Adiantar o turno</button>'
     : '<button class="btn-dia" data-acao="comecar-dia">Começar o dia ▶</button>';
   $('#topo').innerHTML = `
@@ -609,16 +612,25 @@ function meioTurno() {
   pararRelogio();
   const pend = abrirTurno(estado, sorteio) ?? [];
   salvar();
-  for (const p of pend) {
-    const ev = eventosDoTurno(estado).find((e) => e.id === p.evento);
-    const im = IMPREVISTOS[ev.andamento.imprevistos[p.idx].id];
-    cena?.balao(ev.sala === 'externo' ? SALA_DOCA : ev.sala, `${im.icone} ${im.nome}`, 'ruim');
-  }
   if (pend.length) {
+    // O turno para e aparece um ❗ em cima de cada espaço com imprevisto. Clicar no ❗ mostra o que houve.
     relogio = { inicio: performance.now() - duracao / 2, duracao, pausado: true };
+    atualizarAlertas();
+    desenharTopo();
     animarRelogio();
-    setTimeout(janelaImprevistos, 700); // dá tempo de ver o balão no mapa
   } else retomarTurno(duracao);
+}
+
+// ❗ no mapa: vermelho enquanto o imprevisto espera a decisão; amarelo com alguém indo resolver; some quando o turno fecha.
+function atualizarAlertas() {
+  const alertas = {};
+  if (estado.turnoAberto) {
+    for (const ev of eventosDoTurno(estado)) {
+      if (!ev.andamento?.imprevistos?.length || ev.sala === 'externo') continue;
+      alertas[ev.sala] = relogio?.pausado ? 'novo' : 'atendendo';
+    }
+  }
+  cena?.definirAlertas(alertas);
 }
 
 function retomarTurno(duracao = DURACAO_TURNO) {
@@ -636,9 +648,11 @@ const ORIGEM = {
 const descobreTexto = (areas) => (areas.length ? `${areas.map((a) => (a === 'audio' ? 'o áudio' : 'o vídeo')).join(' e ')} ${areas.length > 1 ? 'ficam' : 'fica'} sem operação` : 'ninguém fica sem operação');
 const PREVISTO = { ok: '✅ dá conta', parcial: '⚠️ no sufoco', falhou: '❌ não dá conta' };
 
-function janelaImprevistos() {
+let salaImprevisto = null; // espaço do ❗ clicado (null: todos)
+function janelaImprevistos(sala = salaImprevisto) {
   if (!estado.turnoAberto) return;
-  const blocos = eventosDoTurno(estado).flatMap((ev) => (ev.andamento?.imprevistos ?? []).map((x, idx) => {
+  salaImprevisto = sala;
+  const blocos = eventosDoTurno(estado).filter((ev) => !sala || ev.sala === sala).flatMap((ev) => (ev.andamento?.imprevistos ?? []).map((x, idx) => {
     const im = IMPREVISTOS[x.id];
     const ops = opcoesImprevisto(estado, ev.id, idx);
     const linha = (o) => `<div class="escolha ${x.escolha === o.quem ? 'marcado' : ''}" data-acao="mandar" data-id="${o.quem}" data-ev="${ev.id}" data-idx="${idx}">
@@ -657,16 +671,18 @@ function janelaImprevistos() {
         <div>${!x.escolha ? '✅' : '⬜'}</div></div>
     </div>`;
   }));
-  abrirJanela(`<div class="bloqueia"></div>
+  abrirJanela(`
     <h2>⚠️ Imprevisto${blocos.length > 1 ? 's' : ''} no turno da ${TURNOS[estado.turno].nome.toLowerCase()}!</h2>
     <div class="sub">Decida quem resolve. O suporte vem rápido da sala do setor; puxar alguém de outro espaço demora mais
       e, se for operador, deixa a operação de lá descoberta. Suporte e gente de outro espaço só atendem um imprevisto cada.</div>
     ${blocos.join('')}
-    <div class="rodape"><button class="btn sim" data-acao="seguir-turno">Seguir o turno ▶</button></div>`);
+    <div class="rodape">${relogio?.pausado ? '<button class="btn" data-acao="fechar">Ver o mapa</button> <button class="btn sim" data-acao="seguir-turno">Seguir o turno ▶</button>' : '<button class="btn sim" data-acao="fechar">Fechar</button>'}</div>`);
 }
 
 function seguirTurno() {
   fecharJanela();
+  if (!relogio?.pausado) return;
+  relogio.pausado = false;
   // Quem foi mandado corre até o espaço do imprevisto.
   for (const ev of eventosDoTurno(estado)) {
     for (const x of ev.andamento?.imprevistos ?? []) {
@@ -675,12 +691,15 @@ function seguirTurno() {
   }
   salvar();
   retomarTurno(relogio?.duracao ?? DURACAO_TURNO);
+  atualizarAlertas();
+  desenharTopo();
 }
 
 function passarTurno() {
   pararRelogio();
   const r = fecharTurno(estado, sorteio);
   if (!r) return;
+  atualizarAlertas(); // imprevistos resolvidos: o ❗ some
   // Quem largou o posto ou veio de longe aparece correndo; os balões mostram a satisfação.
   let correu = false;
   for (const ev of r.eventos) {
@@ -739,7 +758,7 @@ document.addEventListener('click', (ev) => {
     case 'comecar-dia': comecarDia(); break;
     case 'adiantar':
       if (relogio?.seguir) { clearTimeout(relogio.timer); relogio.seguir(); }
-      else if (relogio?.pausado) janelaImprevistos();
+      else if (relogio?.pausado) seguirTurno();
       else if (relogio?.meio) { clearTimeout(relogio.timer); meioTurno(); }
       else if (relogio) passarTurno();
       break;
@@ -763,6 +782,7 @@ document.fonts.ready.then(() => {
   cena = criarCena($('#mapa'), {
     aoClicarPessoa: (id) => janelaFicha(id),
     aoClicarSala: () => {},
+    aoClicarAlerta: (sala) => janelaImprevistos(sala),
   });
   const salvo = carregar();
   estado = salvo ?? novoJogo(sorteio, 'Gestor(a)');
