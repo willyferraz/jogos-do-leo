@@ -2,69 +2,79 @@
 // Para trocar pelo rascunho do Willy, basta redesenhar as duas plantas abaixo,
 // mantendo as duas com o mesmo tamanho (mesmo número de linhas e de letras por linha).
 //
+// Segue o desenho do Willy: as 5 multiuso em cima, o corredor (circulação de pessoas) com a portaria,
+// a saída de carros (doca) à esquerda, o SUAV e o auditório embaixo e o plenário à direita.
+//
 // PLANTA (o chão):
-//   #  parede              .  corredor             +  porta
-//   |  divisória entre as salas multiuso           =  portão da doca (só a van passa)
+//   #  parede              .  corredor             +  porta               (espaço) fora do prédio
+//   |  divisória entre as salas multiuso           =  saída de carros (só a van passa)
 //   p  Plenário            a  Auditório            1 a 5  Salas Multiuso (vizinhas)
-//   s  Sala do setor       r  Sala de treinamento  d  Doca (a van dos eventos externos)
+//   z  cabine do Plenário  v  cabine do Auditório  A a E  cabines das Multiuso 1 a 5 (em azul)
+//   s  Sala do SUAV        g  Sala do gestor       r  Sala de treinamento   o  Oficina de reparos (e depósito)
+//   h  Portaria            d  Saída de carros (a van dos eventos externos)
 export const PLANTA = `
-######################################===###
-#pppppppppppppppppppp#aaaaaaaaaaaaaa#dddddd#
-#pppppppppppppppppppp#aaaaaaaaaaaaaa#dddddd#
-#pppppppppppppppppppp#aaaaaaaaaaaaaa#dddddd#
-#pppppppppppppppppppp#aaaaaaaaaaaaaa#dddddd#
-#pppppppppppppppppppp#aaaaaaaaaaaaaa#dddddd#
-#pppppppppppppppppppp#aaaaaaaaaaaaaa#dddddd#
-#pppppppppppppppppppp#aaaaaaaaaaaaaa#dddddd#
-#pppppppppppppppppppp#aaaaaaaaaaaaaa#dddddd#
-#pppppppppppppppppppp#aaaaaaaaaaaaaa#dddddd#
-#pppppppppppppppppppp#aaaaaaaaaaaaaa#dddddd#
-##########+#################+##########+####
-#..........................................#
-#..........................................#
-#..........................................#
-#####+#####+#####+#####+#####+##+#########+#
-#11111|22222|33333|44444|55555#sssssss#rrrr#
-#11111|22222|33333|44444|55555#sssssss#rrrr#
-#11111|22222|33333|44444|55555#sssssss#rrrr#
-#11111|22222|33333|44444|55555#sssssss#rrrr#
-#11111|22222|33333|44444|55555#sssssss+rrrr#
-#11111|22222|33333|44444|55555#sssssss#rrrr#
-############################################
+      ##################################################
+      #111111|222222|333333|444444|555555#ppppppppppppp#
+      #111111|222222|333333|444444|555555#ppppppppppppp#
+      #111111|222222|333333|444444|555555#ppppppppppppp#
+      #111111|222222|333333|444444|555555#ppppppppppppp#
+      #111111|222222|333333|444444|555555#ppppppppppppp#
+      #111AAA|222BBB|333CCC|444DDD|555EEE#ppppppppppppp#
+      #111AAA|222BBB|333CCC|444DDD|555EEE#ppppppppppppp#
+########+######+######+######+######+#####ppppppppppppp#
+#hhhhh#..................................#ppppppppppppp#
+#hhhhh#..................................#ppppppppppppp#
+#hhhhh+..................................+ppppppppppppp#
+#hhhhh#..................................+ppppppppppppp#
+#hhhhh#..................................#ppppppppppppp#
+############+###################+#########ppppppppppppp#
+=ddddd#ssssssssssss#oooo#vvaaaaaaaaaaaaaa#ppppppppppppp#
+=ddddd#ssssssssssss+oooo#vvaaaaaaaaaaaaaa#ppppppppppppp#
+=ddddd#ssssssssssss#oooo#vvaaaaaaaaaaaaaa#ppppppppppppp#
+=ddddd###+##sssssss######vvaaaaaaaaaaaaaa#ppppppppppppp#
+#ddddd#gggg#sssssss#rrrr#vvaaaaaaaaaaaaaa#ppppppppppppp#
+#ddddd+gggg#sssssss+rrrr#vvaaaaaaaaaaaaaa#zzzzzzppppppp#
+#ddddd#gggg#sssssss#rrrr#vvaaaaaaaaaaaaaa#zzzzzzppppppp#
+#ddddd#gggg#sssssss#rrrr#vvaaaaaaaaaaaaaa#zzzzzzppppppp#
+########################################################
 `;
 
 // OBJETOS (o que fica em cima do chão). Ponto = nada.
 //   T  telão / painel      M  mesa diretora / mesa do palco   B  bancada / mesa     C  cadeira
 //   L  púlpito             K  câmera           R  rack de equipamentos
 //   P  planta              X  cases de equipamento             V  vaga da van (fica livre quando a van sai)
+//   N  cadeira da mesa diretora / do palco (onde sentam as 5 autoridades, viradas para o público)
 //   S  posto de áudio (mesa de som)   W  posto de vídeo (mesa de corte)   U  posto unificado (salas multiuso)
 export const OBJETOS = `
-............................................
-.......TTTTTTTT...SS.....TTTTTTTT...........
-......MMMMMMMMMM.........MMMMMMM.L....VVV...
-.K........L.........K.................VVV...
-......................KCCCCC..CCCCCK..VVV...
-..BBBBBBB...BBBBBBBB...CCCCC..CCCCC...VVV...
-..CCCCCCC...CCCCCCCC...CCCCC..CCCCC.........
-..BBBBBBB...BBBBBBBB...CCCCC..CCCCC.........
-..CCCCCCC...CCCCCCCC...CCCCC..CCCCC.......X.
-.K..................K.........CCCCC.......X.
-..CCCCCCCS.WCCCCCCCC....S.W..........X......
-............................................
-.P..................PP....................P.
-............................................
-.P........................................P.
-............................................
-..TTT...TTT...TTT...TTT...TTT.....RRRR..TT..
-..CCC...CCC...CCC...CCC...CCC..........L....
-..BBB...BBB...BBB...BBB...BBB...BBBB....CC..
-..BBB...BBB...BBB...BBB...BBB...CCCC.B..CC..
-..CCC...CCC...CCC...CCC...CCC...........CC..
-.K..U..K..U..K..U..K..U..K..U..P.....P......
-............................................
+........................................................
+........TTTT...TTTT...TTTT...TTTT...TTTT...P............
+.......NNNNN..NNNNN..NNNNN..NNNNN..NNNNN.............K..
+.......MMMMM..MMMMM..MMMMM..MMMMM..MMMMM........CB......
+............K......K......K......K......K......CB.CB....
+.........CCCC...CCCC...CCCC...CCCC...CCCC.....CB.CB.CB..
+.......CC.....CC.....CC.....CC.....CC........CB.CB.CB...
+...........U......U......U......U......U....CB.CB.CB....
+...........................................CB.CB.CB.....
+..........P.............P....................C..C....MN.
+..BB...........................................C.....MN.
+.....................................................MN.
+...............................................C.....MN.
+.P..................................P........C..C....MN.
+...........................................CB.CB.CB.....
+.VVVV..P..........R..BBR..............K.....CB.CB.CB....
+.VVVV...BB...BB..............CCC.CCCC..MN....CB.CB.CB...
+.VVVV.................XX.S...CCC.CCCC..MN.....CB.CB.CB..
+.......................................MN......CB.CB....
+.......................L.....CCC.CCCC..MN.......CB...K..
+........B.....BBBB.......W...CCC.CCCC..MN...............
+.......P.............CCC....PCCC.CCCC......S..W.........
+....XX...........XX..CCC..............K.................
+........................................................
 `;
 
 // Cada sala: a letra dela na planta, o nome e a cor do piso.
+// pai: a cabine faz parte da sala (o operador da cabine está "na sala" para o jogo).
+const CABINE = (pai) => ({ nome: 'Cabine', piso: '#7fa3cf', piso2: '#88abd6', semNome: true, pai });
 export const SALAS = {
   p: { nome: 'Plenário', piso: '#4f6d8f', piso2: '#56769a' },
   a: { nome: 'Auditório', piso: '#8a5a44', piso2: '#94634c' },
@@ -73,19 +83,27 @@ export const SALAS = {
   3: { nome: 'Multiuso 3', piso: '#5f7f5a', piso2: '#678862' },
   4: { nome: 'Multiuso 4', piso: '#5f7f5a', piso2: '#678862' },
   5: { nome: 'Multiuso 5', piso: '#5f7f5a', piso2: '#678862' },
-  s: { nome: 'Sala do SUAV', piso: '#3f4a55', piso2: '#46525e' },
-  r: { nome: 'Treinamento', piso: '#6a5f86', piso2: '#736891' },
-  d: { nome: 'Doca', piso: '#6d6d6d', piso2: '#757575', rotulo: { x: 40, y: 9 } }, // rotulo: onde fica o nome (para não cobrir a van)
+  z: CABINE('p'), v: CABINE('a'), A: CABINE('1'), B: CABINE('2'), C: CABINE('3'), D: CABINE('4'), E: CABINE('5'),
+  s: { nome: 'SUAV', piso: '#3f4a55', piso2: '#46525e' },
+  g: { nome: 'Gestor', piso: '#c9b46a', piso2: '#d1bd75' },
+  r: { nome: 'Treinamento', piso: '#b98a9a', piso2: '#c293a3' },
+  o: { nome: 'Oficina', piso: '#9c3b34', piso2: '#a6443c' },
+  h: { nome: 'Portaria', piso: '#8d8d80', piso2: '#959588' },
+  d: { nome: 'Saída de carros', piso: '#6d6d6d', piso2: '#757575', rotulo: { x: 3.5, y: 21 } }, // rotulo: onde fica o nome (para não cobrir a van)
   '=': { nome: 'Portão', piso: '#5a5a5a', piso2: '#5a5a5a', semNome: true },
   '.': { nome: 'Corredor', piso: '#b9b2a3', piso2: '#c2bbac', semNome: true },
   '+': { nome: 'Porta', piso: '#b9b2a3', piso2: '#b9b2a3', semNome: true },
 };
+// A sala a que um piso pertence (a cabine conta como parte da sala).
+export const salaDoPiso = (letra) => SALAS[letra]?.pai ?? letra;
 
 export const SALA_BASE = 's'; // onde a equipe fica quando não tem evento
 export const SALA_TREINO = 'r'; // onde ficam os técnicos em curso
 export const SALA_DOCA = 'd';
+export const SALA_OFICINA = 'o'; // de onde saem os cases dos eventos externos
 // A van: posição parada na doca (em pisos) e tamanho.
-export const VAN = { x: 38.15, y: 2.1, largura: 2.7, comprimento: 3.7 };
+// A van: posição parada na saída de carros (em pisos). Fica no sentido do eixo x e sai pela parede da esquerda.
+export const VAN = { x: 1.15, y: 15.2, largura: 2.6, comprimento: 3.7 };
 
 function lerGrade(texto) {
   const linhas = texto.replace(/^\n/, '').replace(/\n$/, '').split('\n');
@@ -111,7 +129,7 @@ export function carregarMapa() {
   for (let y = 0; y < altura; y++) {
     for (let x = 0; x < largura; x++) {
       const t = tile(x, y);
-      if (SALAS[t] && !SALAS[t].semNome && andavel(x, y)) (pisosDaSala[t] ??= []).push({ x, y });
+      if (SALAS[t] && (!SALAS[t].semNome || SALAS[t].pai) && andavel(x, y)) (pisosDaSala[salaDoPiso(t)] ??= []).push({ x, y });
     }
   }
   // Só vale piso que dá para alcançar a partir da sala do setor (móveis podem fechar cantinhos).
@@ -129,7 +147,11 @@ export function carregarMapa() {
   for (const k of Object.keys(pisosDaSala)) pisosDaSala[k] = pisosDaSala[k].filter((q) => alcancaveis.has(`${q.x},${q.y}`));
   // Cadeiras de cada sala (para o público sentar).
   const cadeiras = {};
-  for (let y = 0; y < altura; y++) for (let x = 0; x < largura; x++) if (obj(x, y) === 'C') (cadeiras[tile(x, y)] ??= []).push({ x, y });
+  const mesas = {}; // cadeiras da mesa diretora / do palco
+  for (let y = 0; y < altura; y++) for (let x = 0; x < largura; x++) {
+    if (obj(x, y) === 'C') (cadeiras[salaDoPiso(tile(x, y))] ??= []).push({ x, y });
+    if (obj(x, y) === 'N') (mesas[salaDoPiso(tile(x, y))] ??= []).push({ x, y });
+  }
   // Postos da cabine de cada espaço: onde o operador fica em pé (ao lado da mesa).
   const LETRA_POSTO = { S: 'audio', W: 'video', U: 'av' };
   const postos = {};
@@ -137,13 +159,13 @@ export function carregarMapa() {
     for (let x = 0; x < largura; x++) {
       const posto = LETRA_POSTO[obj(x, y)];
       if (!posto) continue;
-      const sala = tile(x, y);
+      const sala = salaDoPiso(tile(x, y));
       const lugar = [[0, -1], [-1, 0], [1, 0], [0, 1]].map(([dx, dy]) => ({ x: x + dx, y: y + dy }))
-        .find((q) => tile(q.x, q.y) === sala && alcancaveis.has(`${q.x},${q.y}`));
+        .find((q) => salaDoPiso(tile(q.x, q.y)) === sala && alcancaveis.has(`${q.x},${q.y}`));
       if (lugar) (postos[sala] ??= {})[posto] = { ...lugar, mesa: { x, y } };
     }
   }
-  return { largura, altura, tile, obj, andavel, pisosDaSala, cadeiras, alcancaveis, postos };
+  return { largura, altura, tile, obj, andavel, pisosDaSala, cadeiras, mesas, alcancaveis, postos };
 }
 
 // Caminho mais curto de um piso a outro (busca em largura, só andando nas 4 direções).

@@ -168,12 +168,21 @@ test('plenário e auditório têm um evento por turno; as salas multiuso, até c
 test('o mapa tem todas as salas e dá para andar da sala do setor até cada uma', () => {
   const m = carregarMapa();
   const base = m.pisosDaSala.s[0];
-  for (const sala of ['p', 'a', '1', '2', '3', '4', '5', 's', 'r', 'd']) {
+  for (const sala of ['p', 'a', '1', '2', '3', '4', '5', 's', 'r', 'd', 'g', 'o', 'h']) {
     assert.ok(SALAS[sala], sala);
     assert.ok(m.pisosDaSala[sala]?.length > 0, `sem piso em ${sala}`);
     assert.ok(caminho(m, base, m.pisosDaSala[sala].at(-1)), `sem caminho até ${sala}`);
   }
   assert.ok(m.cadeiras.p.length >= 20 && m.cadeiras.a.length >= 20, 'plenário e auditório são grandes');
+  // Mesa diretora / palco com 5 lugares e os postos de operação dentro das cabines.
+  for (const sala of ['p', 'a', '1', '2', '3', '4', '5']) assert.equal(m.mesas[sala]?.length, 5, `mesa de ${sala}`);
+  for (const [sala, postos] of [['p', ['audio', 'video']], ['a', ['audio', 'video']], ['1', ['av']], ['5', ['av']]]) {
+    for (const posto of postos) {
+      const q = m.postos[sala]?.[posto];
+      assert.ok(q, `posto ${posto} em ${sala}`);
+      assert.ok(SALAS[m.tile(q.x, q.y)].nome === 'Cabine', `o operador de ${sala} fica na cabine`);
+    }
+  }
 });
 
 test('cada servidor tem os 8 atributos, de 1 a 10', () => {

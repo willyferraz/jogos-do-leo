@@ -128,12 +128,12 @@ Para rodar os testes: `npm test`.
 
 | No mapa | O que é | Eventos |
 | --- | --- | --- |
-| Plenário | grande, um evento por turno | Sessão Ordinária, Sessão Solene |
-| Auditório | grande, um evento por turno | Seminário, Audiência Pública |
-| Multiuso 1 a 5 | pequenas e vizinhas (divisórias), até 5 eventos no mesmo turno | Reunião de Comissão, Coletiva de Imprensa |
-| Doca | a van do setor | Eventos externos pequeno, médio e grande: a equipe carrega a van e sai pelo portão |
-| Sala do SUAV | onde a equipe fica quando não tem evento | |
-| Treinamento | onde fica quem está em curso | |
+| Multiuso 1 a 5 | fileira de cima, cada uma com mesa de 5 lugares virada para o público e cabine azul no canto | Reunião de Comissão, Coletiva de Imprensa |
+| Plenário | à direita, mesa de 5 lugares, bancadas dos dois lados e cabine no canto de baixo | Sessão Ordinária, Sessão Solene |
+| Auditório | embaixo, cabine alta à esquerda e palco à direita | Seminário, Audiência Pública |
+| Portaria | ponta esquerda do corredor | |
+| Saída para carros | à esquerda, onde fica a van | Eventos externos: a equipe busca os cases na oficina, carrega a van e sai |
+| Sala do SUAV | embaixo: sala do gestor, oficina de reparos (também depósito dos cases) e treinamento | onde a equipe fica quando não tem evento |
 
 O mapa é desenhado em texto em [`src/mapa/planta.js`](src/mapa/planta.js): uma grade para o chão
 (paredes, portas e salas) e outra para os móveis. Para mudar o prédio, é só redesenhar as letras.

@@ -1,6 +1,6 @@
 // Desenha o prédio em visão isométrica num <canvas> e anima as pessoas andando.
 // Tudo é desenhado com formas simples (sem imagens), assim dá para trocar o mapa só editando planta.js.
-import { carregarMapa, caminho, SALAS, SALA_BASE, SALA_DOCA, VAN } from './planta.js';
+import { carregarMapa, caminho, SALAS, SALA_BASE, SALA_DOCA, SALA_OFICINA, VAN, salaDoPiso } from './planta.js';
 
 const TW = 64; // largura de um piso na tela
 const TH = 32; // altura de um piso na tela
@@ -57,6 +57,10 @@ function desenharObjeto(ctx, tipo, x, y, t) {
     case 'C': // cadeira
       caixa(ctx, x + 0.25, y + 0.25, x + 0.75, y + 0.75, 0, 9, '#2f3e5c');
       caixa(ctx, x + 0.25, y + 0.7, x + 0.75, y + 0.78, 9, 20, '#2f3e5c');
+      break;
+    case 'N': // cadeira da mesa diretora (estofada, de espaldar alto)
+      caixa(ctx, x + 0.22, y + 0.22, x + 0.78, y + 0.78, 0, 10, '#5b1f1f');
+      caixa(ctx, x + 0.22, y + 0.12, x + 0.78, y + 0.24, 10, 26, '#5b1f1f');
       break;
     case 'L': caixa(ctx, x + 0.3, y + 0.3, x + 0.7, y + 0.7, 0, 22, '#6b3f22'); break; // púlpito
     case 'K': { // câmera no tripé
@@ -169,7 +173,7 @@ function desenharPessoa(ctx, p, t) {
   ctx.beginPath();
   ctx.arc(px, topo + 2.5, 5.5, Math.PI, Math.PI * 2);
   ctx.fill();
-  if (p.carregando > 0) { // carregando um case para a van
+  if (p.carregando > 0 || p.levandoCase) { // carregando um case da oficina para a van
     ctx.fillStyle = '#2b2b2b';
     ctx.fillRect(px - 7, topo - 9, 14, 8);
     ctx.fillStyle = '#c0c0c0';
@@ -186,33 +190,34 @@ function desenharPessoa(ctx, p, t) {
 }
 
 // ---------- Van ----------
-function desenharVan(ctx, y, t, andando) {
-  const x = VAN.x, w = VAN.largura, c = VAN.comprimento;
+// A van fica no sentido do eixo x (frente para a saída de carros, à esquerda); o lado visível é o de y maior.
+function desenharVan(ctx, x, t, andando) {
+  const y = VAN.y, w = VAN.largura, c = VAN.comprimento;
   ctx.save();
-  if (y < 0) ctx.globalAlpha = Math.max(0, 1 + y / 7);
-  poligono(ctx, [proj(x - 0.1, y - 0.1), proj(x + w + 0.1, y - 0.1), proj(x + w + 0.1, y + c + 0.1), proj(x - 0.1, y + c + 0.1)], 'rgba(0,0,0,0.3)');
-  for (const [rx, ry] of [[x + w, y + 0.7], [x + w, y + c - 0.7]]) { // rodas do lado visível
+  if (x < 0) ctx.globalAlpha = Math.max(0, 1 + x / 7);
+  poligono(ctx, [proj(x - 0.1, y - 0.1), proj(x + c + 0.1, y - 0.1), proj(x + c + 0.1, y + w + 0.1), proj(x - 0.1, y + w + 0.1)], 'rgba(0,0,0,0.3)');
+  for (const [rx, ry] of [[x + 0.7, y + w], [x + c - 0.7, y + w]]) { // rodas do lado visível
     ctx.fillStyle = '#111';
     ctx.beginPath();
     ctx.ellipse(...proj(rx, ry, 5), 6, 6, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  caixa(ctx, x, y, x + w, y + c, 4, 26, '#f2f2f2');
-  caixa(ctx, x, y, x + w, y + c * 0.7, 26, 38, '#e6e6e6');
-  // faixa azul e janelas no lado direito
-  poligono(ctx, [proj(x + w, y + 0.2, 14), proj(x + w, y + c - 0.2, 14), proj(x + w, y + c - 0.2, 19), proj(x + w, y + 0.2, 19)], '#1f5fbf');
-  poligono(ctx, [proj(x + w, y + 0.15, 28), proj(x + w, y + c * 0.68, 28), proj(x + w, y + c * 0.68, 36), proj(x + w, y + 0.15, 36)], '#7fb3e6');
+  caixa(ctx, x, y, x + c, y + w, 4, 26, '#f2f2f2');
+  caixa(ctx, x + c * 0.3, y, x + c, y + w, 26, 38, '#e6e6e6');
+  // faixa azul e janelas no lado visível
+  poligono(ctx, [proj(x + 0.2, y + w, 14), proj(x + c - 0.2, y + w, 14), proj(x + c - 0.2, y + w, 19), proj(x + 0.2, y + w, 19)], '#1f5fbf');
+  poligono(ctx, [proj(x + c * 0.32, y + w, 28), proj(x + c - 0.15, y + w, 28), proj(x + c - 0.15, y + w, 36), proj(x + c * 0.32, y + w, 36)], '#7fb3e6');
   // portas de trás
-  poligono(ctx, [proj(x + 0.2, y + c, 8), proj(x + w - 0.2, y + c, 8), proj(x + w - 0.2, y + c, 24), proj(x + 0.2, y + c, 24)], '#d4d4d4');
+  poligono(ctx, [proj(x + c, y + 0.2, 8), proj(x + c, y + w - 0.2, 8), proj(x + c, y + w - 0.2, 24), proj(x + c, y + 0.2, 24)], '#d4d4d4');
   ctx.fillStyle = '#1f5fbf';
   ctx.font = '800 9px Nunito, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('SUAV', ...proj(x + w / 2, y + c, 13));
+  ctx.fillText('SUAV', ...proj(x + c * 0.6, y + w, 22));
   if (andando) { // fumacinha
     const f = (t / 120) % 6;
     ctx.fillStyle = 'rgba(200,200,200,0.5)';
     ctx.beginPath();
-    ctx.arc(...proj(x + 0.4, y + c + 0.3 + f * 0.1, 6 + f), 3 + f, 0, Math.PI * 2);
+    ctx.arc(...proj(x + c + 0.3 + f * 0.1, y + w - 0.4, 6 + f), 3 + f, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -228,9 +233,9 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
   let destaque = null;
   let destaqueSala = null;
   let ultimo = performance.now();
-  const van = { y: VAN.y, estado: 'parada' }; // parada, saindo, fora, voltando
+  const van = { x: VAN.x, estado: 'parada' }; // parada, saindo, fora, voltando
   // Pisos da doca ao lado da van, onde a equipe espera para carregar.
-  const pertoDaVan = (mapa.pisosDaSala[SALA_DOCA] ?? []).filter((q) => q.x >= Math.floor(VAN.x + VAN.largura) && q.y <= VAN.y + VAN.comprimento + 1);
+  const pertoDaVan = (mapa.pisosDaSala[SALA_DOCA] ?? []).filter((q) => q.y >= Math.ceil(VAN.y + VAN.largura) && q.y <= VAN.y + VAN.largura + 2 && q.x <= VAN.x + VAN.comprimento + 1);
 
   // Centro de cada sala (para os nomes e balões).
   const centros = {};
@@ -253,7 +258,7 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
     ajustarTamanho();
     const r = canvas.getBoundingClientRect();
     const larguraMapa = (mapa.largura + mapa.altura) * (TW / 2);
-    camera.zoom = Math.max(0.5, Math.min(1.6, (r.width - 20) / larguraMapa));
+    camera.zoom = Math.max(0.35, Math.min(1.6, (r.width - 20) / larguraMapa));
     const [cx, cy] = proj(mapa.largura / 2, mapa.altura / 2);
     camera.x = r.width / 2 - cx * camera.zoom;
     camera.y = r.height / 2 - cy * camera.zoom;
@@ -283,6 +288,11 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
   }
 
   function destinoDe(p) {
+    // Evento externo: primeiro pega os cases na oficina (que também é o depósito), depois vai para a van.
+    if (p.sala === 'externo' && !p.levandoCase && mapa.pisosDaSala[SALA_OFICINA]?.length) {
+      p.indoOficina = true;
+      return pisoLivre(SALA_OFICINA);
+    }
     if (p.sala === 'externo') {
       const ocupados = new Set([...pessoas.values()].filter((o) => o !== p).map((o) => o.reserva));
       const livres = pertoDaVan.filter((q) => !ocupados.has(`${q.x},${q.y}`));
@@ -323,28 +333,28 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
     const vaoSair = equipe.filter((p) => p.sala === 'externo' && !p.naVan);
     const naVan = equipe.filter((p) => p.naVan);
     if (van.estado === 'parada') {
-      const prontos = vaoSair.filter((p) => !p.rota.length);
+      const prontos = vaoSair.filter((p) => !p.rota.length && !p.indoOficina);
       if (vaoSair.length && prontos.length === vaoSair.length) {
         for (const p of prontos) {
           if (p.carregando === 0) p.carregando = 1.4;
           p.carregando -= dt;
-          if (p.carregando <= 0.01) { p.carregando = 0; p.naVan = true; p.oculto = true; p.reserva = null; }
+          if (p.carregando <= 0.01) { p.carregando = 0; p.levandoCase = false; p.naVan = true; p.oculto = true; p.reserva = null; }
         }
       }
       if (!vaoSair.length && naVan.length && naVan.every((p) => p.sala === 'externo')) van.estado = 'saindo';
     } else if (van.estado === 'saindo') {
-      van.y -= Math.min(5, 1 + (VAN.y - van.y)) * dt * 1.4;
-      if (van.y < -8) van.estado = 'fora';
+      van.x -= Math.min(5, 1 + (VAN.x - van.x)) * dt * 1.4;
+      if (van.x < -8) van.estado = 'fora';
     } else if (van.estado === 'fora') {
       if (vaoSair.length || naVan.some((p) => p.sala !== 'externo')) van.estado = 'voltando';
     } else if (van.estado === 'voltando') {
-      van.y += Math.max(0.6, Math.min(5, VAN.y - van.y)) * dt * 1.4;
-      if (van.y >= VAN.y) {
-        van.y = VAN.y;
+      van.x += Math.max(0.6, Math.min(5, VAN.x - van.x)) * dt * 1.4;
+      if (van.x >= VAN.x) {
+        van.x = VAN.x;
         van.estado = 'parada';
         for (const p of naVan) { // desembarca todo mundo
           const q = pertoDaVan[Math.floor(Math.random() * pertoDaVan.length)] ?? pisoLivre(SALA_DOCA);
-          p.x = q.x; p.y = q.y; p.naVan = false; p.oculto = false;
+          p.x = q.x; p.y = q.y; p.naVan = false; p.oculto = false; p.levandoCase = false;
           if (p.sala !== 'externo') irPara(p, destinoDe(p));
         }
       }
@@ -355,11 +365,13 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
   function definirPublico(porSala) {
     for (const [id, p] of pessoas) if (p.tipo === 'publico') pessoas.delete(id);
     for (const [sala, qtd] of Object.entries(porSala)) {
-      const cadeiras = [...(mapa.cadeiras[sala] ?? [])].sort(() => Math.random() - 0.5).slice(0, qtd);
+      // As 5 autoridades na mesa diretora / no palco, e o público nas cadeiras.
+      const mesa = (mapa.mesas[sala] ?? []).map((c) => ({ ...c, autoridade: true }));
+      const cadeiras = [...mesa, ...[...(mapa.cadeiras[sala] ?? [])].sort(() => Math.random() - 0.5).slice(0, qtd)];
       cadeiras.forEach((c, i) => {
         pessoas.set(`pub-${sala}-${i}`, {
           id: `pub-${sala}-${i}`, tipo: 'publico', x: c.x, y: c.y, rota: [], sentado: true,
-          camisa: ['#2d2d2d', '#4b5563', '#7c2d12', '#1e3a8a', '#6b21a8', '#b45309'][i % 6],
+          camisa: c.autoridade ? ['#1f2937', '#111827', '#3b1f1f'][i % 3] : ['#2d2d2d', '#4b5563', '#7c2d12', '#1e3a8a', '#6b21a8', '#b45309'][i % 6],
           pele: PELES[i % PELES.length], cabelo: CABELOS[(i * 3) % CABELOS.length], fase: Math.random() * 10,
         });
       });
@@ -382,7 +394,12 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
   // ---------- Atualização ----------
   function atualizar(dt) {
     for (const p of pessoas.values()) {
-      if (p.carregando > 0 && p.sala !== 'externo') p.carregando = 0; // o dia acabou antes de embarcar
+      if (p.sala !== 'externo') { p.carregando = 0; p.levandoCase = false; p.indoOficina = false; } // o dia acabou antes de embarcar
+      if (p.indoOficina && !p.rota.length && p.sala === 'externo') { // pegou os cases: agora para a van
+        p.indoOficina = false;
+        p.levandoCase = true;
+        irPara(p, destinoDe(p));
+      }
       if (p.rota.length) {
         const alvo = p.rota[0];
         const dx = alvo.x - p.x, dy = alvo.y - p.y;
@@ -423,7 +440,7 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
         const s = SALAS[tl];
         if (!s) continue;
         let cor = (x + y) % 2 ? s.piso : s.piso2;
-        if (destaqueSala && tl === destaqueSala) cor = clarear(cor.startsWith('#') ? cor : '#888888', 0.18);
+        if (destaqueSala && salaDoPiso(tl) === destaqueSala) cor = clarear(cor.startsWith('#') ? cor : '#888888', 0.18);
         poligono(ctx, [proj(x, y), proj(x + 1, y), proj(x + 1, y + 1), proj(x, y + 1)], cor);
       }
     }
@@ -438,7 +455,7 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
         if (o) itens.push({ k: x + y + 0.1, f: () => desenharObjeto(ctx, o, x, y, t) });
       }
     }
-    if (van.y > -8) itens.push({ k: VAN.x + VAN.largura + van.y + VAN.comprimento - 1, f: () => desenharVan(ctx, van.y, t, van.estado === 'saindo' || van.estado === 'voltando') });
+    if (van.x > -8) itens.push({ k: van.x + VAN.comprimento + VAN.y + VAN.largura - 1, f: () => desenharVan(ctx, van.x, t, van.estado === 'saindo' || van.estado === 'voltando') });
     for (const p of pessoas.values()) {
       if (p.oculto) continue;
       itens.push({ k: p.x + p.y + 0.5, f: () => desenharPessoa(ctx, { ...p, destaque: destaque === p.id }, t) });
@@ -525,7 +542,7 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala } = {}) {
     }
     if (melhor) { aoClicarPessoa?.(melhor.id); return; }
     const m = telaParaMundo(sx, sy);
-    const sala = mapa.tile(Math.floor(m.x), Math.floor(m.y));
+    const sala = salaDoPiso(mapa.tile(Math.floor(m.x), Math.floor(m.y)));
     if (centros[sala]) aoClicarSala?.(sala);
   });
   canvas.addEventListener('wheel', (e) => {
