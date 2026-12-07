@@ -122,8 +122,12 @@ export const SALA_OFICINA = 'o'; // de onde saem os cases dos eventos externos
 // eixo 'y': parede de cima (plano y fixo, de x0 a x1). eixo 'x': parede da direita (plano x fixo, de y0 a y1).
 export const TELAS = [
   ...[7, 14, 21, 28, 35].map((x0, i) => ({ sala: String(i + 1), eixo: 'y', y: 1, x0: x0 + 0.6, x1: x0 + 5.4, base: 14, topo: 44 })),
-  { sala: 'p', eixo: 'x', x: 55, y0: 9.5, y1: 17.5, base: 34, topo: 66 },
-  { sala: 'a', eixo: 'x', x: 41, y0: 19.6, y1: 25.4, base: 32, topo: 60 },
+  // Plenário e auditório: uma tela de cada lado da mesa diretora, com o projetor pendurado no teto (níveis 1 e 2).
+  // frente: a tela fica numa parede da frente (vista através dela, meio transparente).
+  { sala: 'p', eixo: 'x', x: 55, y0: 6.3, y1: 10.3, base: 22, topo: 54, frente: true, projetor: { x: 47.5, y: 8.3 } },
+  { sala: 'p', eixo: 'x', x: 55, y0: 16.7, y1: 20.7, base: 22, topo: 54, frente: true, projetor: { x: 47.5, y: 18.7 } },
+  { sala: 'a', eixo: 'y', y: 19, x0: 36.2, x1: 39.8, base: 18, topo: 46, projetor: { x: 38, y: 22.2 } },
+  { sala: 'a', eixo: 'y', y: 27, x0: 36.2, x1: 39.8, base: 18, topo: 46, frente: true, projetor: { x: 38, y: 24.4 } },
 ];
 
 export const VAN = { x: 1.15, y: 19.2, largura: 2.6, comprimento: 3.7 };

@@ -86,6 +86,31 @@ function desenharTela(ctx, tela, nivel, t, s0, s1) {
   ctx.restore();
 }
 
+// Projetor no teto: haste, corpo e o facho de luz até a tela.
+function desenharProjetor(ctx, tela, nivel, t) {
+  const { x, y } = tela.projetor;
+  const Z = 78;
+  ctx.save();
+  // facho de luz (bem fraco; no nível 1 a lâmpada gasta oscila)
+  const centro = tela.eixo === 'y' ? [(tela.x0 + tela.x1) / 2, tela.y] : [tela.x, (tela.y0 + tela.y1) / 2];
+  const meia = ((tela.eixo === 'y' ? tela.x1 - tela.x0 : tela.y1 - tela.y0) / 2) * 0.76;
+  const canto = (d, z) => (tela.eixo === 'y' ? proj(centro[0] + d, centro[1], z) : proj(centro[0], centro[1] + d, z));
+  const zm = tela.base + 4, zM = tela.topo - 4;
+  const brilho = nivel >= 2 ? 0.13 : 0.07 + Math.max(0, Math.sin(t / 300)) * 0.04;
+  ctx.fillStyle = `rgba(255, 250, 210, ${brilho})`;
+  const lente = proj(x, y, Z + 2);
+  ctx.beginPath(); ctx.moveTo(...lente);
+  for (const p of [canto(-meia, zM), canto(meia, zM), canto(meia, zm), canto(-meia, zm)]) ctx.lineTo(...p);
+  ctx.closePath(); ctx.fill();
+  // haste até o teto e o corpo do projetor
+  ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(...proj(x, y, Z + 5)); ctx.lineTo(...proj(x, y, Z + 22)); ctx.stroke();
+  caixa(ctx, x - 0.3, y - 0.3, x + 0.3, y + 0.3, Z - 1, Z + 5, nivel >= 2 ? '#e8e8e8' : '#c9c2a8');
+  ctx.fillStyle = '#111';
+  ctx.beginPath(); ctx.arc(...lente, 2.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
 // Uma caixa girada: centro (cx, cy), frente apontando para (fx, fy), meia-largura hl (de lado) e meia-profundidade hd.
 function caixaGirada(ctx, cx, cy, fx, fy, hl, hd, z0, z1, cor) {
   const n = Math.hypot(fx, fy); fx /= n; fy /= n;
@@ -618,7 +643,7 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala, aoClicarAlerta
     for (const tela of TELAS) { // um pedaço por piso de parede, logo depois da parede onde ele fica
       const [a0, a1] = tela.eixo === 'y' ? [tela.x0, tela.x1] : [tela.y0, tela.y1];
       for (let u = Math.floor(a0); u < a1; u++) {
-        const k = (tela.eixo === 'y' ? u + tela.y - 1 : tela.x + u) + 0.05;
+        const k = (tela.eixo === 'y' ? u + tela.y - (tela.frente ? 0 : 1) : tela.x + u) + 0.05;
         itens.push({ k, f: () => desenharTela(ctx, tela, nivelExibicao[tela.sala] ?? 1, t, u, u + 1) });
       }
     }
@@ -631,6 +656,12 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala, aoClicarAlerta
     }
     itens.sort((a, b) => a.k - b.k);
     for (const it of itens) it.f();
+
+    // Projetores pendurados no teto (por cima de tudo): só enquanto a sala ainda é de projetor (níveis 1 e 2).
+    for (const tela of TELAS) {
+      if (!tela.projetor || (nivelExibicao[tela.sala] ?? 1) >= 3) continue;
+      desenharProjetor(ctx, tela, nivelExibicao[tela.sala] ?? 1, t);
+    }
 
     // 3) Nomes das salas (em tamanho fixo na tela, para ler bem com qualquer zoom)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

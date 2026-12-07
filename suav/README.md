@@ -137,7 +137,8 @@ Para rodar os testes: `npm test`.
 
 Na sala do SUAV tem uma estação de trabalho para cada pessoa da equipe (aparecem conforme a equipe cresce) e duas
 mesas de projeto fixas, na frente da sala do gestor, onde se fazem os projetos de evolução.
-Cada espaço tem uma tela atrás da mesa: tela de projeção nos níveis 1 e 2 de Exibição e painel de LED nos níveis 3 e 4.
+Cada espaço tem tela: nas multiuso, atrás da mesa; no plenário e no auditório, uma de cada lado da mesa diretora,
+com o projetor pendurado no teto. Tela de projeção nos níveis 1 e 2 de Exibição e painel de LED nos níveis 3 e 4.
 
 O mapa fica limpo: cada sala mostra só o nome. Quando tem evento, aparece um botão ⓘ que abre a informação.
 Imprevistos viram um ❗ em cima da sala: clicar mostra o que houve e quem pode resolver; quando o turno fecha, o ❗ some.
