@@ -905,3 +905,4 @@ export function desenharPessoaVitrine(ctx, sentado, t) {
   desenharPessoa(ctx, { x: 0, y: 0, rota: [], sentado, fase: 0, lado: 1, camisa: '#3b82f6', pele: '#f1c7a5', cabelo: '#2b1d14', cracha: !sentado }, t);
 }
 export function desenharEncostoVitrine(ctx) { caixa(ctx, 0.25, 0.7, 0.75, 0.78, 9, 17, '#2f3e5c'); }
+export function desenharAssentoVitrine(ctx) { caixa(ctx, 0.25, 0.25, 0.75, 0.75, 0, 9, '#2f3e5c'); }
