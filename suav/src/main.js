@@ -316,6 +316,7 @@ function sincronizarMapa() {
   const noProjeto = operando ? (estado.projetoEquipe?.[estado.turno] ?? []) : [];
   cena.definirEstacoes(estado.equipe.length);
   cena.definirExibicao(Object.fromEntries(['p', 'a', '1', '2', '3', '4', '5'].map((s) => [s, estado.equipamentos?.[s]?.exibicao ?? 1])));
+  cena.definirMesas(Object.fromEntries(['p', 'a', '1', '2', '3', '4', '5'].map((s) => [s, estado.equipamentos?.[s]?.mesa ?? 1])));
   cena.sincronizarEquipe(estado.equipe.map((t, i) => {
     if (emCurso(estado, t)) return { id: t.id, nome: t.nome, sala: SALA_TREINO };
     const ev = agora.find((e) => e.escala.includes(t.id));
