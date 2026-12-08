@@ -263,7 +263,7 @@ function desenharObjeto(ctx, tipo, x, y, t, frente, nivelMesa) {
       break;
     case 'C': // cadeira
       caixa(ctx, x + 0.25, y + 0.25, x + 0.75, y + 0.75, 0, 9, '#2f3e5c');
-      caixa(ctx, x + 0.25, y + 0.7, x + 0.75, y + 0.78, 9, 20, '#2f3e5c');
+      caixa(ctx, x + 0.25, y + 0.7, x + 0.75, y + 0.78, 9, 17, '#2f3e5c');
       break;
     case 'N': // cadeira da mesa diretora (estofada, de espaldar alto)
       caixa(ctx, x + 0.22, y + 0.22, x + 0.78, y + 0.78, 0, 10, '#5b1f1f');
@@ -363,7 +363,7 @@ function desenharPessoa(ctx, p, t) {
   ctx.scale(1.3, 1.3);
   const px = 0, py = 0;
   // Sentado: o fim do tronco fica um pouco abaixo do tampo do assento (altura 9), como quem afunda na cadeira.
-  const base = sentado ? 1.5 : 0;
+  const base = sentado ? -2.5 : 0;
   if (!sentado) { // sombra no chão (sentado, a cadeira já está embaixo)
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
     ctx.beginPath();
