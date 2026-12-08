@@ -898,3 +898,9 @@ export function desenharPostoVitrine(ctx, tipo, x, y, t, frente, nivelMesa) {
   poligono(ctx, [proj(x, y), proj(x + 1, y), proj(x + 1, y + 1), proj(x, y + 1)], '#7fa3cf');
   desenharPosto(ctx, tipo, x, y, t, frente, nivelMesa);
 }
+
+// Só para a vitrine de desenvolvimento: desenha um móvel ou uma pessoa isolados.
+export function desenharObjetoVitrine(ctx, tipo, t) { desenharObjeto(ctx, tipo, 0, 0, t); }
+export function desenharPessoaVitrine(ctx, sentado, t) {
+  desenharPessoa(ctx, { x: 0, y: 0, rota: [], sentado, fase: 0, lado: 1, camisa: '#3b82f6', pele: '#f1c7a5', cabelo: '#2b1d14', cracha: !sentado }, t);
+}
