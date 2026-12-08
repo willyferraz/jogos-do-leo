@@ -362,11 +362,19 @@ function desenharPessoa(ctx, p, t) {
   ctx.translate(fx, fy);
   ctx.scale(1.3, 1.3);
   const px = 0, py = 0;
-  const base = sentado ? -2.5 : 0; // sentado: o tronco apoia no assento (altura ~10)
-  ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  ctx.beginPath();
-  ctx.ellipse(px, py, 8, 4, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Sentado: o fim do tronco fica um pouco abaixo do tampo do assento (altura 9), como quem afunda na cadeira.
+  const base = sentado ? 1.5 : 0;
+  if (!sentado) { // sombra no chão (sentado, a cadeira já está embaixo)
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(px, py, 8, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else { // coxas por cima do assento
+    ctx.fillStyle = '#2a2a33';
+    ctx.beginPath();
+    ctx.roundRect(px - 5, py - 9, 10, 4, 2);
+    ctx.fill();
+  }
   if (!sentado) { // pernas
     ctx.strokeStyle = '#2a2a33';
     ctx.lineWidth = 3;
@@ -717,7 +725,10 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala, aoClicarAlerta
     for (const p of pessoas.values()) {
       if (p.oculto) continue;
       const noPosto = p.tipo === 'equipe' && p.posto && !p.rota.length && mapa.postos[p.sala]?.[p.posto];
-      itens.push({ k: p.x + p.y + 0.5, f: () => desenharPessoa(ctx, { ...p, sentado: p.sentado || !!noPosto, destaque: destaque === p.id }, t) });
+      // Sentado de costas para a câmera (encosto do lado de quem olha): desenha antes da cadeira, para o encosto cobrir as costas.
+      const tx = Math.round(p.x), ty = Math.round(p.y), ob = mapa.obj(tx, ty);
+      const deCostas = (p.sentado && (ob === 'C' || ob === 'n')) || (noPosto && (noPosto.mesa.y < noPosto.y || noPosto.mesa.x < noPosto.x));
+      itens.push({ k: deCostas ? tx + ty + 0.02 : p.x + p.y + 0.5, f: () => desenharPessoa(ctx, { ...p, sentado: p.sentado || !!noPosto, destaque: destaque === p.id }, t) });
     }
     itens.sort((a, b) => a.k - b.k);
     for (const it of itens) it.f();
