@@ -362,7 +362,7 @@ function desenharPessoa(ctx, p, t) {
   ctx.translate(fx, fy);
   ctx.scale(1.3, 1.3);
   const px = 0, py = 0;
-  const base = sentado ? -8 : 0;
+  const base = sentado ? -2.5 : 0; // sentado: o tronco apoia no assento (altura ~10)
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   ctx.beginPath();
   ctx.ellipse(px, py, 8, 4, 0, 0, Math.PI * 2);
