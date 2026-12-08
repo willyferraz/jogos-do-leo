@@ -201,10 +201,10 @@ function caixaGirada(ctx, cx, cy, fx, fy, hl, hd, z0, z1, cor) {
 }
 
 // Cadeira virada para (fx, fy): assento e encosto atrás.
-function cadeiraVirada(ctx, x, y, fx, fy, cor = '#2f3e5c') {
+function cadeiraVirada(ctx, x, y, fx, fy, cor = '#2f3e5c', parte = 'tudo') {
   const n = Math.hypot(fx, fy), ux = fx / n, uy = fy / n;
-  caixaGirada(ctx, x + 0.5, y + 0.5, ux, uy, 0.25, 0.25, 0, 9, cor);
-  caixaGirada(ctx, x + 0.5 - ux * 0.22, y + 0.5 - uy * 0.22, ux, uy, 0.25, 0.04, 9, 20, cor);
+  if (parte !== 'encosto') caixaGirada(ctx, x + 0.5, y + 0.5, ux, uy, 0.25, 0.25, 0, 9, cor);
+  if (parte !== 'assento') caixaGirada(ctx, x + 0.5 - ux * 0.22, y + 0.5 - uy * 0.22, ux, uy, 0.25, 0.04, 9, 20, cor);
 }
 
 // Bancada do plenário na diagonal, virada para (fx, fy), com monitor.
@@ -248,8 +248,10 @@ function desenharObjeto(ctx, tipo, x, y, t, frente, nivelMesa) {
       caixa(ctx, x + 0.2, y, x + 0.8, y + 1, 0, 20, '#7b4a2a');
       gooseneck(ctx, x + 0.65, y + 0.5, 1, 0);
       break;
-    case 'n': // cadeira da mesa diretora virada para a esquerda (para o público)
+    case 'n': // assento da cadeira da mesa diretora virada para a esquerda (para o público)
       caixa(ctx, x + 0.22, y + 0.22, x + 0.78, y + 0.78, 0, 10, '#5b1f1f');
+      break;
+    case 'n^': // encosto dela
       caixa(ctx, x + 0.76, y + 0.22, x + 0.88, y + 0.78, 10, 26, '#5b1f1f');
       break;
     case 'Q': bancadaVirada(ctx, x, y, 1, 1); break; // bancada do plenário (lado de cima), virada para a mesa
@@ -261,8 +263,12 @@ function desenharObjeto(ctx, tipo, x, y, t, frente, nivelMesa) {
       caixa(ctx, x + 0.05, y + 0.15, x + 0.95, y + 0.75, 0, 14, '#a0703f');
       caixa(ctx, x + 0.4, y + 0.3, x + 0.6, y + 0.36, 14, 24, '#1d2228');
       break;
-    case 'C': // cadeira
+    // Cadeiras com o encosto do lado da câmera: assento e encosto são desenhados separados,
+    // para quem senta ficar entre os dois (assento, pessoa, encosto).
+    case 'C': // assento da cadeira da plateia
       caixa(ctx, x + 0.25, y + 0.25, x + 0.75, y + 0.75, 0, 9, '#2f3e5c');
+      break;
+    case 'C^': // encosto da cadeira da plateia
       caixa(ctx, x + 0.25, y + 0.7, x + 0.75, y + 0.78, 9, 17, '#2f3e5c');
       break;
     case 'N': // cadeira da mesa diretora (estofada, de espaldar alto)
@@ -363,7 +369,7 @@ function desenharPessoa(ctx, p, t) {
   ctx.scale(1.3, 1.3);
   const px = 0, py = 0;
   // Sentado: o fim do tronco fica um pouco abaixo do tampo do assento (altura 9), como quem afunda na cadeira.
-  const base = sentado ? -2.5 : 0;
+  const base = sentado ? -1 : 0; // sentado: o fim do tronco fica no tampo do assento
   if (!sentado) { // sombra no chão (sentado, a cadeira já está embaixo)
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
     ctx.beginPath();
@@ -706,12 +712,17 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala, aoClicarAlerta
         if (mapa.tile(x, y) === '#') itens.push({ k: x + y, f: () => caixa(ctx, x, y, x + 1, y + 1, 0, ALTURA_PAREDE, '#d8d2c4') });
         const o = mapa.obj(x, y);
         if (o === 'E' && indiceEstacao.get(`${x},${y}`) >= estacoesAtivas) continue; // só tem mesa para quem está na equipe
+        if (o === 'C' || o === 'n') itens.push({ k: x + y + 0.2, f: () => desenharObjeto(ctx, `${o}^`, x, y, t) });
         if (o) itens.push({ k: x + y + 0.1, f: () => desenharObjeto(ctx, o, x, y, t, SALAS[mapa.tile(x, y)]?.frente, nivelMesaSala[salaDoPiso(mapa.tile(x, y))] ?? 1) });
       }
     }
     for (const ps of Object.values(mapa.postos)) for (const [nome, q] of Object.entries(ps)) { // cadeira de cada posto, virada para a mesa
       if (nome.startsWith('mesa') && Number(nome.slice(4)) >= estacoesAtivas) continue;
-      itens.push({ k: q.x + q.y + 0.05, f: () => cadeiraVirada(ctx, q.x, q.y, q.mesa.x - q.x, q.mesa.y - q.y, '#1f2a3a') });
+      const costas = q.mesa.y < q.y || q.mesa.x < q.x; // encosto do lado da câmera: separa assento e encosto
+      if (costas) {
+        itens.push({ k: q.x + q.y + 0.05, f: () => cadeiraVirada(ctx, q.x, q.y, q.mesa.x - q.x, q.mesa.y - q.y, '#1f2a3a', 'assento') });
+        itens.push({ k: q.x + q.y + 0.2, f: () => cadeiraVirada(ctx, q.x, q.y, q.mesa.x - q.x, q.mesa.y - q.y, '#1f2a3a', 'encosto') });
+      } else itens.push({ k: q.x + q.y + 0.05, f: () => cadeiraVirada(ctx, q.x, q.y, q.mesa.x - q.x, q.mesa.y - q.y, '#1f2a3a') });
     }
     for (const tela of TELAS) { // um pedaço por piso de parede, logo depois da parede onde ele fica
       const [a0, a1] = tela.eixo === 'y' ? [tela.x0, tela.x1] : [tela.y0, tela.y1];
@@ -725,10 +736,10 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala, aoClicarAlerta
     for (const p of pessoas.values()) {
       if (p.oculto) continue;
       const noPosto = p.tipo === 'equipe' && p.posto && !p.rota.length && mapa.postos[p.sala]?.[p.posto];
-      // Sentado de costas para a câmera (encosto do lado de quem olha): desenha antes da cadeira, para o encosto cobrir as costas.
+      // Sentado de costas para a câmera: fica entre o assento e o encosto (o encosto cobre as costas).
       const tx = Math.round(p.x), ty = Math.round(p.y), ob = mapa.obj(tx, ty);
       const deCostas = (p.sentado && (ob === 'C' || ob === 'n')) || (noPosto && (noPosto.mesa.y < noPosto.y || noPosto.mesa.x < noPosto.x));
-      itens.push({ k: deCostas ? tx + ty + 0.02 : p.x + p.y + 0.5, f: () => desenharPessoa(ctx, { ...p, sentado: p.sentado || !!noPosto, destaque: destaque === p.id }, t) });
+      itens.push({ k: deCostas ? tx + ty + 0.15 : p.x + p.y + 0.5, f: () => desenharPessoa(ctx, { ...p, sentado: p.sentado || !!noPosto, destaque: destaque === p.id }, t) });
     }
     itens.sort((a, b) => a.k - b.k);
     for (const it of itens) it.f();
@@ -900,7 +911,7 @@ export function desenharPostoVitrine(ctx, tipo, x, y, t, frente, nivelMesa) {
 }
 
 // Só para a vitrine de desenvolvimento: desenha um móvel ou uma pessoa isolados.
-export function desenharObjetoVitrine(ctx, tipo, t) { desenharObjeto(ctx, tipo, 0, 0, t); }
+export function desenharObjetoVitrine(ctx, tipo, t) { desenharObjeto(ctx, tipo, 0, 0, t); if (tipo === 'C' || tipo === 'n') desenharObjeto(ctx, `${tipo}^`, 0, 0, t); }
 export function desenharPessoaVitrine(ctx, sentado, t) {
   desenharPessoa(ctx, { x: 0, y: 0, rota: [], sentado, fase: 0, lado: 1, camisa: '#3b82f6', pele: '#f1c7a5', cabelo: '#2b1d14', cracha: !sentado }, t);
 }
