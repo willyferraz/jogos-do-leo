@@ -141,8 +141,8 @@ function bancadaVirada(ctx, x, y, fx, fy) {
 }
 
 // Microfone gooseneck: base na mesa e haste curva apontando para quem está sentado (para -y).
-function gooseneck(ctx, x, y) {
-  const b = proj(x, y, 20), m = proj(x, y - 0.08, 32), p = proj(x, y - 0.2, 36);
+function gooseneck(ctx, x, y, dx = 0, dy = -1) {
+  const b = proj(x, y, 20), m = proj(x + dx * 0.08, y + dy * 0.08, 32), p = proj(x + dx * 0.2, y + dy * 0.2, 36);
   ctx.strokeStyle = '#111'; ctx.lineWidth = 1.6;
   ctx.beginPath(); ctx.moveTo(...b); ctx.quadraticCurveTo(...m, ...p); ctx.stroke();
   ctx.fillStyle = '#c62828'; ctx.beginPath(); ctx.arc(p[0], p[1], 1.8, 0, Math.PI * 2); ctx.fill();
@@ -169,6 +169,14 @@ function desenharObjeto(ctx, tipo, x, y, t) {
     case 'G': // mesa diretora com microfone gooseneck
       caixa(ctx, x, y + 0.2, x + 1, y + 0.8, 0, 20, '#7b4a2a');
       gooseneck(ctx, x + 0.5, y + 0.35);
+      break;
+    case 'g': // mesa diretora única, no sentido do eixo y, com gooseneck para quem senta à direita
+      caixa(ctx, x + 0.2, y, x + 0.8, y + 1, 0, 20, '#7b4a2a');
+      gooseneck(ctx, x + 0.65, y + 0.5, 1, 0);
+      break;
+    case 'n': // cadeira da mesa diretora virada para a esquerda (para o público)
+      caixa(ctx, x + 0.22, y + 0.22, x + 0.78, y + 0.78, 0, 10, '#5b1f1f');
+      caixa(ctx, x + 0.76, y + 0.22, x + 0.88, y + 0.78, 10, 26, '#5b1f1f');
       break;
     case 'Q': bancadaVirada(ctx, x, y, 1, 1); break; // bancada do plenário (lado de cima), virada para a mesa
     case 'J': bancadaVirada(ctx, x, y, 1, -1); break; // bancada do plenário (lado de baixo), virada para a mesa
