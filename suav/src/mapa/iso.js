@@ -111,6 +111,35 @@ function desenharProjetor(ctx, tela, nivel, t) {
   ctx.restore();
 }
 
+// Postos da cabine (mesa de som, PC e apoio), desenhados com a frente para o palco e o lado do operador atrás.
+// Coordenadas locais: lx ao longo da mesa, ly de 0 (frente, palco) a 1 (operador). frente [0,-1] é o desenho padrão.
+function desenharPosto(ctx, tipo, x, y, t, frente = [0, -1]) {
+  const girado = frente[0] === 1; // palco à direita: frente em +x, operador em -x
+  const P = (lx, ly, z) => (girado ? proj(x + 1 - ly, y + lx, z) : proj(x + lx, y + ly, z));
+  const C = (a, c, b, d, z0, z1, cor) => (girado ? caixa(ctx, x + 1 - d, y + a, x + 1 - c, y + b, z0, z1, cor) : caixa(ctx, x + a, y + c, x + b, y + d, z0, z1, cor));
+  const tela = (a, b, ly, z0, z1, cor) => { if (!girado) poligono(ctx, [P(a, ly, z0), P(b, ly, z0), P(b, ly, z1), P(a, ly, z1)], cor); };
+  if (tipo === 'S') { // mesa de som
+    C(0.05, 0.2, 0.95, 0.8, 0, 14, '#3a3f47');
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = ['#ff5a5a', '#ffd34d', '#5ee37a', '#5ab8ff', '#fff'][i];
+      const [fx, fy] = P(0.18 + i * 0.15, 0.55, 14.5);
+      ctx.fillRect(fx - 1.5, fy - 1 - (Math.sin(t / 300 + i) + 1) * 1.5, 3, 2);
+    }
+  } else if (tipo === 'W') { // PC de vídeo: dois monitores virados para o operador
+    C(0.05, 0.2, 0.95, 0.8, 0, 14, '#2f3540');
+    for (const dx of [0.15, 0.55]) {
+      C(dx, 0.25, dx + 0.3, 0.32, 14, 28, '#15191f');
+      tela(dx + 0.02, dx + 0.28, 0.32, 16, 26, `hsl(${dx > 0.3 ? 0 : 140}, 60%, ${38 + Math.sin(t / 700 + dx * 9) * 6}%)`);
+    }
+  } else { // apoio: mesinha com notebook e rádio
+    C(0.15, 0.2, 0.85, 0.8, 0, 16, '#3a4556');
+    C(0.3, 0.35, 0.7, 0.6, 16, 17, '#1d2228');
+    C(0.3, 0.33, 0.7, 0.37, 17, 26, '#1d2228');
+    tela(0.32, 0.68, 0.37, 18, 25, '#5fa8e8');
+    C(0.72, 0.62, 0.8, 0.7, 16, 24, '#222');
+  }
+}
+
 // Uma caixa girada: centro (cx, cy), frente apontando para (fx, fy), meia-largura hl (de lado) e meia-profundidade hd.
 function caixaGirada(ctx, cx, cy, fx, fy, hl, hd, z0, z1, cor) {
   const n = Math.hypot(fx, fy); fx /= n; fy /= n;
@@ -157,7 +186,7 @@ const PELES = ['#f1c7a5', '#d9a47c', '#b87d56', '#8d5a3b', '#f5d6bd'];
 const CABELOS = ['#2b1d14', '#5a3a22', '#111', '#a87b45', '#777'];
 
 // ---------- Objetos ----------
-function desenharObjeto(ctx, tipo, x, y, t) {
+function desenharObjeto(ctx, tipo, x, y, t, frente) {
   switch (tipo) {
     case 'T': { // telão
       caixa(ctx, x, y + 0.05, x + 1, y + 0.2, 0, 40, '#222831');
@@ -213,21 +242,8 @@ function desenharObjeto(ctx, tipo, x, y, t) {
       ctx.fill();
       break;
     }
-    case 'S': // mesa de som
-      caixa(ctx, x + 0.05, y + 0.2, x + 0.95, y + 0.8, 0, 14, '#3a3f47');
-      for (let i = 0; i < 5; i++) {
-        ctx.fillStyle = ['#ff5a5a', '#ffd34d', '#5ee37a', '#5ab8ff', '#fff'][i];
-        const [fx, fy] = proj(x + 0.18 + i * 0.15, y + 0.5, 14 + 0.5);
-        ctx.fillRect(fx - 1.5, fy - 1 - (Math.sin(t / 300 + i) + 1) * 1.5, 3, 2);
-      }
-      break;
-    case 'W': // posto de vídeo: mesa de corte com dois monitores
-      caixa(ctx, x + 0.05, y + 0.2, x + 0.95, y + 0.8, 0, 14, '#2f3540');
-      for (const dx of [0.15, 0.55]) {
-        caixa(ctx, x + dx, y + 0.25, x + dx + 0.3, y + 0.32, 14, 28, '#15191f');
-        const tela = [proj(x + dx + 0.02, y + 0.32, 16), proj(x + dx + 0.28, y + 0.32, 16), proj(x + dx + 0.28, y + 0.32, 26), proj(x + dx + 0.02, y + 0.32, 26)];
-        poligono(ctx, tela, `hsl(${dx > 0.3 ? 0 : 140}, 60%, ${38 + Math.sin(t / 700 + dx * 9) * 6}%)`);
-      }
+    case 'S': case 'W': case 'Y': // postos da cabine: virados para o palco
+      desenharPosto(ctx, tipo, x, y, t, frente);
       break;
     case 'I': // mesa do instrutor (treinamento), com a cadeira dele atrás, virada para os alunos
       caixa(ctx, x + 0.3, y + 0.05, x + 0.7, y + 0.12, 9, 22, '#2f3e5c');
@@ -255,12 +271,6 @@ function desenharObjeto(ctx, tipo, x, y, t) {
     case 'E': // estação de trabalho da equipe
       caixa(ctx, x + 0.05, y + 0.2, x + 0.95, y + 0.8, 0, 14, '#a0703f');
       caixa(ctx, x + 0.4, y + 0.3, x + 0.6, y + 0.36, 14, 24, '#1d2228');
-      break;
-    case 'Y': // lugar do apoio na cabine: mesinha com notebook e rádio
-      caixa(ctx, x + 0.15, y + 0.2, x + 0.85, y + 0.8, 0, 16, '#3a4556');
-      caixa(ctx, x + 0.3, y + 0.35, x + 0.7, y + 0.6, 16, 17, '#1d2228');
-      poligono(ctx, [proj(x + 0.3, y + 0.35, 17), proj(x + 0.7, y + 0.35, 17), proj(x + 0.7, y + 0.35, 26), proj(x + 0.3, y + 0.35, 26)], '#5fa8e8');
-      caixa(ctx, x + 0.72, y + 0.62, x + 0.8, y + 0.7, 16, 24, '#222');
       break;
     case 'U': // posto unificado (multiuso): mesinha com mesa de som pequena e um monitor
       caixa(ctx, x + 0.1, y + 0.2, x + 0.9, y + 0.8, 0, 13, '#3a3f47');
@@ -641,7 +651,7 @@ export function criarCena(canvas, { aoClicarPessoa, aoClicarSala, aoClicarAlerta
         if (mapa.tile(x, y) === '#') itens.push({ k: x + y, f: () => caixa(ctx, x, y, x + 1, y + 1, 0, ALTURA_PAREDE, '#d8d2c4') });
         const o = mapa.obj(x, y);
         if (o === 'E' && indiceEstacao.get(`${x},${y}`) >= estacoesAtivas) continue; // só tem mesa para quem está na equipe
-        if (o) itens.push({ k: x + y + 0.1, f: () => desenharObjeto(ctx, o, x, y, t) });
+        if (o) itens.push({ k: x + y + 0.1, f: () => desenharObjeto(ctx, o, x, y, t, SALAS[mapa.tile(x, y)]?.frente) });
       }
     }
     for (const ps of Object.values(mapa.postos)) for (const [nome, q] of Object.entries(ps)) { // cadeira de cada posto, virada para a mesa

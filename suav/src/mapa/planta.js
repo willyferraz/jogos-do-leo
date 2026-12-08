@@ -34,12 +34,12 @@ export const PLANTA = `
 ############+###################+#########ppppppppppppp#
 =ddddd#ssssssssssss#oooo#vvaaaaaaaaaaaaaa#ppppppppppppp#
 =ddddd#ssssssssssss+oooo#vvaaaaaaaaaaaaaa#ppppppppppppp#
-=ddddd#ssssssssssss#oooo#vvaaaaaaaaaaaaaa#ppppppppppppp#
-=ddddd###+##sssssss######vvaaaaaaaaaaaaaa#ppppppppppppp#
-#ddddd#gggg#sssssss#rrrr#vvaaaaaaaaaaaaaa#ppppppppppppp#
-#ddddd+gggg#sssssss+rrrr#vvaaaaaaaaaaaaaa#zzzzzzppppppp#
-#ddddd#gggg#sssssss#rrrr#vvaaaaaaaaaaaaaa#zzzzzzppppppp#
-#ddddd#gggg#sssssss#rrrr#vvaaaaaaaaaaaaaa#zzzzzzppppppp#
+=ddddd#ssssssssssss#oooo#vvaaaaaaaaaaaaaa#zzppppppppppp#
+=ddddd###+##sssssss######vvaaaaaaaaaaaaaa#zzppppppppppp#
+#ddddd#gggg#sssssss#rrrr#vvaaaaaaaaaaaaaa#zzppppppppppp#
+#ddddd+gggg#sssssss+rrrr#vvaaaaaaaaaaaaaa#zzppppppppppp#
+#ddddd#gggg#sssssss#rrrr#vvaaaaaaaaaaaaaa#zzppppppppppp#
+#ddddd#gggg#sssssss#rrrr#vvaaaaaaaaaaaaaa#zzppppppppppp#
 ########################################################
 `;
 
@@ -67,8 +67,8 @@ export const OBJETOS = `
 .......CCCCC..CCCCC..CCCCC..CCCCC..CCCCC...FQ.FQ.FQ.....
 .......CCCCC..CCCCC..CCCCC..CCCCC..CCCCC...Q.FQ.FQ......
 ............................................FQ.FQ.......
-............................................Q..Q........
-..........S.W....S.W....S.W....S.W....S.W............gn.
+..........S.W....S.W....S.W....S.W....S.W...Q..Q........
+.....................................................gn.
 .....................................................gn.
 ..........P.............P............................gn.
 ..BB.................................................gn.
@@ -77,19 +77,20 @@ export const OBJETOS = `
 .P..................................P.......J..J........
 ............................................HJ.HJ.......
 .VVVV..P......EEEER..BBR..............K....J.HJ.HJ......
-.VVVV...Z.Z..................DDD.DDDD..gn..HJ.HJ.HJ.....
-.VVVV.................XX.S...DDD.DDDD..gn...HJ.HJ.HJ....
-.............EEEEE.....................gn....H..H..H....
-.....................IO......DDD.DDDD..gn.........J..K..
-........B................W...DDD.DDDD..gn.........HJ....
-.......P.....EEEEEX..CCC....PDDD.DDDD......S..W....H....
-....XX............X..CCC.Y............K......Y....J.....
+.VVVV...Z.Z..................DDDDDDDD..gn.....HJ.HJ.....
+.VVVV.................XX..S..DDDDDDDD..gn......HJ.HJ....
+.............EEEEE...........DDDDDDDD..gn..S..J.HJ.H....
+.....................IO...W..DDDDDDDD..gn.....HJ.HJ..K..
+........B....................DDDDDDDD..gn..W...HJ.HJ....
+.......P.....EEEEEX..CCC..Y.PDDDDDDDD...........HJ.H....
+....XX............X..CCC..............K....Y.....HJ.....
 ........................................................
 `;
 
 // Cada sala: a letra dela na planta, o nome e a cor do piso.
 // pai: a cabine faz parte da sala (o operador da cabine está "na sala" para o jogo).
-const CABINE = (pai) => ({ nome: 'Cabine', piso: '#7fa3cf', piso2: '#88abd6', semNome: true, pai });
+// frente: para onde o operador olha (o palco). A mesa fica na frente e a cadeira logo atrás: 2 pisos de profundidade.
+const CABINE = (pai, frente) => ({ nome: 'Cabine', piso: '#7fa3cf', piso2: '#88abd6', semNome: true, pai, frente });
 export const SALAS = {
   p: { nome: 'Plenário', piso: '#4f6d8f', piso2: '#56769a' },
   a: { nome: 'Auditório', piso: '#8a5a44', piso2: '#94634c' },
@@ -98,7 +99,8 @@ export const SALAS = {
   3: { nome: 'Multiuso 3', piso: '#5f7f5a', piso2: '#678862' },
   4: { nome: 'Multiuso 4', piso: '#5f7f5a', piso2: '#678862' },
   5: { nome: 'Multiuso 5', piso: '#5f7f5a', piso2: '#678862' },
-  z: CABINE('p'), v: CABINE('a'), A: CABINE('1'), B: CABINE('2'), C: CABINE('3'), D: CABINE('4'), E: CABINE('5'),
+  z: CABINE('p', [1, 0]), v: CABINE('a', [1, 0]),
+  A: CABINE('1', [0, -1]), B: CABINE('2', [0, -1]), C: CABINE('3', [0, -1]), D: CABINE('4', [0, -1]), E: CABINE('5', [0, -1]),
   s: { nome: 'SUAV', piso: '#3f4a55', piso2: '#46525e' },
   g: { nome: 'Gestor', piso: '#c9b46a', piso2: '#d1bd75' },
   r: { nome: 'Treinamento', piso: '#b98a9a', piso2: '#c293a3' },
@@ -200,7 +202,9 @@ export function carregarMapa() {
       const multiuso = '12345'.includes(sala);
       const posto = multiuso ? { S: 'av', W: 'apoio' }[obj(x, y)] : LETRA_POSTO[obj(x, y)];
       if (!posto) continue;
-      const lugar = [[0, -1], [-1, 0], [1, 0], [0, 1]].map(([dx, dy]) => ({ x: x + dx, y: y + dy }))
+      const frente = SALAS[tile(x, y)]?.frente; // na cabine, a cadeira fica atrás da mesa, olhando para o palco
+      const vizinhos = frente ? [[-frente[0], -frente[1]]] : [[0, -1], [-1, 0], [1, 0], [0, 1]];
+      const lugar = vizinhos.map(([dx, dy]) => ({ x: x + dx, y: y + dy }))
         .find((q) => salaDoPiso(tile(q.x, q.y)) === sala && alcancaveis.has(`${q.x},${q.y}`));
       if (lugar) (postos[sala] ??= {})[posto] = { ...lugar, mesa: { x, y } };
     }
